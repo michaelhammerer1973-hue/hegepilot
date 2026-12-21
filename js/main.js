@@ -4,6 +4,7 @@ import { erzeugeJagd } from './jagd.js';
 import { importKasten } from './ibalis.js';
 import { erzeugeKitz } from './kitz.js';
 import { erzeugeBericht } from './bericht.js';
+import { erzeugeFeedback } from './feedback.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -82,7 +83,9 @@ async function ladeRevier() {
   [S.boegen, S.teams, S.feldstuecke, S.landwirte] = await Promise.all([
     api.abfragen('boegen', `${q}&select=*&order=name`),
     api.abfragen('teams', `${q}&select=*&order=name`),
-    api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`),
+    // Ohne das SQL-Skript 09 gibt es die Spalten für die Sperre noch nicht
+    api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id,gesperrt,sperrgrund`)
+      .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
     api.abfragen('landwirte', `${q}&select=id,name,handy&order=name`),
   ]);
 }
@@ -282,8 +285,10 @@ const jagd = erzeugeJagd({
 });
 
 const kitz = erzeugeKitz({
-  S, el, heute, karte: () => karte, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
+  S, el, heute, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
 });
+const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
+$('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
 setInterval(async () => {

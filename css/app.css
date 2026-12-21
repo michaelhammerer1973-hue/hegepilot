@@ -222,3 +222,11 @@ a.btn{text-decoration:none}
 .teamzeile{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-size:15px}
 .teamzeile span{color:var(--muted)}
 @media(max-width:880px){.legende .teamname{display:none!important}}
+
+/* Gesperrte Flächen: rotes X; Feedback-Fenster */
+.sperrzeichen{color:#c92a2a;font-weight:900;font-size:18px;width:18px;text-align:center;line-height:1}
+dialog.feedback{width:min(92vw,520px);max-height:88dvh;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card);color:var(--ink)}
+dialog.feedback::backdrop{background:#0008}
+dialog.feedback h2{font-size:22px;margin-bottom:10px}
+dialog.feedback textarea{width:100%;font:16px/1.4 system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;resize:vertical}
+dialog.feedback .msg{margin-top:8px}
