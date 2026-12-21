@@ -1,6 +1,7 @@
 // hege:werk – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
+import { importKasten } from './ibalis.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -19,7 +20,7 @@ const tagPlus = (s, n) => { const [a, b, t] = s.split('-').map(Number); const d 
 const S = {
   datum: heute(),
   benutzer: null, reviere: [], revierId: null, ansicht: localStorage.getItem('hegewerk.ansicht') === 'jagd' ? 'jagd' : 'kitz',  // zuletzt benutzte Ansicht
-  rollen: [], admins: [], boegen: [], teams: [], feldstuecke: [],
+  rollen: [], admins: [], boegen: [], teams: [], feldstuecke: [], landwirte: [],
 };
 let karte = null, kartenEbenen = null, passeKarteAn = true;
 
@@ -74,12 +75,13 @@ async function ladeMeins() {
 }
 
 async function ladeRevier() {
-  if (!S.revierId) { S.boegen = S.teams = S.feldstuecke = []; return; }
+  if (!S.revierId) { S.boegen = S.teams = S.feldstuecke = S.landwirte = []; return; }
   const q = `revier_id=eq.${S.revierId}`;
-  [S.boegen, S.teams, S.feldstuecke] = await Promise.all([
+  [S.boegen, S.teams, S.feldstuecke, S.landwirte] = await Promise.all([
     api.abfragen('boegen', `${q}&select=*&order=name`),
     api.abfragen('teams', `${q}&select=*&order=name`),
-    api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,nummer,name,ha,geometrie`),
+    api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`),
+    api.abfragen('landwirte', `${q}&select=id,name&order=name`),
   ]);
 }
 
@@ -127,6 +129,14 @@ function zeichneKopf() {
   $('#datum').value = S.datum;
 }
 
+function zeichneFeldstueck(f) {
+  const landwirt = S.landwirte.find(l => l.id === f.landwirt_id);
+  const info = el('div', {}, el('b', {}, `Fs. ${f.nummer} ${f.name}`), el('br'),
+    `${Number(f.ha).toLocaleString('de-DE')} ha · Bogen ${bogenName(f.bogen_id)}${landwirt ? ' · ' + landwirt.name : ''}`);
+  // noch nicht geplant = hell
+  L.geoJSON(f.geometrie, { style: { color: '#fff', weight: 1.5, fillColor: '#fff', fillOpacity: 0.3 } }).bindPopup(info).addTo(kartenEbenen);
+}
+
 function zeichneKarte() {
   if (!karte) {
     karte = L.map('karte', { zoomControl: true, maxZoom: 20 }).setView([48.1, 10.16], 13);
@@ -143,6 +153,7 @@ function zeichneKarte() {
     if (S.ansicht !== 'jagd') layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
     layer.addTo(kartenEbenen);
   }
+  if (S.ansicht === 'kitz') for (const f of S.feldstuecke) zeichneFeldstueck(f);
   if (passeKarteAn) {
     const grenzen = kartenEbenen.getBounds();
     if (grenzen.isValid()) karte.fitBounds(grenzen, { padding: [20, 20] });
@@ -182,9 +193,19 @@ function zeichnePanel() {
     el('dt', {}, 'Bögen'), el('dd', {}, boegenGeordnet().map(b => b.name).join(', ') || '–'),
     el('dt', {}, 'Teams'), el('dd', {}, boegenGeordnet().flatMap(b => teamsVon(b.id)).map(t => t.name).join(', ') || '–'),
     el('dt', {}, 'Feldstücke'), el('dd', {}, String(S.feldstuecke.length))));
-  p.append(el('p', { class: 'leer' }, S.feldstuecke.length
-    ? 'Flächen antippen folgt im nächsten Schritt.'
-    : 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import, bis dahin werden Testflächen von Hand angelegt.'));
+  if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import.'));
+  if (adminModus()) p.append(importFeld());
+  else if (adminZeile()) p.append(el('p', { class: 'leer' }, 'iBALIS-Import: oben rechts den Admin-Modus einschalten.'));
+}
+
+// Das Import-Feld bleibt beim Neuzeichnen erhalten (gewählte Datei, Meldung)
+let importElement = null, importRevier = null;
+function importFeld() {
+  if (importRevier !== S.revierId) {
+    importRevier = S.revierId;
+    importElement = importKasten({ el, S, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
+  }
+  return importElement;
 }
 
 function zeichneListen() {

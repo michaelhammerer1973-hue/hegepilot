@@ -97,5 +97,8 @@ export const aufrufen = (funktion, parameter = {}) => authed('POST', `/rest/v1/r
 // Schreiben. Antwort ist die Liste der betroffenen Zeilen (leer = nichts geändert, z. B. nicht erlaubt).
 const ZEILEN = { Prefer: 'return=representation' };
 export const einfuegen = (tabelle, zeile) => authed('POST', `/rest/v1/${tabelle}`, zeile, ZEILEN);
+// Anlegen oder, wenn die Zeile schon da ist (gleiche Werte in "schluessel"), überschreiben
+export const ersetzen = (tabelle, schluessel, zeilen) => authed('POST', `/rest/v1/${tabelle}?on_conflict=${schluessel}`, zeilen,
+  { Prefer: 'resolution=merge-duplicates,return=representation' });
 export const aendern = (tabelle, query, felder) => authed('PATCH', `/rest/v1/${tabelle}?${query}`, felder, ZEILEN);
 export const loeschen = (tabelle, query) => authed('DELETE', `/rest/v1/${tabelle}?${query}`, undefined, ZEILEN);

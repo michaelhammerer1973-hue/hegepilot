@@ -37,7 +37,7 @@ function imPolygon(lng, lat, ring) {
   }
   return innen;
 }
-function imBogen(geo, lng, lat) {
+export function imBogen(geo, lng, lat) {
   const flaechen = [];
   for (const f of (geo && geo.features) || []) {
     const g = f.geometry;
@@ -449,7 +449,8 @@ export function erzeugeJagd(c) {
     return el('div', { class: 'pflegezeile' + (J.sel === e.id ? ' gewaehlt' : '') },
       el('span', { class: 'badge' + (t.belegbar ? '' : ' rund'), title: e.typ + ' · Bogen ' + c.bogenName(e.bogen_id) }, t.kurz),
       name,
-      el('label', { class: 'chk mini', title: 'Für den anderen Bogen sichtbar' }, frei, 'Nachbar'),
+      // Freigeben für den Nachbarbogen gibt es nur bei Ansitzeinrichtungen
+      ...(t.belegbar ? [el('label', { class: 'chk mini', title: 'Für den anderen Bogen sichtbar' }, frei, 'Nachbar')] : []),
       ...rechts);
   }
 
