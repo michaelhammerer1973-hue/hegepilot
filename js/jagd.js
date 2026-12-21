@@ -1,8 +1,9 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
 import * as api from './api.js';
+import { fotoSpeichern, fotoZeigen } from './fotos.js';
 
-const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe'];
+const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe', 'Biber'];
 // Standardarten; je Revier stehen sie in der Datenbank (Admin kann ergänzen). Kategorie „ansitz“ = belegbar.
 const STANDARD_ARTEN = [
   { name: 'Hochsitz', kurz: 'H', kategorie: 'ansitz' }, { name: 'Kanzel', kurz: 'K', kategorie: 'ansitz' },
@@ -50,7 +51,7 @@ export function imBogen(geo, lng, lat) {
 export function erzeugeJagd(c) {
   const { S, el } = c;
   const J = {
-    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], sel: null, formular: null,
+    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend',
     filter: filterLaden(), zu: false, pflege: false, neu: false, platzieren: false, loeschFrage: null, neuKat: 'ansitz', neuTyp: 'Hochsitz', neuName: '', meldung: '', ebene: null, aktiv: false,
   };
@@ -80,18 +81,24 @@ export function erzeugeJagd(c) {
   const wer = a => a.erleger_name || '–';
 
   /* ---------- Laden ---------- */
+  // Foto-Pflicht: der Admin des Bogens legt je Wildart und Geschlecht fest, ob ein Foto nötig ist
+  const fotoPflicht = (bogen, wildart, geschlecht) => J.regeln.some(r => r.bogen_id === bogen && r.wildart === wildart && r.geschlecht === geschlecht);
+  const bogenDerEinr = id => (J.einr.find(e => e.id === Number(id)) || {}).bogen_id;
+  const darfRegeln = bogen => istAdmin() || (c.bogenAdminVon && c.bogenAdminVon() === bogen);
+
   async function laden() {
     const rev = c.S.revierId;
     if (!rev) return;
     try {
-      const [einr, bel, abs, antr, arten] = await Promise.all([
+      const [einr, bel, abs, antr, arten, regeln] = await Promise.all([
         api.abfragen('einrichtungen', `revier_id=eq.${rev}&select=*&order=name`),
         api.aufrufen('belegung_status', { p_datum: S.datum, p_revier: rev }),
         api.abfragen('abschuesse', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc`),
         api.abfragen('abschuss_antraege', `revier_id=eq.${rev}&select=*&order=beantragt_am.desc`),
         api.abfragen('einrichtungsarten', `revier_id=eq.${rev}&select=*&order=id`).catch(() => []),
+        api.abfragen('foto_regeln', `revier_id=eq.${rev}&select=*`).catch(() => []),
       ]);
-      [J.einr, J.bel, J.abs, J.antr] = [einr, bel, abs, antr];
+      [J.einr, J.bel, J.abs, J.antr, J.regeln] = [einr, bel, abs, antr, regeln];
       J.arten = arten.length ? arten : STANDARD_ARTEN;
       if (J.sel && !sichtbar().some(e => e.id === J.sel)) J.sel = null;
     } catch (e) { c.hinweis(e.message); }
@@ -245,6 +252,18 @@ export function erzeugeJagd(c) {
       el('div', { class: 'zeile' },
         feld('Datum', el('input', { id: 'f-datum', type: 'date', value: w.datum, required: '' })),
         feld('Ansitz', auswahl('f-slot', [['morgen', 'Morgen'], ['abend', 'Abend']], w.ansitz))));
+    // Foto: Pflicht bei Rehbock, Schwarzwild und Biber; nur der Erleger kann es hochladen
+    if (f.art === 'neu' || (f.art === 'aendern' && f.abschuss.erleger_id === api.meineId())) {
+      const datei = el('input', { id: 'f-foto', type: 'file', accept: 'image/*' });
+      const hinweis = el('span', { class: 'leer', id: 'f-fotohinweis' });
+      const zeigeHinweis = () => {
+        const pflicht = fotoPflicht(bogenDerEinr(document.querySelector('#f-einr').value), document.querySelector('#f-wild').value, document.querySelector('#f-sex').value);
+        hinweis.textContent = pflicht ? 'Pflicht bei diesem Abschuss: ohne Foto lässt sich nicht speichern.' : 'Freiwillig.';
+        hinweis.style.color = pflicht ? '#c92a2a' : '';
+      };
+      form.append(feld('Foto (je nach Regel des Revierbogens Pflicht)', datei), hinweis);
+      setTimeout(() => { zeigeHinweis(); for (const id of ['#f-einr', '#f-wild', '#f-sex']) document.querySelector(id).addEventListener('change', zeigeHinweis); }, 0);
+    }
     if (f.art === 'antrag') {
       form.append(feld('Bemerkung für den Planer', el('input', { id: 'f-bem', type: 'text', maxlength: 300 })),
         el('label', { class: 'chk' }, el('input', { id: 'f-loeschen', type: 'checkbox' }), 'Meldung ganz streichen (zum Beispiel doppelt gemeldet)'));
@@ -265,10 +284,23 @@ export function erzeugeJagd(c) {
     };
     if (isNaN(wert.alter_jahre)) { J.meldung = 'Bitte das Alter angeben.'; return c.neuZeichnen(); }
     const fertig = () => { J.formular = null; };
+    const foto = document.querySelector('#f-foto') && document.querySelector('#f-foto').files[0];
+    const hatFoto = !!foto || (f.abschuss && f.abschuss.foto_pfad);
+    if (f.art !== 'antrag' && fotoPflicht(bogenDerEinr(wert.einrichtung_id), wert.wildart, wert.geschlecht) && !hatFoto && (f.art === 'neu' || f.abschuss.erleger_id === api.meineId() || !f.abschuss.foto_pfad)) {
+      J.meldung = f.art === 'neu' || f.abschuss.erleger_id === api.meineId()
+        ? 'Für diesen Abschuss ist ein Foto Pflicht. Bitte zuerst ein Foto auswählen.'
+        : 'Dieser Abschuss braucht ein Foto. Das kann nur der Erleger hochladen.';
+      return c.neuZeichnen();
+    }
     if (f.art === 'neu') {
-      aktion(async () => { await api.einfuegen('abschuesse', wert); fertig(); }, 'Abschuss gespeichert. Er erscheint unter „Meine Abschüsse“.');
+      aktion(async () => {
+        if (foto) wert.foto_pfad = await fotoSpeichern(foto);
+        try { await api.einfuegen('abschuesse', wert); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
+        fertig();
+      }, 'Abschuss gespeichert. Er erscheint unter „Meine Abschüsse“.');
     } else if (f.art === 'aendern') {
       aktion(async () => {
+        if (foto) wert.foto_pfad = await fotoSpeichern(foto);
         const r = await api.aendern('abschuesse', `id=eq.${f.abschuss.id}`, wert);
         if (!r.length) throw new Error('Änderung nicht erlaubt.');
         fertig();
@@ -498,11 +530,32 @@ export function erzeugeJagd(c) {
     const letzte = el('span', {});
     if (antrag) letzte.append(antrag.status === 'offen' ? farbText('Änderung beantragt', '#d9480f')
       : el('span', { class: 'leer' }, 'Antrag ' + antrag.status));
+    if (a.foto_pfad && (a.erleger_id === api.meineId() || istAdmin() || (c.bogenAdminVon && c.bogenAdminVon() === a.bogen_id)))
+      letzte.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${a.wildart}, ${a.geschlecht} – ${datumKurz(a.datum)}`), 'klein'));
     if (aktionen) letzte.append(...aktionen(a, antrag));
     werte.push(letzte);
     return zeile(...werte);
   };
   const abschussKopf = mitErleger => ['Datum', 'Ansitz', 'Einrichtung', 'Wildart', 'Geschlecht', 'Alter', 'kg', ...(mitErleger ? ['Erleger'] : []), ''];
+
+  // Foto-Pflicht einstellen: Haken je Wildart und Geschlecht, wirkt sofort
+  function regelnKasten(bogen) {
+    const kopf = el('summary', {}, `Foto-Pflicht beim Abschuss, Revierbogen ${c.bogenName(bogen)}`);
+    const k = el('details', { class: 'mehr' }, kopf);
+    k.append(el('p', { class: 'leer' }, 'Bei den angehakten Abschüssen lässt sich die Meldung nur mit Foto speichern. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
+    const zeilen = WILDARTEN.map(w => zeile(w, ...['männlich', 'weiblich'].map(g => {
+      const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${g}` }); h.checked = fotoPflicht(bogen, w, g);
+      h.addEventListener('change', () => aktion(async () => {
+        if (h.checked) await api.einfuegen('foto_regeln', { bogen_id: bogen, revier_id: c.S.revierId, wildart: w, geschlecht: g });
+        else await api.loeschen('foto_regeln', `bogen_id=eq.${bogen}&wildart=eq.${encodeURIComponent(w)}&geschlecht=eq.${encodeURIComponent(g)}`);
+      }, 'Foto-Pflicht gespeichert.'));
+      return h;
+    })));
+    k.append(tabelle(['Wildart', 'männlich', 'weiblich'], zeilen));
+    k.open = J.regelnOffen === bogen;
+    k.addEventListener('toggle', () => { J.regelnOffen = k.open ? bogen : (J.regelnOffen === bogen ? null : J.regelnOffen); });
+    return k;
+  }
 
   function zeichneListen() {
     document.querySelector('#jbelhead').textContent = 'Belegung';
@@ -566,6 +619,7 @@ export function erzeugeJagd(c) {
       const nach = {};
       for (const a of l) { const x = nach[a.wildart] || (nach[a.wildart] = { n: 0, m: 0, w: 0 }); x.n++; a.geschlecht === 'männlich' ? x.m++ : x.w++; }
       const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
+      if (darfRegeln(id)) plan.append(regelnKasten(id));
       plan.append(el('h2', { style: 'margin-top:22px' }, 'Streckenliste Revierbogen ' + c.bogenName(id)));
       plan.append(el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
         el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));

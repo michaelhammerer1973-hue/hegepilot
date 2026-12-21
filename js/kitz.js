@@ -146,6 +146,7 @@ export function erzeugeKitz(c) {
 
     const f = S.feldstuecke.find(x => x.id === K.sel);
     K.mehrDa = false;
+    if (f && f.landwirt_id) K.landwirt = f.landwirt_id;
     if (f) detail(p, f);
 
     if (f && K.mehrDa) { /* Planen steckt unter „Weitere Funktionen“ */ }
@@ -202,6 +203,14 @@ export function erzeugeKitz(c) {
       }
       p.append(teamzeile);
     }
+    // Schnellweg: alle weiteren Flächen dieses Landwirts auf einmal einplanen
+    const weitere = S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id && x.id !== f.id && !x.gesperrt && !K.plan.has(x.id));
+    if (darfPlanen() && landwirt && weitere.length) {
+      const b = knopf(`Alle ${weitere.length} weiteren von ${landwirt.name.split(',')[0]} einplanen`, () => aktion(async () => {
+        for (const x of weitere) { try { await einplanen(x); } catch (e) { if (e.offline) throw e; } }
+      }));
+      b.classList.add('breit'); p.append(el('div', { class: 'acts zwei' }, b));
+    }
     const mt = meinTeam(f);
     if (plan && mt && plan.team_id !== mt && !plan.abgesucht_am) {
       p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => aktion(() => api.aufrufen('uebernehmen', { p_plan: plan.id })), 'pri')));
@@ -255,17 +264,34 @@ export function erzeugeKitz(c) {
 
     const mitFlaechen = S.landwirte.filter(l => S.feldstuecke.some(f => f.landwirt_id === l.id));
     if (mitFlaechen.length) {
-      const wahl = el('select', { 'aria-label': 'Landwirt' });
-      for (const l of mitFlaechen) wahl.append(el('option', { value: l.id }, l.name));
-      if (mitFlaechen.some(l => l.id === K.landwirt)) wahl.value = K.landwirt; else K.landwirt = mitFlaechen[0].id;
-      wahl.addEventListener('change', () => { K.landwirt = Number(wahl.value); });
+      if (!mitFlaechen.some(l => l.id === K.landwirt)) K.landwirt = mitFlaechen[0].id;
+      const gewaehlt = mitFlaechen.find(l => l.id === K.landwirt);
+      // Suchfeld: wenige Buchstaben tippen, ein Tipp wählt den Landwirt
+      const suche = el('input', { type: 'search', placeholder: `Landwirt suchen (gewählt: ${gewaehlt.name})`, 'aria-label': 'Landwirt suchen', autocomplete: 'off', enterkeyhint: 'search' });
+      const treffer = el('div', { class: 'treffer' });
+      const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const zeige = () => {
+        treffer.replaceChildren();
+        const q = norm(suche.value.trim());
+        if (!q) return;
+        const liste = mitFlaechen.filter(l => norm(l.name).includes(q)).slice(0, 6);
+        if (!liste.length) treffer.append(el('p', { class: 'leer' }, 'Kein Landwirt gefunden.'));
+        for (const l of liste) {
+          const b = el('button', { class: 'btn', type: 'button' }, l.name);
+          b.addEventListener('click', () => { K.landwirt = l.id; c.neuZeichnen(); });
+          treffer.append(b);
+        }
+      };
+      suche.addEventListener('input', zeige);
       const alle = an => aktion(async () => {
         const liste = S.feldstuecke.filter(f => f.landwirt_id === K.landwirt && !f.gesperrt && K.plan.has(f.id) !== an);
         let fehler = 0;
         for (const f of liste) { try { await (an ? einplanen(f) : ausplanen(f)); } catch (e) { if (e.offline) throw e; fehler++; } }
         if (fehler) throw new Error(`${fehler} Fläche(n) konnten nicht geändert werden (z. B. im anderen Bogen schon abgesucht).`);
       });
-      tool.append(wahl, el('div', { class: 'acts' }, knopf('Alle einplanen', () => alle(true)), knopf('Alle herausnehmen', () => alle(false))));
+      const anzahl = S.feldstuecke.filter(f => f.landwirt_id === gewaehlt.id && !f.gesperrt).length;
+      tool.append(suche, treffer, el('p', { class: 'kurzinfo' }, `${gewaehlt.name} · ${anzahl} Fläche${anzahl === 1 ? '' : 'n'}`),
+        el('div', { class: 'acts zwei' }, knopf('Alle einplanen', () => alle(true)), knopf('Alle herausnehmen', () => alle(false))));
     }
     p.append(tool);
   }

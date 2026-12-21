@@ -5,6 +5,7 @@ import { importKasten } from './ibalis.js';
 import { erzeugeKitz } from './kitz.js';
 import { erzeugeBericht } from './bericht.js';
 import { erzeugeFeedback } from './feedback.js';
+import { erzeugeStatistik } from './statistik.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -48,7 +49,12 @@ $('#abmelden').addEventListener('click', () => { api.abmelden(); location.reload
 
 /* ---------- Daten laden ---------- */
 const revier = () => S.reviere.find(r => r.id === S.revierId);
-const meineRolle = bereich => S.rollen.find(r => r.revier_id === S.revierId && r.bereich === bereich);
+// Der Admin Revierbogen ist zugleich Planer seines Bogens: für alle Prüfungen in der App gilt er als „planer“
+const meineRolle = bereich => {
+  const r = S.rollen.find(x => x.revier_id === S.revierId && x.bereich === bereich);
+  return r && r.rolle === 'bogenadmin' ? { ...r, rolle: 'planer', bogenadmin: true } : r;
+};
+const bogenAdminVon = () => (S.rollen.find(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin') || {}).bogen_id || null;
 const adminZeile = () => S.admins.find(a => a.revier_id === S.revierId);
 const adminModus = () => !!(adminZeile() && adminZeile().admin_modus);
 const bogenName = id => (S.boegen.find(b => b.id === id) || {}).name || '?';
@@ -100,8 +106,8 @@ function rollenText() {
   const t = [];
   if (adminModus()) t.push('Admin-Modus (alle Rechte im Revier)');
   const k = meineRolle('kitz'), j = meineRolle('jagd');
-  if (k) t.push('Kitzsuche: ' + (k.rolle === 'team' ? teamName(k.team_id) : 'Planer ' + bogenName(k.bogen_id)));
-  if (j) t.push('Jagd: ' + (j.rolle === 'planer' ? 'Planer ' : 'Jäger ') + bogenName(j.bogen_id));
+  if (k) t.push('Kitzsuche: ' + (k.rolle === 'team' ? teamName(k.team_id) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
+  if (j) t.push('Jagd: ' + (j.bogenadmin ? 'Admin ' : j.rolle === 'planer' ? 'Planer ' : 'Jäger ') + bogenName(j.bogen_id));
   return t;
 }
 
@@ -116,6 +122,7 @@ function zeichneKopf() {
     sel.value = S.revierId;
   }
   $('#adminwrap').hidden = !adminZeile();
+  $('#statistikknopf').hidden = !(adminModus() || bogenAdminVon());
   $('#adminmodus').checked = adminModus();
   $('#usrname').textContent = S.benutzer.name;
   $('#usrrevier').textContent = revier() ? revier().name : '';
@@ -188,7 +195,7 @@ function zeichnePanel() {
   }
   kitz.zeichnePanel(p);
   if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import.'));
-  if (adminModus()) p.append(importFeld());
+  if (adminModus() || bogenAdminVon()) p.append(importFeld());
   else if (adminZeile()) p.append(el('p', { class: 'leer' }, 'iBALIS-Import: oben rechts den Admin-Modus einschalten.'));
 }
 
@@ -197,7 +204,7 @@ let importElement = null, importRevier = null;
 function importFeld() {
   if (importRevier !== S.revierId) {
     importRevier = S.revierId;
-    importElement = importKasten({ el, S, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
+    importElement = importKasten({ el, S, nurBogen: () => (adminModus() ? null : bogenAdminVon()), fertig: async () => { await ladeRevier(); zeichneAlles(); } });
   }
   return importElement;
 }
@@ -280,7 +287,7 @@ window.addEventListener('offline', () => zeigeHinweis('Kein Netz – Kitzsuche-M
 window.addEventListener('online', () => zeigeHinweis(''));
 
 const jagd = erzeugeJagd({
-  S, el, karte: () => karte, meineRolle, adminModus, bogenName, boegenGeordnet, rollenText,
+  S, el, karte: () => karte, meineRolle, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
   hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
 });
 
@@ -289,6 +296,8 @@ const kitz = erzeugeKitz({
 });
 const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
+const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
+$('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
 setInterval(async () => {

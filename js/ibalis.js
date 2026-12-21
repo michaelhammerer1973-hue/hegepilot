@@ -119,7 +119,8 @@ export async function leseIbalis(puffer, boegen) {
 }
 
 /* ---------- Bedienfeld für den Admin ---------- */
-export function importKasten({ el, S, fertig }) {
+// nurBogen(): Bogen-Admin importiert nur für seinen Bogen (Rückgabe = Bogen-ID), der Admin Gesamt für alle (null)
+export function importKasten({ el, S, fertig, nurBogen = () => null }) {
   const kasten = el('div', { class: 'tool' });
   const meldung = el('p', { class: 'meldung', role: 'status' });
   const vorschau = el('div', { class: 'setzblock' });
@@ -130,12 +131,15 @@ export function importKasten({ el, S, fertig }) {
     vorschau.replaceChildren(); meldung.textContent = '';
     if (!datei.files[0]) return;
     try {
-      zeigeVorschau(await leseIbalis(await datei.files[0].arrayBuffer(), S.boegen));
+      const e = await leseIbalis(await datei.files[0].arrayBuffer(), S.boegen), nur = nurBogen();
+      if (nur) { const fremd = e.drin.filter(f => f.bogen_id !== nur); e.drin = e.drin.filter(f => f.bogen_id === nur); e.fremd = fremd; }
+      zeigeVorschau(e);
     } catch (e) { meldung.textContent = e.message; }
   });
 
-  function zeigeVorschau({ drin, draussen }) {
-    const zeilen = S.boegen.map(b => { const l = drin.filter(f => f.bogen_id === b.id); return `Bogen ${b.name}: ${l.length} Feldstücke, ${ha(l)} ha`; });
+  function zeigeVorschau({ drin, draussen, fremd = [] }) {
+    const zeilen = S.boegen.filter(b => !nurBogen() || b.id === nurBogen()).map(b => { const l = drin.filter(f => f.bogen_id === b.id); return `Bogen ${b.name}: ${l.length} Feldstücke, ${ha(l)} ha`; });
+    if (fremd.length) zeilen.push(`Anderer Bogen (nicht dein Bogen, wird weggelassen): ${fremd.length} Feldstücke, ${ha(fremd)} ha`);
     zeilen.push(`Außerhalb (wird weggelassen): ${draussen.length} Feldstücke, ${ha(draussen)} ha`);
     for (const z of zeilen) vorschau.append(el('div', {}, z));
     if (!drin.length) return;
@@ -151,7 +155,7 @@ export function importKasten({ el, S, fertig }) {
       knopf.disabled = true; meldung.textContent = 'Wird gespeichert …';
       try {
         // Der Admin-Modus kann inzwischen auf einem anderen Gerät ausgeschaltet worden sein
-        const [a] = await api.abfragen('revier_admins', `benutzer_id=eq.${api.meineId()}&revier_id=eq.${S.revierId}&select=admin_modus`);
+        const [a] = nurBogen() ? [{ admin_modus: true }] : await api.abfragen('revier_admins', `benutzer_id=eq.${api.meineId()}&revier_id=eq.${S.revierId}&select=admin_modus`);
         if (!a || !a.admin_modus) throw new Error('Der Admin-Modus ist ausgeschaltet. Bitte oben rechts aus- und wieder einschalten, dann erneut importieren.');
         let landwirt = Number(wahl.value);
         if (!landwirt) {
@@ -167,7 +171,7 @@ export function importKasten({ el, S, fertig }) {
           drin.map(f => ({ ...f, revier_id: S.revierId, landwirt_id: landwirt, aktiv: true })));
         // Flächen dieses Landwirts, die in der neuen Datei nicht mehr vorkommen, ausblenden
         const da = new Set(drin.map(f => f.fid));
-        const alt = S.feldstuecke.filter(f => f.landwirt_id === landwirt && f.fid && !da.has(f.fid));
+        const alt = S.feldstuecke.filter(f => f.landwirt_id === landwirt && f.fid && !da.has(f.fid) && (!nurBogen() || f.bogen_id === nurBogen()));
         if (alt.length) await api.aendern('feldstuecke', `id=in.(${alt.map(f => f.id).join(',')})`, { aktiv: false });
         vorschau.replaceChildren(); datei.value = '';
         meldung.textContent = `${drin.length} Feldstücke gespeichert.` + (alt.length ? ` ${alt.length} nicht mehr vorhandene ausgeblendet.` : '');

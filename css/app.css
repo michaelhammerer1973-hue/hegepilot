@@ -240,3 +240,20 @@ details.mehr summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .status.leerzeile{display:none}
 .acts.zwei{margin:4px 0}
 .kurzinfo{margin:2px 0 4px}
+
+/* Landwirt-Suche */
+.tool input[type=search]{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.treffer{display:grid;gap:4px;margin:4px 0}
+.acts.zwei .breit{grid-column:1/-1}
+
+/* Statistik */
+dialog.statistik{width:min(96vw,720px)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid}
+.kpi b{font-size:24px}.kpi span{color:var(--muted);font-size:14px}
+dialog.statistik h3{margin:14px 0 6px}
+dialog.statistik table{width:100%;border-collapse:collapse;font-size:15px}
+dialog.statistik th,dialog.statistik td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+
+dialog.foto{width:min(96vw,640px)}
+img.abschussfoto{width:100%;max-height:70dvh;object-fit:contain;border-radius:10px;background:#000}

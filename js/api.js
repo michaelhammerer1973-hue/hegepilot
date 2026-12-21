@@ -102,3 +102,27 @@ export const ersetzen = (tabelle, schluessel, zeilen) => authed('POST', `/rest/v
   { Prefer: 'resolution=merge-duplicates,return=representation' });
 export const aendern = (tabelle, query, felder) => authed('PATCH', `/rest/v1/${tabelle}?${query}`, felder, ZEILEN);
 export const loeschen = (tabelle, query) => authed('DELETE', `/rest/v1/${tabelle}?${query}`, undefined, ZEILEN);
+
+// Fotos (privater Speicher "abschussfotos"). Pfad: <Benutzer-ID>/<Name>.jpg
+async function speicherKopf() {
+  if (!session) throw new ApiError('Nicht angemeldet.', 401);
+  if (session.expires_at * 1000 - Date.now() < 60000) {
+    try { await refresh(); } catch (e) { if (!e.offline) throw e; }
+  }
+  return { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + session.access_token };
+}
+export async function fotoHochladen(pfad, blob) {
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/storage/v1/object/abschussfotos/${pfad}`, { method: 'POST', headers: { ...(await speicherKopf()), 'Content-Type': 'image/jpeg' }, body: blob });
+  } catch (e) { if (e instanceof ApiError) throw e; throw new ApiError('Keine Verbindung zum Server.', 0, true); }
+  if (!res.ok) throw new ApiError('Das Foto konnte nicht gespeichert werden (' + res.status + ').', res.status);
+}
+export async function fotoLaden(pfad) {
+  let res;
+  try { res = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/abschussfotos/${pfad}`, { headers: await speicherKopf() }); }
+  catch (e) { if (e instanceof ApiError) throw e; throw new ApiError('Keine Verbindung zum Server.', 0, true); }
+  if (!res.ok) throw new ApiError('Das Foto konnte nicht geladen werden.', res.status);
+  return res.blob();
+}
+export const fotoLoeschen = pfad => speicherKopf().then(h => fetch(`${SUPABASE_URL}/storage/v1/object/abschussfotos/${pfad}`, { method: 'DELETE', headers: h })).catch(() => {});
