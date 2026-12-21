@@ -212,3 +212,7 @@ a.btn{text-decoration:none}
 
 /* Bogennamen liegen unter den Kitz-Markierungen */
 .leaflet-tooltip-pane{z-index:550}
+
+/* Kitzsuche: Leiste mit Planungsmodus, auch bei zugeklapptem Fenster sichtbar */
+.leiste.zeile{justify-content:space-between;flex-wrap:wrap}
+.leiste.planmodus{background:var(--gelb);color:#14201a;border-radius:10px;padding:6px 8px}

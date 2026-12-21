@@ -118,9 +118,18 @@ export function erzeugeKitz(c) {
 
     const geplant = S.feldstuecke.filter(f => K.plan.has(f.id));
     const ohneTeam = geplant.filter(f => !K.plan.get(f.id).team_id).length;
-    p.append(el('div', { class: 'leiste zeile' }, el('b', {}, geplant.length
-      ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
-      : 'Noch keine Fläche geplant')));
+    // Der Planungsmodus steht in der Leiste, die auch am Handy bei zugeklapptem Fenster sichtbar bleibt
+    const leiste = el('div', { class: 'leiste zeile' + (K.modus ? ' planmodus' : '') }, el('b', {}, K.modus
+      ? 'Planungsmodus: Fläche antippen plant sie ein oder aus'
+      : geplant.length
+        ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
+        : 'Noch keine Fläche geplant'));
+    if (darfPlanen() && S.feldstuecke.length) {
+      const modus = knopf(K.modus ? 'Fertig' : 'Planen', () => { K.modus = !K.modus; K.sel = null; K.zu = true; c.neuZeichnen(); }, K.modus ? 'pri' : '');
+      modus.setAttribute('aria-pressed', String(K.modus));
+      leiste.append(modus);
+    }
+    p.append(leiste);
     if (K.meldung) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
 
     const f = S.feldstuecke.find(x => x.id === K.sel);
@@ -191,9 +200,7 @@ export function erzeugeKitz(c) {
   }
 
   function planen(p) {
-    const modus = el('input', { type: 'checkbox' }); modus.checked = K.modus;
-    modus.addEventListener('change', () => { K.modus = modus.checked; K.sel = null; K.zu = K.modus; c.neuZeichnen(); });
-    const tool = el('div', { class: 'tool' }, el('label', { class: 'chk' }, modus, 'Antippen plant ein oder aus'));
+    const tool = el('div', { class: 'tool' });
 
     const mitFlaechen = S.landwirte.filter(l => S.feldstuecke.some(f => f.landwirt_id === l.id));
     if (mitFlaechen.length) {
