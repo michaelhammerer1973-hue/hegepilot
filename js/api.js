@@ -1,4 +1,4 @@
-// Datenzugriff von hege:werk. Alles, was mit Supabase zu tun hat, steht in dieser Datei.
+// Datenzugriff von HegePilot. Alles, was mit Supabase zu tun hat, steht in dieser Datei.
 // Gesprochen wird nur die Standard-Schnittstelle (GoTrue-Anmeldung und PostgREST). Beides lässt sich
 // auch auf einem eigenen Server (z. B. Hetzner) betreiben; dann ändert sich nur config.js.
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js';

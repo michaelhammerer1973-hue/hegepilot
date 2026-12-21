@@ -1,4 +1,4 @@
-// hege:werk – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
+// HegePilot – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
 import { importKasten } from './ibalis.js';
