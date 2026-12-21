@@ -99,10 +99,10 @@ export function erzeugeKitz(c) {
   }
 
   function kartenklick() {
-    // Planungsmodus: Tipp auf die Karte klappt das Bedienfeld zu
-    if (K.modus) { if (!K.zu) { K.zu = true; c.neuZeichnen(); } return; }
-    if (K.sel === null) return;
-    K.sel = null; K.meldung = ''; c.neuZeichnen();
+    // Tipp auf die Karte: Auswahl aufheben und das Bedienfeld einklappen (mehr Platz für die Karte)
+    if (K.sel === null && K.zu) return;
+    if (!K.modus) K.sel = null;
+    K.zu = true; K.meldung = ''; c.neuZeichnen();
   }
 
   function legende(l) {
@@ -203,6 +203,11 @@ export function erzeugeKitz(c) {
       }
       p.append(teamzeile);
     }
+    const mt = meinTeam(f);
+    if (plan && mt && plan.team_id !== mt && !plan.abgesucht_am) {
+      p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => aktion(() => api.aufrufen('uebernehmen', { p_plan: plan.id })), 'pri')));
+    }
+    if (plan && imBogen(f)) absuche(p, f, plan, kitze);
     // Schnellweg: alle weiteren Flächen dieses Landwirts auf einmal einplanen
     const weitere = S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id && x.id !== f.id && !x.gesperrt && !K.plan.has(x.id));
     if (darfPlanen() && landwirt && weitere.length) {
@@ -211,11 +216,6 @@ export function erzeugeKitz(c) {
       }));
       b.classList.add('breit'); p.append(el('div', { class: 'acts zwei' }, b));
     }
-    const mt = meinTeam(f);
-    if (plan && mt && plan.team_id !== mt && !plan.abgesucht_am) {
-      p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => aktion(() => api.aufrufen('uebernehmen', { p_plan: plan.id })), 'pri')));
-    }
-    if (plan && imBogen(f)) absuche(p, f, plan, kitze);
     // Alles Weitere erst nach dem Aufklappen
     if (istPlaner() || (darfPlanen() && S.feldstuecke.length)) {
       const mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Weitere Funktionen'));

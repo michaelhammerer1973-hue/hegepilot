@@ -6,6 +6,7 @@ import { erzeugeKitz } from './kitz.js';
 import { erzeugeBericht } from './bericht.js';
 import { erzeugeFeedback } from './feedback.js';
 import { erzeugeStatistik } from './statistik.js';
+import { erzeugeKasse } from './kasse.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -99,7 +100,7 @@ async function ladeRevier() {
 /* ---------- Anzeige ---------- */
 function verfuegbareAnsichten() {
   const admin = adminModus();
-  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd') };
+  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'), kasse: admin || S.rollen.some(r => r.revier_id === S.revierId) };
 }
 
 function rollenText() {
@@ -113,6 +114,7 @@ function rollenText() {
 
 function zeichneKopf() {
   document.body.classList.toggle('am', adminModus());
+  document.body.classList.toggle('kassenansicht', S.ansicht === 'kasse');
   document.body.classList.toggle('blatt', S.reviere.length > 0);
   const r = S.reviere.length > 1;
   $('#revierwahl').hidden = !r;
@@ -210,6 +212,8 @@ function importFeld() {
 }
 
 function zeichneListen() {
+  $('#kassebereich').hidden = S.ansicht !== 'kasse';
+  if (S.ansicht === 'kasse') kasse.zeichne($('#kassebereich'));
   const j = S.ansicht === 'jagd' && S.reviere.length > 0;
   $('#jagdbereich').hidden = !j;
   if (j) jagd.zeichneListen();
@@ -222,7 +226,11 @@ function zeichneListen() {
   }
 }
 
-function zeichneAlles() { zeichneKopf(); zeichneKarte(); zeichneLegende(); zeichnePanel(); zeichneListen(); }
+function zeichneAlles() {
+  zeichneKopf();
+  if (S.ansicht !== 'kasse') { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
+  zeichneListen();
+}
 
 // Wechsel zwischen Kitzsuche und Jagd
 async function wechsleAnsicht(neu) {
@@ -231,6 +239,7 @@ async function wechsleAnsicht(neu) {
   S.ansicht = neu;
   try { localStorage.setItem('hegewerk.ansicht', neu); } catch { /* egal */ }
   if (neu === 'jagd') { await jagd.laden(); if (karte) jagd.aktivieren(); }
+  else if (neu === 'kasse') await kasse.laden();
   else await kitz.laden();
   zeichneAlles();
 }
@@ -246,7 +255,7 @@ for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', (
 $('#revier').addEventListener('change', async ev => {
   S.revierId = Number(ev.target.value); localStorage.setItem('hegewerk.revier', S.revierId);
   passeKarteAn = true;
-  await ladeRevier(); kitz.zuruecksetzen(); await (S.ansicht === 'jagd' ? jagd : kitz).laden(); zeichneAlles();
+  await ladeRevier(); kitz.zuruecksetzen(); await ansichtLaden(); zeichneAlles();
 });
 
 $('#adminmodus').addEventListener('change', async ev => {
@@ -257,14 +266,14 @@ $('#adminmodus').addEventListener('change', async ev => {
   } catch (e) { zeigeHinweis(e.message); }
   const v = verfuegbareAnsichten();
   if (!v[S.ansicht]) { await wechsleAnsicht(v.kitz ? 'kitz' : 'jagd'); return; }
-  await (S.ansicht === 'jagd' ? jagd : kitz).laden();
+  await ansichtLaden();
   zeichneAlles();
 });
 
 async function datumGeaendert(neu) {
   if (!neu) return;
   S.datum = neu;
-  await (S.ansicht === 'jagd' ? jagd : kitz).laden();
+  await ansichtLaden();
   zeichneAlles();
 }
 $('#tagzurueck').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, -1)));
@@ -296,6 +305,8 @@ const kitz = erzeugeKitz({
 });
 const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
+const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
+const ansichtLaden = () => (S.ansicht === 'jagd' ? jagd : S.ansicht === 'kasse' ? kasse : kitz).laden();
 const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
@@ -321,7 +332,7 @@ async function start() {
   $('#anmeldung').hidden = true; $('#app').hidden = false;
   passeKarteAn = true;
   zeichneAlles();
-  if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await kitz.laden();
+  if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else if (S.ansicht === 'kasse') await kasse.laden(); else await kitz.laden();
   zeichneAlles();
 }
 

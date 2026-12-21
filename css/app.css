@@ -257,3 +257,18 @@ dialog.statistik th,dialog.statistik td{text-align:left;padding:5px 8px;border-b
 
 dialog.foto{width:min(96vw,640px)}
 img.abschussfoto{width:100%;max-height:70dvh;object-fit:contain;border-radius:10px;background:#000}
+
+/* Kasse */
+body.kassenansicht .inhalt{display:none}
+.kassenkopf{flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.kassenkopf select{min-height:44px}
+table.kasse{width:100%;border-collapse:collapse;font-size:15px}
+table.kasse th,table.kasse td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.kasse td.betrag{white-space:nowrap;font-weight:600;text-align:right}
+table.kasse tr.einnahme td.betrag{color:#2b8a3e}
+dialog.kassenform form{display:grid;gap:8px}
+
+/* Mähtag links vom Datum, alles in einer Zeile */
+.datum{align-items:center}
+.datum .dl{font-size:14px;color:#cfe3d4;white-space:nowrap}
+.datum input[type=date]{min-width:0}
