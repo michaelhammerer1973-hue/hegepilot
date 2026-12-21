@@ -1,0 +1,595 @@
+// hege:werk – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
+// Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
+import * as api from './api.js';
+
+const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe'];
+// Standardarten; je Revier stehen sie in der Datenbank (Admin kann ergänzen). Kategorie „ansitz“ = belegbar.
+const STANDARD_ARTEN = [
+  { name: 'Hochsitz', kurz: 'H', kategorie: 'ansitz' }, { name: 'Kanzel', kurz: 'K', kategorie: 'ansitz' },
+  { name: 'Leiter', kurz: 'L', kategorie: 'ansitz' }, { name: 'Mobile Einrichtung', kurz: 'M', kategorie: 'ansitz' },
+  { name: 'Fütterung', kurz: 'FÜ', kategorie: 'sonstiges' }, { name: 'Kirrung', kurz: 'KI', kategorie: 'sonstiges' },
+  { name: 'Leckstein', kurz: 'LS', kategorie: 'sonstiges' },
+];
+const FILTER_KEY = 'hegewerk.jagdfilter';
+function filterLaden() {
+  try { return { ansitz: true, sonst: true, ...JSON.parse(localStorage.getItem(FILTER_KEY) || '{}') }; } catch { return { ansitz: true, sonst: true }; }
+}
+const FARBE = { frei: '#2f9e44', belegt: '#e03131', ich: '#f08c00', futter: '#8d6e63' };
+const ANSITZ = { morgen: 'Morgen', abend: 'Abend' };
+
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const zahl = (v, d = 0) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: d });
+const tagPlus = (s, n) => {
+  const [a, b, d] = s.split('-').map(Number), x = new Date(a, b - 1, d + n);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+};
+const datumKurz = s => {
+  const [a, b, d] = s.split('-').map(Number);
+  return new Date(a, b - 1, d).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+// Liegt der Punkt in einem GeoJSON-Polygon? (für „in welchem Bogen liegt die neue Einrichtung“)
+function imPolygon(lng, lat, ring) {
+  let innen = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) innen = !innen;
+  }
+  return innen;
+}
+function imBogen(geo, lng, lat) {
+  const flaechen = [];
+  for (const f of (geo && geo.features) || []) {
+    const g = f.geometry;
+    if (g.type === 'Polygon') flaechen.push(g.coordinates);
+    if (g.type === 'MultiPolygon') flaechen.push(...g.coordinates);
+  }
+  return flaechen.some(p => imPolygon(lng, lat, p[0]) && !p.slice(1).some(loch => imPolygon(lng, lat, loch)));
+}
+
+export function erzeugeJagd(c) {
+  const { S, el } = c;
+  const J = {
+    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], sel: null, formular: null,
+    slot: new Date().getHours() < 12 ? 'morgen' : 'abend',
+    filter: filterLaden(), zu: false, pflege: false, neu: false, platzieren: false, loeschFrage: null, neuKat: 'ansitz', neuTyp: 'Hochsitz', neuName: '', meldung: '', ebene: null, aktiv: false,
+  };
+
+  const art = typ => {
+    const a = J.arten.find(x => x.name === typ);
+    return a ? { kurz: a.kurz, belegbar: a.kategorie === 'ansitz' } : { kurz: String(typ).slice(0, 2), belegbar: false };
+  };
+
+  /* ---------- Rechte (nur für die Anzeige, durchgesetzt wird in der Datenbank) ---------- */
+  const rolle = () => c.meineRolle('jagd');
+  const meinBogen = () => (rolle() ? rolle().bogen_id : null);
+  const istAdmin = () => c.adminModus();
+  const istPlaner = () => istAdmin() || (rolle() && rolle().rolle === 'planer');
+  const eigen = e => istAdmin() || e.bogen_id === meinBogen();
+  const belegbar = e => art(e.typ).belegbar && !e.geloescht && eigen(e) && (istAdmin() || !!rolle());
+  const pflegen = e => istAdmin() || (rolle() && rolle().rolle === 'planer' && e.bogen_id === meinBogen());
+  const sichtbar = () => J.einr.filter(e => !e.geloescht);
+  // Auf der Karte: nach Ein-/Ausblenden gefiltert (im Pflegemodus immer alles)
+  const aufKarte = () => sichtbar().filter(e => J.pflege || J.neu || (art(e.typ).belegbar ? J.filter.ansitz : J.filter.sonst));
+  const einrName = id => (J.einr.find(e => e.id === id) || { name: '(unbekannt)' }).name;
+  const belegung = (e, slot) => J.bel.find(b => b.einrichtung_id === e.id && b.ansitz === slot);
+  const belegtText = (e, slot) => {
+    const b = belegung(e, slot);
+    return !b ? 'frei' : b.von_mir ? 'belegt von dir' : b.name ? 'belegt von ' + b.name : 'belegt';
+  };
+  const wer = a => a.erleger_name || '–';
+
+  /* ---------- Laden ---------- */
+  async function laden() {
+    const rev = c.S.revierId;
+    if (!rev) return;
+    try {
+      const [einr, bel, abs, antr, arten] = await Promise.all([
+        api.abfragen('einrichtungen', `revier_id=eq.${rev}&select=*&order=name`),
+        api.aufrufen('belegung_status', { p_datum: S.datum, p_revier: rev }),
+        api.abfragen('abschuesse', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc`),
+        api.abfragen('abschuss_antraege', `revier_id=eq.${rev}&select=*&order=beantragt_am.desc`),
+        api.abfragen('einrichtungsarten', `revier_id=eq.${rev}&select=*&order=id`).catch(() => []),
+      ]);
+      [J.einr, J.bel, J.abs, J.antr] = [einr, bel, abs, antr];
+      J.arten = arten.length ? arten : STANDARD_ARTEN;
+      if (J.sel && !sichtbar().some(e => e.id === J.sel)) J.sel = null;
+    } catch (e) { c.hinweis(e.message); }
+  }
+
+  async function aktion(fn, erfolg) {
+    J.meldung = '';
+    try { await fn(); if (erfolg) J.meldung = erfolg; }
+    catch (e) { J.meldung = e.code === '23505' ? 'Das ist schon belegt.' : e.message; }
+    await laden(); c.neuZeichnen();
+  }
+
+  /* ---------- Karte ---------- */
+  function marker(e, pos) {
+    const t = art(e.typ);
+    const f1 = b => (!b ? FARBE.frei : b.von_mir ? FARBE.ich : FARBE.belegt);
+    const [fm, fa] = [f1(belegung(e, 'morgen')), f1(belegung(e, 'abend'))];
+    // linke Hälfte = Morgen, rechte = Abend
+    const farbe = !t.belegbar ? FARBE.futter : fm === fa ? fm : `linear-gradient(90deg, ${fm} 50%, ${fa} 50%)`;
+    const rand = J.sel === e.id ? '#14201a' : '#fff';
+    const stil = `background:${farbe};border:${J.sel === e.id ? 5 : 3}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
+    const beweglich = J.pflege && pflegen(e);
+    const icon = L.divIcon({
+      className: 'jicon', iconSize: [44, 44], iconAnchor: [22, 22],
+      html: `<div class="jm ${t.belegbar ? '' : 'rund'}${beweglich ? ' beweglich' : ''}" style="${stil}">${t.kurz}</div><div class="jl">${esc(e.name)}</div>`,
+    });
+    const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich });
+    m.on('click', () => {
+      J.sel = e.id; J.formular = null; J.meldung = ''; J.zu = false; c.neuZeichnen();
+      // Handy: das untere Fenster verdeckt die Karte, daher den Marker in den oberen Teil schieben
+      if (window.matchMedia('(max-width:880px)').matches) {
+        const k = c.karte(), pt = k.latLngToContainerPoint([e.lat, e.lng]), h = k.getSize().y;
+        if (pt.y > h * 0.3) k.panBy([0, pt.y - h * 0.2]);
+      }
+    });
+    if (beweglich) m.on('dragend', () => { const { lat, lng } = m.getLatLng(); verschiebe(e, lat, lng); });
+    return m;
+  }
+
+  // Dicht beieinanderliegende Einrichtungen fächern auf, eine Linie führt zum echten Standort.
+  function zeichneKarte() {
+    const karte = c.karte();
+    if (!J.ebene) J.ebene = L.layerGroup();
+    J.ebene.clearLayers(); J.ebene.addTo(karte);
+    const liste = aufKarte(), benutzt = new Set();
+    const pt = e => karte.latLngToLayerPoint([e.lat, e.lng]);
+    for (const e of liste) {
+      if (benutzt.has(e.id)) continue;
+      const p = pt(e);
+      const gruppe = liste.filter(o => !benutzt.has(o.id) && pt(o).distanceTo(p) < 46);
+      gruppe.forEach(o => benutzt.add(o.id));
+      if (gruppe.length === 1) { marker(e, [e.lat, e.lng]).addTo(J.ebene); continue; }
+      const mx = gruppe.reduce((s, o) => s + pt(o).x, 0) / gruppe.length;
+      const my = gruppe.reduce((s, o) => s + pt(o).y, 0) / gruppe.length;
+      const r = gruppe.length > 2 ? 46 : 37;
+      gruppe.forEach((o, i) => {
+        const w = -Math.PI / 2 + i * 2 * Math.PI / gruppe.length;
+        const ziel = karte.layerPointToLatLng(L.point(mx + r * Math.cos(w) * 1.6, my + r * Math.sin(w)));
+        L.polyline([[o.lat, o.lng], ziel], { color: '#14201a', weight: 2, interactive: false }).addTo(J.ebene);
+        L.circleMarker([o.lat, o.lng], { radius: 4, color: '#14201a', fillColor: '#14201a', fillOpacity: 1, interactive: false }).addTo(J.ebene);
+        marker(o, ziel).addTo(J.ebene);
+      });
+    }
+  }
+
+  // In welchem Bogen liegt die Stelle, und darf ich dort etwas anlegen? (sonst Meldung und null)
+  function erlaubterBogen(lat, lng) {
+    const bogen = S.boegen.find(b => imBogen(b.geometrie, lng, lat));
+    if (!bogen) { J.meldung = 'Diese Stelle liegt außerhalb des Reviers.'; return null; }
+    if (!istAdmin() && bogen.id !== meinBogen()) {
+      J.meldung = `Diese Stelle liegt im Bogen ${bogen.name}, dort darfst du nichts anlegen oder verschieben.`; return null;
+    }
+    return bogen;
+  }
+
+  function verschiebe(e, lat, lng) {
+    const bogen = erlaubterBogen(lat, lng);
+    if (!bogen) return c.neuZeichnen();      // Marker springt zurück
+    aktion(async () => {
+      const r = await api.aendern('einrichtungen', `id=eq.${e.id}`, { lat, lng, bogen_id: bogen.id });
+      if (!r.length) throw new Error('Verschieben nicht erlaubt.');
+    }, `„${e.name}“ verschoben.`);
+  }
+
+  function bei_kartenklick(ev) {
+    // Auf die freie Karte tippen: Auswahl aufheben, das Fenster zeigt wieder die Ausgangsansicht
+    if (!J.platzieren) {
+      if (J.sel && !J.pflege && !J.neu && !J.formular) { J.sel = null; c.neuZeichnen(); }
+      return;
+    }
+    const karte = c.karte();
+    const { lat, lng } = ev.latlng;
+    const bogen = erlaubterBogen(lat, lng);
+    if (!bogen) return c.neuZeichnen();
+    const typ = J.neuTyp;
+    const name = J.neuName.trim() || `${typ} ${J.einr.length + 1}`;
+    J.neuName = '';
+    J.platzieren = false; karte.getContainer().style.cursor = '';
+    aktion(async () => {
+      const neu = await api.einfuegen('einrichtungen', { revier_id: S.revierId, bogen_id: bogen.id, typ, name, lat, lng });
+      J.sel = neu[0].id;
+    }, `${typ} „${name}“ im Bogen ${bogen.name} angelegt.`);
+  }
+
+  function aktivieren() {
+    J.aktiv = true;
+    c.karte().on('click', bei_kartenklick).on('zoomend', zeichneKarte);
+  }
+  function deaktivieren() {
+    J.aktiv = false; J.pflege = false; J.neu = false; J.platzieren = false; J.loeschFrage = null;
+    const k = c.karte();
+    if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
+    if (J.ebene) J.ebene.remove();
+  }
+
+  /* ---------- Legende ---------- */
+  function legende(l) {
+    l.classList.add('jagd');
+    const liste = kat => J.arten.filter(a => a.kategorie === kat).map(a => `${a.kurz} ${a.name}`).join(' · ');
+    l.append(
+      el('span', {}, el('i', { class: 'sw ansitz' }), el('b', {}, 'Ansitz: '), liste('ansitz')),
+      el('span', {}, el('i', { class: 'sw rund' }), el('b', {}, 'Sonstiges: '), liste('sonstiges')),
+      el('span', {}, el('i', { class: 'sw gestrichelt' }), el('b', {}, 'Nachbareinrichtung')));
+  }
+
+  /* ---------- Seitenleiste ---------- */
+  const feld = (text, steuerung) => el('label', { class: 'feld' }, text, steuerung);
+  const auswahl = (id, werte, aktuell) => {
+    const s = el('select', { id });
+    for (const [wert, text] of werte) { const o = el('option', { value: wert }, text); if (String(wert) === String(aktuell)) o.selected = true; s.append(o); }
+    return s;
+  };
+  const knopf = (text, klick, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', klick); return b; };
+
+  function formular(p) {
+    const f = J.formular;
+    const orte = sichtbar().filter(belegbar);
+    if (f.abschuss && !orte.some(e => e.id === f.werte.einrichtung_id)) {
+      const alt = J.einr.find(e => e.id === f.werte.einrichtung_id); if (alt) orte.push(alt);
+    }
+    const w = f.werte;
+    const titel = f.art === 'neu' ? 'Abschuss melden' : f.art === 'aendern' ? 'Abschuss korrigieren' : 'Änderung beantragen';
+    const form = el('form', { class: 'tool', id: 'jform' }, el('h3', {}, titel));
+    if (f.art === 'antrag') form.append(el('p', { class: 'leer' }, 'Du kannst die Meldung nicht selbst ändern. Der Planer prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
+    form.append(
+      feld('Ansitzeinrichtung', auswahl('f-einr', orte.map(e => [e.id, `${e.typ} ${e.name}`]), w.einrichtung_id)),
+      feld('Wildart', auswahl('f-wild', WILDARTEN.map(x => [x, x]), w.wildart)),
+      feld('Geschlecht', auswahl('f-sex', [['männlich', 'männlich'], ['weiblich', 'weiblich']], w.geschlecht)),
+      feld('Alter in Jahren (0 = Kitz, Frischling, Kalb)', el('input', { id: 'f-alter', type: 'number', min: 0, max: 20, step: 1, inputmode: 'numeric', value: w.alter_jahre, required: '' })),
+      feld('Gewicht aufgebrochen in kg', el('input', { id: 'f-kg', type: 'number', min: 0, step: 0.5, inputmode: 'decimal', value: w.gewicht_kg ?? '' })),
+      el('div', { class: 'zeile' },
+        feld('Datum', el('input', { id: 'f-datum', type: 'date', value: w.datum, required: '' })),
+        feld('Ansitz', auswahl('f-slot', [['morgen', 'Morgen'], ['abend', 'Abend']], w.ansitz))));
+    if (f.art === 'antrag') {
+      form.append(feld('Bemerkung für den Planer', el('input', { id: 'f-bem', type: 'text', maxlength: 300 })),
+        el('label', { class: 'chk' }, el('input', { id: 'f-loeschen', type: 'checkbox' }), 'Meldung ganz streichen (zum Beispiel doppelt gemeldet)'));
+    }
+    form.append(el('div', { class: 'zeile' },
+      el('button', { class: 'btn pri', type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern'),
+      knopf('Abbrechen', () => { J.formular = null; c.neuZeichnen(); })));
+    form.addEventListener('submit', ev => { ev.preventDefault(); sendeFormular(); });
+    p.append(form);
+  }
+
+  function sendeFormular() {
+    const f = J.formular, v = id => document.querySelector(id).value;
+    const kg = parseFloat(String(v('#f-kg')).replace(',', '.'));
+    const wert = {
+      einrichtung_id: Number(v('#f-einr')), datum: v('#f-datum'), ansitz: v('#f-slot'), wildart: v('#f-wild'),
+      geschlecht: v('#f-sex'), alter_jahre: parseInt(v('#f-alter'), 10), gewicht_kg: isNaN(kg) ? null : kg,
+    };
+    if (isNaN(wert.alter_jahre)) { J.meldung = 'Bitte das Alter angeben.'; return c.neuZeichnen(); }
+    const fertig = () => { J.formular = null; };
+    if (f.art === 'neu') {
+      aktion(async () => { await api.einfuegen('abschuesse', wert); fertig(); }, 'Abschuss gespeichert. Er erscheint unter „Meine Abschüsse“.');
+    } else if (f.art === 'aendern') {
+      aktion(async () => {
+        const r = await api.aendern('abschuesse', `id=eq.${f.abschuss.id}`, wert);
+        if (!r.length) throw new Error('Änderung nicht erlaubt.');
+        fertig();
+      }, 'Abschuss geändert.');
+    } else {
+      aktion(async () => {
+        await api.aufrufen('antrag_stellen', {
+          p_abschuss: f.abschuss.id, p_einrichtung: wert.einrichtung_id, p_datum: wert.datum, p_ansitz: wert.ansitz,
+          p_wildart: wert.wildart, p_geschlecht: wert.geschlecht, p_alter: wert.alter_jahre, p_gewicht: wert.gewicht_kg,
+          p_loeschen: document.querySelector('#f-loeschen').checked, p_bemerkung: v('#f-bem') || null,
+        });
+        fertig();
+      }, 'Antrag gesendet. Der Planer entscheidet darüber.');
+    }
+  }
+
+  /* ---------- Belegen / Aufheben (Karte und Tabelle nutzen dasselbe) ---------- */
+  const belege = (e, slot) => aktion(async () => {
+    await api.einfuegen('belegungen', { einrichtung_id: e.id, datum: S.datum, ansitz: slot, benutzer_id: api.meineId() });
+  });
+  const hebeAuf = (e, slot) => aktion(async () => {
+    await api.loeschen('belegungen', `einrichtung_id=eq.${e.id}&datum=eq.${S.datum}&ansitz=eq.${slot}`);
+  });
+
+  function datumZeile() {
+    return el('div', { class: 'zeile datumzeile' },
+      knopf('‹', () => c.datumSetzen(tagPlus(S.datum, -1)), 'klein icon'),
+      el('b', {}, datumKurz(S.datum)),
+      knopf('›', () => c.datumSetzen(tagPlus(S.datum, 1)), 'klein icon'));
+  }
+
+  function werkzeugleiste(p) {
+    const fb = (schluessel, text) => {
+      const b = knopf(text, () => {
+        J.filter[schluessel] = !J.filter[schluessel];
+        try { localStorage.setItem(FILTER_KEY, JSON.stringify(J.filter)); } catch { /* egal */ }
+        c.neuZeichnen();
+      }, 'klein ' + (J.filter[schluessel] ? 'pri' : ''));
+      b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
+    };
+    const z = el('div', { class: 'zeile leiste' }, el('span', { class: 'leer' }, 'Karte:'), fb('ansitz', 'Ansitz'), fb('sonst', 'Sonstiges'));
+    if (istPlaner()) {
+      const ic = (zeichen, tipp, klick) => { const b = knopf(zeichen, klick, 'klein icon'); b.title = tipp; b.setAttribute('aria-label', tipp); return b; };
+      z.append(el('span', { class: 'abstand' }),
+        ic('✎', 'Einrichtungen bearbeiten oder löschen', () => { J.pflege = true; J.neu = false; J.zu = false; J.meldung = ''; J.sel = null; c.neuZeichnen(); }),
+        ic('＋', 'Neue Einrichtung anlegen', () => { J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; c.neuZeichnen(); }));
+    }
+    p.append(z);
+  }
+
+  function zeichnePanel() {
+    const p = document.querySelector('#panel'); p.replaceChildren();
+    document.querySelector('.kartenbox').classList.toggle('setzen', J.platzieren);
+    p.classList.toggle('zu', J.zu); p.classList.toggle('setz', J.platzieren);
+    // Handy: Griff zum Ein- und Ausklappen des unteren Fensters (am Tablet ausgeblendet)
+    const griff = el('button', { class: 'griff', type: 'button', 'aria-label': J.zu ? 'Fenster aufklappen' : 'Fenster zuklappen', 'aria-expanded': String(!J.zu) });
+    griff.addEventListener('click', () => { J.zu = !J.zu; c.neuZeichnen(); });
+    p.append(griff);
+    const modus = istPlaner() && !J.formular && (J.neu || J.pflege);
+    if (!modus) werkzeugleiste(p);
+    if (J.meldung) p.append(el('p', { class: 'meldung' }, J.meldung));
+    if (modus) { J.neu ? neuPanel(p) : pflegePanel(p); return; }
+    if (J.formular) { formular(p); return; }
+
+    const e = J.einr.find(x => x.id === J.sel && !x.geloescht);
+    if (!e) {
+      p.append(el('p', { class: 'leer' }, 'Einrichtung auf der Karte antippen. Grün ist frei, rot belegt, orange von dir belegt.'));
+      return;
+    }
+    const t = art(e.typ);
+    const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'klein icon');
+    zu.title = 'Schließen'; zu.setAttribute('aria-label', 'Einrichtung schließen');
+    p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, e.name),
+      el('p', { class: 'status' }, `${e.typ} · Revierbogen ${c.bogenName(e.bogen_id)}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), zu));
+    if (!t.belegbar) return;
+    p.append(datumZeile());
+    for (const slot of ['morgen', 'abend']) {
+      const b = belegung(e, slot);
+      let knopfRechts = '';
+      if (belegbar(e)) {
+        if (!b) knopfRechts = knopf('Belegen', () => belege(e, slot), 'pri klein');
+        else if (b.von_mir || pflegen(e)) knopfRechts = knopf('Aufheben', () => hebeAuf(e, slot), 'klein');
+      }
+      p.append(el('div', { class: 'slotzeile' }, el('b', {}, ANSITZ[slot]),
+        el('span', { class: 'slotstatus ' + (!b ? 'frei' : b.von_mir ? 'ich' : 'belegt') }, belegtText(e, slot)), knopfRechts));
+    }
+    if (belegbar(e)) p.append(knopf('Abschuss melden', () => {
+      J.formular = { art: 'neu', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot, wildart: 'Rehwild', geschlecht: 'männlich', alter_jahre: 1, gewicht_kg: null } };
+      c.neuZeichnen();
+    }));
+  }
+
+  /* ---------- ＋ Neue Einrichtung ---------- */
+  function beende_setzen() { J.platzieren = false; c.karte().getContainer().style.cursor = ''; }
+  function modusEnde() { J.pflege = false; J.neu = false; J.loeschFrage = null; J.meldung = ''; beende_setzen(); c.neuZeichnen(); }
+  const modusKopf = titel => el('div', { class: 'pflegekopf' }, el('b', {}, titel), knopf('Fertig', modusEnde, 'pri klein'));
+
+  function neuPanel(p) {
+    p.append(modusKopf('＋ Neue Einrichtung'));
+    if (J.platzieren) {
+      p.append(el('div', { class: 'setzblock' },
+        el('p', { class: 'setzhinweis', role: 'status' }, `Jetzt auf die Karte tippen: ${J.neuTyp} „${J.neuName.trim() || 'ohne Namen'}“ dort anlegen.`),
+        knopf('Abbrechen', () => { beende_setzen(); c.neuZeichnen(); }, 'klein')));
+      return;
+    }
+
+    const kat = el('div', { class: 'zeile', role: 'group', 'aria-label': 'Kategorie' });
+    for (const [k, text] of [['ansitz', 'Ansitz'], ['sonstiges', 'Sonstiges']]) {
+      const b = knopf(text, () => { J.neuKat = k; c.neuZeichnen(); }, J.neuKat === k ? 'pri' : '');
+      b.setAttribute('aria-pressed', String(J.neuKat === k)); kat.append(b);
+    }
+    const arten = J.arten.filter(a => a.kategorie === J.neuKat);
+    if (!arten.some(a => a.name === J.neuTyp)) J.neuTyp = arten.length ? arten[0].name : '';
+    const wahl = auswahl('jtyp', arten.map(a => [a.name, `${a.kurz} · ${a.name}`]), J.neuTyp);
+    wahl.setAttribute('aria-label', 'Art der Einrichtung');
+    wahl.addEventListener('change', () => { J.neuTyp = wahl.value; c.neuZeichnen(); });
+    const name = el('input', { type: 'text', placeholder: 'Name (optional)', maxlength: 60, value: J.neuName, 'aria-label': 'Name der neuen Einrichtung' });
+    name.addEventListener('input', () => { J.neuName = name.value; });
+    const neu = el('div', { class: 'tool' }, kat,
+      el('div', { class: 'zeile nowrap', style: 'margin-top:8px' }, wahl, name,
+        knopf('Setzen', () => {
+          if (!J.neuTyp) return;
+          J.platzieren = true; J.meldung = ''; c.karte().getContainer().style.cursor = 'crosshair'; c.neuZeichnen();
+        }, 'pri klein')));
+    neu.append(el('span', { class: 'leer' }, (istAdmin() ? 'In allen Bögen möglich. ' : `Nur im Bogen ${c.bogenName(meinBogen())}. `) + 'Dann „Setzen“ und auf die Karte tippen.'));
+    p.append(neu);
+
+    if (istAdmin()) artenVerwaltung(p);
+  }
+
+  // Nur Admin: eigene Einrichtungsarten ergänzen oder entfernen
+  function artenVerwaltung(p) {
+    const d = el('details', { class: 'tool' }, el('summary', {}, 'Arten verwalten (Admin)'));
+    for (const a of J.arten.filter(x => x.kategorie === J.neuKat)) {
+      d.append(el('div', { class: 'pflegezeile' },
+        el('span', { class: 'badge' + (a.kategorie === 'ansitz' ? '' : ' rund') }, a.kurz), el('span', { style: 'flex:1' }, a.name),
+        a.id ? knopf('Entfernen', () => aktion(async () => {
+          try { await api.loeschen('einrichtungsarten', `id=eq.${a.id}`); }
+          catch (e) { throw e.code === '23503' ? new Error(`„${a.name}“ wird noch verwendet (auch von gelöschten Einrichtungen) und kann nicht entfernt werden.`) : e; }
+        }, `Art „${a.name}“ entfernt.`), 'klein') : ''));
+    }
+    const n = el('input', { type: 'text', placeholder: `Neue Art, z. B. ${J.neuKat === 'ansitz' ? 'Drückjagdbock' : 'Salzlecke'}`, maxlength: 40, 'aria-label': 'Name der neuen Art' });
+    const k = el('input', { type: 'text', placeholder: 'Kürzel', maxlength: 3, style: 'width:70px', 'aria-label': 'Kürzel' });
+    d.append(el('div', { class: 'zeile nowrap', style: 'margin-top:8px' }, n, k,
+      knopf('Hinzufügen', () => {
+        const nm = n.value.trim(), kz = k.value.trim();
+        if (!nm || !kz) { J.meldung = 'Bitte Name und Kürzel angeben.'; return c.neuZeichnen(); }
+        aktion(async () => {
+          try { await api.einfuegen('einrichtungsarten', { revier_id: S.revierId, name: nm, kurz: kz, kategorie: J.neuKat }); }
+          catch (e) { throw e.code === '23505' ? new Error(`Die Art „${nm}“ gibt es schon.`) : e; }
+          J.neuTyp = nm;
+        }, `Art „${nm}“ hinzugefügt.`);
+      }, 'pri klein')));
+    d.open = J.artenOffen; d.addEventListener('toggle', () => { J.artenOffen = d.open; });
+    p.append(d);
+  }
+
+  /* ---------- ✎ Einrichtungen bearbeiten: umbenennen, freigeben, löschen; Marker verschieben ---------- */
+  function pflegeZeile(e) {
+    const t = art(e.typ);
+    const name = el('input', { type: 'text', value: e.name, 'aria-label': 'Name von ' + e.name, maxlength: 60 });
+    name.addEventListener('change', () => {
+      const neu = name.value.trim();
+      if (!neu || neu === e.name) { name.value = e.name; return; }
+      aktion(async () => { await api.aendern('einrichtungen', `id=eq.${e.id}`, { name: neu }); }, 'Name geändert.');
+    });
+    const frei = el('input', { type: 'checkbox', title: 'Für den anderen Bogen sichtbar (nur „belegt“, ohne Namen)' }); frei.checked = e.freigegeben;
+    frei.addEventListener('change', () => aktion(async () => {
+      await api.aendern('einrichtungen', `id=eq.${e.id}`, { freigegeben: frei.checked });
+    }));
+    const rechts = J.loeschFrage === e.id
+      ? [el('b', { class: 'frage' }, 'Löschen?'),
+         knopf('Ja', () => aktion(async () => {
+           await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: true });
+           J.loeschFrage = null; if (J.sel === e.id) J.sel = null;
+         }, `„${e.name}“ gelöscht.`), 'klein gefahr'),
+         knopf('Nein', () => { J.loeschFrage = null; c.neuZeichnen(); }, 'klein')]
+      : [knopf('⌖', () => { J.sel = e.id; c.karte().setView([e.lat, e.lng], Math.max(c.karte().getZoom(), 17)); c.neuZeichnen(); }, 'klein icon'),
+         knopf('Löschen', () => { J.loeschFrage = e.id; c.neuZeichnen(); }, 'klein')];
+    if (J.loeschFrage !== e.id) rechts[0].title = 'Auf der Karte zeigen';
+    return el('div', { class: 'pflegezeile' + (J.sel === e.id ? ' gewaehlt' : '') },
+      el('span', { class: 'badge' + (t.belegbar ? '' : ' rund'), title: e.typ + ' · Bogen ' + c.bogenName(e.bogen_id) }, t.kurz),
+      name,
+      el('label', { class: 'chk mini', title: 'Für den anderen Bogen sichtbar' }, frei, 'Nachbar'),
+      ...rechts);
+  }
+
+  function pflegePanel(p) {
+    p.append(modusKopf('✎ Einrichtungen bearbeiten'));
+    const eigene = J.einr.filter(e => !e.geloescht && pflegen(e)).sort((x, y) => x.name.localeCompare(y.name, 'de'));
+    const liste = el('div', { class: 'tool' }, el('h3', {}, `Vorhanden (${eigene.length})`),
+      el('span', { class: 'leer' }, 'Auf der Karte lassen sich die Marker mit dem Finger verschieben.'));
+    if (!eigene.length) liste.append(el('p', { class: 'leer' }, 'Noch keine Einrichtungen angelegt. Mit ＋ kannst du welche anlegen.'));
+    for (const e of eigene) liste.append(pflegeZeile(e));
+    p.append(liste);
+
+    const weg = J.einr.filter(e => e.geloescht && pflegen(e));
+    if (weg.length) {
+      const d = el('details', { class: 'tool' }, el('summary', {}, `Gelöschte Einrichtungen (${weg.length})`));
+      for (const e of weg) d.append(el('div', { class: 'zeile', style: 'margin-top:8px' },
+        el('span', {}, `${e.typ} ${e.name} (${c.bogenName(e.bogen_id)})`),
+        knopf('Wiederherstellen', () => aktion(async () => {
+          await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: false });
+        }, `„${e.name}“ wiederhergestellt.`))));
+      p.append(d);
+    }
+  }
+
+  /* ---------- Listen unter der Karte ---------- */
+  const tabelle = (kopf, zeilen) => {
+    const t = el('table', { class: 'stack' }, el('thead', {}, el('tr', {}, ...kopf.map(k => el('th', {}, k)))));
+    const tb = el('tbody'); for (const z of zeilen) tb.append(z); t.append(tb);
+    return el('div', { class: 'scroll' }, t);
+  };
+  const zeile = (...zellen) => el('tr', {}, ...zellen.map((z, i) => (z instanceof Node) ? el('td', {}, z) : el('td', {}, String(z))));
+  const farbText = (text, farbe) => el('span', { style: `font-weight:600;color:${farbe}` }, text);
+
+  function streckeText(bogenId) {
+    const l = J.abs.filter(a => a.bogen_id === bogenId).sort((x, y) => (x.datum < y.datum ? -1 : 1));
+    return [`Streckenliste Revierbogen ${c.bogenName(bogenId)}`, ...l.map(a =>
+      `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a.einrichtung_id)} – ${wer(a)}`)].join('\n');
+  }
+
+  const abschussZeile = (a, mitErleger, aktionen) => {
+    const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
+    const werte = [datumKurz(a.datum), ANSITZ[a.ansitz], einrName(a.einrichtung_id), a.wildart, a.geschlecht,
+      `${a.alter_jahre} J.`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1)];
+    if (mitErleger) werte.push(wer(a));
+    const letzte = el('span', {});
+    if (antrag) letzte.append(antrag.status === 'offen' ? farbText('Änderung beantragt', '#d9480f')
+      : el('span', { class: 'leer' }, 'Antrag ' + antrag.status));
+    if (aktionen) letzte.append(...aktionen(a, antrag));
+    werte.push(letzte);
+    return zeile(...werte);
+  };
+  const abschussKopf = mitErleger => ['Datum', 'Ansitz', 'Einrichtung', 'Wildart', 'Geschlecht', 'Alter', 'kg', ...(mitErleger ? ['Erleger'] : []), ''];
+
+  function zeichneListen() {
+    document.querySelector('#jbelhead').textContent = 'Belegung';
+    const bel = document.querySelector('#jbel'); bel.replaceChildren();
+    const orte = sichtbar().filter(e => art(e.typ).belegbar)
+      .sort((x, y) => (c.bogenName(x.bogen_id) + x.name).localeCompare(c.bogenName(y.bogen_id) + y.name, 'de'));
+    const dat = el('input', { type: 'date', value: S.datum, 'aria-label': 'Jagdtag' });
+    dat.addEventListener('change', () => dat.value && c.datumSetzen(dat.value));
+    bel.append(el('div', { class: 'zeile datumzeile' },
+      knopf('‹', () => c.datumSetzen(tagPlus(S.datum, -1)), 'klein icon'), el('b', {}, datumKurz(S.datum)),
+      knopf('›', () => c.datumSetzen(tagPlus(S.datum, 1)), 'klein icon'), dat,
+      el('span', { class: 'leer' }, 'Zum Belegen oder Aufheben einfach ins Feld klicken.')));
+    // Ein Feld pro Ansitz: anklicken = belegen, nochmal anklicken = aufheben
+    const feldFuer = (e, slot) => {
+      const b = belegung(e, slot), klasse = 'slot ' + (!b ? 'frei' : b.von_mir ? 'ich' : 'belegt');
+      if (!belegbar(e)) return el('span', { class: klasse + ' still' }, belegtText(e, slot));
+      const darf = !b || b.von_mir || pflegen(e);
+      const k = el('button', { class: klasse, type: 'button',
+        title: !b ? 'Anklicken zum Belegen' : b.von_mir ? 'Anklicken zum Aufheben' : darf ? 'Fremde Belegung aufheben (Planer)' : 'Belegt' }, belegtText(e, slot));
+      if (!darf) k.disabled = true;
+      k.addEventListener('click', () => {
+        if (!b) return belege(e, slot);
+        if (!b.von_mir && !confirm(`Belegung von ${b.name || 'anderem Jäger'} wirklich aufheben?`)) return;
+        hebeAuf(e, slot);
+      });
+      return k;
+    };
+    bel.append(orte.length ? tabelle(['Einrichtung', 'Bogen', 'Morgen', 'Abend'], orte.map(e =>
+      zeile(`${e.typ} ${e.name}`, c.bogenName(e.bogen_id), feldFuer(e, 'morgen'), feldFuer(e, 'abend'))))
+      : el('p', { class: 'leer' }, 'Noch keine Ansitzeinrichtungen angelegt.'));
+
+    const meine = J.abs.filter(a => a.erleger_id === api.meineId());
+    const mine = document.querySelector('#jmine'); mine.replaceChildren();
+    mine.append(meine.length ? tabelle(abschussKopf(false), meine.map(a => abschussZeile(a, false, (x, antrag) => {
+      if (antrag && antrag.status === 'offen') return [];
+      return [knopf('Änderung beantragen', () => {
+        J.formular = { art: 'antrag', abschuss: x, werte: { ...x } }; c.neuZeichnen(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      })];
+    }))) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
+
+    // Planer und Admin: offene Anträge und Streckenliste
+    const plan = document.querySelector('#jplaner'); plan.replaceChildren();
+    if (!istPlaner()) return;
+    const offen = J.antr.filter(x => x.status === 'offen');
+    plan.append(el('h2', {}, 'Offene Änderungsanträge'));
+    plan.append(offen.length ? el('div', { class: 'msgs' }, ...offen.map(x => {
+      const a = J.abs.find(y => y.id === x.abschuss_id);
+      const neu = x.loeschen ? 'Meldung streichen' :
+        `${datumKurz(x.datum)} ${ANSITZ[x.ansitz]}, ${einrName(x.einrichtung_id)}, ${x.wildart}, ${x.geschlecht}, ${x.alter_jahre} J., ${x.gewicht_kg == null ? '–' : zahl(x.gewicht_kg, 1) + ' kg'}`;
+      return el('div', { class: 'msg' }, el('h3', {}, `Antrag von ${x.antragsteller_name}`),
+        el('p', { class: 'leer' }, 'Bisher: ' + (a ? `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]}, ${einrName(a.einrichtung_id)}, ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'}` : '–')),
+        el('p', {}, 'Vorschlag: ' + neu), x.bemerkung ? el('p', { class: 'leer' }, 'Bemerkung: ' + x.bemerkung) : '',
+        el('div', { class: 'zeile' },
+          knopf('Annehmen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: true }), 'Antrag angenommen.'), 'pri'),
+          knopf('Ablehnen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: false }), 'Antrag abgelehnt.'))));
+    })) : el('p', { class: 'leer' }, 'Keine offenen Anträge.'));
+
+    const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : [meinBogen()];
+    for (const id of bogenIds) {
+      const l = J.abs.filter(a => a.bogen_id === id);
+      const nach = {};
+      for (const a of l) { const x = nach[a.wildart] || (nach[a.wildart] = { n: 0, m: 0, w: 0 }); x.n++; a.geschlecht === 'männlich' ? x.m++ : x.w++; }
+      const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
+      plan.append(el('h2', { style: 'margin-top:22px' }, 'Streckenliste Revierbogen ' + c.bogenName(id)));
+      plan.append(el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
+        el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));
+      if (!l.length) plan.append(el('p', { class: 'leer' }, 'Noch keine Abschüsse.'));
+      else plan.append(tabelle(abschussKopf(true), l.map(a => abschussZeile(a, true, x => [
+        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; c.neuZeichnen(); window.scrollTo({ top: 0, behavior: 'smooth' }); }),
+        knopf('Löschen', () => {
+          if (!confirm('Diesen Abschuss wirklich löschen?')) return;
+          aktion(async () => { await api.loeschen('abschuesse', `id=eq.${x.id}`); }, 'Abschuss gelöscht.');
+        }),
+      ]))));
+      plan.append(el('h3', { style: 'margin:16px 0 8px' }, 'Für die Trophäenschau: Rehböcke mit Alter'));
+      plan.append(tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
+        zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a.einrichtung_id), wer(a))))
+        : el('p', { class: 'leer' }, 'Keine Rehböcke gemeldet.'));
+      const kop = knopf(`Streckenliste ${c.bogenName(id)} kopieren`, async () => {
+        try { await navigator.clipboard.writeText(streckeText(id)); kop.textContent = 'Kopiert'; } catch { kop.textContent = 'Kopieren nicht möglich'; }
+        setTimeout(() => { kop.textContent = `Streckenliste ${c.bogenName(id)} kopieren`; }, 1800);
+      });
+      plan.append(el('div', { class: 'zeile', style: 'margin-top:10px' }, kop));
+    }
+  }
+
+  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, legende };
+}

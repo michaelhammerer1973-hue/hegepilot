@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hege:werk</title>
+<meta name="theme-color" content="#1d3a2a">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="hege:werk">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<main id="anmeldung" class="login" hidden>
+  <form id="loginform" class="login-box">
+    <img class="logo" src="icons/logo-login.png" width="360" height="288" alt="hege:werk – Kitzrettung &amp; Revier">
+    <h1 class="nur-vorleser">hege:werk</h1>
+    <label>E-Mail<input id="email" type="email" autocomplete="username" required></label>
+    <label>Passwort<input id="passwort" type="password" autocomplete="current-password" required></label>
+    <p id="loginfehler" class="fehler" role="alert" hidden></p>
+    <button class="btn pri" type="submit" id="loginknopf">Anmelden</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <div class="kopf">
+      <div>
+        <img class="kopflogo" src="icons/logo-kopf.png" width="380" height="96" alt="hege:werk – Kitzrettung &amp; Revier">
+        <h1 class="nur-vorleser">hege:werk</h1>
+        <div class="tabs" role="group" aria-label="Ansicht">
+          <button class="tab" data-ansicht="kitz">Kitzsuche</button>
+          <button class="tab" data-ansicht="jagd">Jagd</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <label id="revierwahl" hidden>Revier<select id="revier"></select></label>
+        <div class="datum" id="datumwahl" hidden>
+          <button class="btn" id="tagzurueck" aria-label="Vorheriger Tag">‹</button>
+          <label><span id="datumlabel">Jagdtag</span><input type="date" id="datum"></label>
+          <button class="btn" id="tagvor" aria-label="Nächster Tag">›</button>
+        </div>
+        <div class="usermenu">
+          <button class="btn usr" id="usrknopf" aria-haspopup="true" aria-expanded="false" aria-label="Benutzer und Abmelden" title="Benutzer">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+          </button>
+          <div class="usrbox" id="usrbox" hidden>
+            <b id="usrname"></b>
+            <span id="usrrevier"></span>
+            <ul id="usrrollen"></ul>
+            <label class="adm" id="adminwrap" hidden><input type="checkbox" id="adminmodus"> Admin-Modus</label>
+            <button class="btn" id="abmelden">Abmelden</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="hinweis" class="hinweis" role="status" hidden></div>
+
+  <div class="inhalt">
+    <div class="kartenbox">
+      <div id="karte" aria-label="Karte des Reviers"></div>
+      <div class="legende" id="legende"></div>
+    </div>
+    <aside class="panel" id="panel"></aside>
+  </div>
+
+  <section id="jagdbereich" class="bereich" hidden>
+    <h2 id="jbelhead">Belegung</h2>
+    <div id="jbel"></div>
+    <h2 style="margin-top:22px">Meine Abschüsse</h2>
+    <div id="jmine"></div>
+    <div id="jplaner"></div>
+  </section>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

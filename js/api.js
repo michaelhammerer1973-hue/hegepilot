@@ -1,0 +1,101 @@
+// Datenzugriff von hege:werk. Alles, was mit Supabase zu tun hat, steht in dieser Datei.
+// Gesprochen wird nur die Standard-Schnittstelle (GoTrue-Anmeldung und PostgREST). Beides lässt sich
+// auch auf einem eigenen Server (z. B. Hetzner) betreiben; dann ändert sich nur config.js.
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js';
+
+const SESSION_KEY = 'hegewerk.session';
+let session = null;
+try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { session = null; }
+
+export class ApiError extends Error {
+  constructor(message, status = 0, offline = false, code = '') { super(message); this.status = status; this.offline = offline; this.code = code; }
+}
+
+const saveSession = s => {
+  session = s;
+  if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY);
+};
+const fromToken = t => ({
+  access_token: t.access_token,
+  refresh_token: t.refresh_token,
+  expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (t.expires_in || 3600),
+  user: { id: t.user.id, email: t.user.email },
+});
+
+async function call(method, path, { body, auth = true, zusatz = {} } = {}) {
+  const headers = { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json', ...zusatz };
+  if (auth && session) headers.Authorization = 'Bearer ' + session.access_token;
+  let res;
+  try {
+    res = await fetch(SUPABASE_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new ApiError('Keine Verbindung zum Server.', 0, true);
+  }
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!res.ok) {
+    const msg = (data && (data.message || data.msg || data.error_description || data.error)) || 'Fehler ' + res.status;
+    throw new ApiError(msg, res.status, false, (data && data.code) || '');
+  }
+  return data;
+}
+
+async function refresh() {
+  if (!session) throw new ApiError('Nicht angemeldet.', 401);
+  try {
+    const t = await call('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: session.refresh_token }, auth: false });
+    saveSession(fromToken(t));
+  } catch (e) {
+    if (!e.offline) saveSession(null);   // Sitzung abgelaufen oder widerrufen
+    throw e;
+  }
+}
+
+// Mit gültigem Token anfragen; bei abgelaufenem Token einmal erneuern.
+async function authed(method, path, body, zusatz) {
+  if (!session) throw new ApiError('Nicht angemeldet.', 401);
+  if (session.expires_at * 1000 - Date.now() < 60000) {
+    try { await refresh(); } catch (e) { if (!e.offline) throw e; }   // offline: mit altem Token versuchen
+  }
+  try {
+    return await call(method, path, { body, zusatz });
+  } catch (e) {
+    if (e.status === 401 && !e.offline) { await refresh(); return call(method, path, { body, zusatz }); }
+    throw e;
+  }
+}
+
+export const eingeloggt = () => !!session;
+export const meineId = () => session && session.user.id;
+export const meineEmail = () => session && session.user.email;
+
+export async function anmelden(email, passwort) {
+  try {
+    const t = await call('POST', '/auth/v1/token?grant_type=password', { body: { email, password: passwort }, auth: false });
+    saveSession(fromToken(t));
+  } catch (e) {
+    if (e.status === 400 || e.status === 401) throw new ApiError('E-Mail oder Passwort stimmt nicht.', e.status);
+    throw e;
+  }
+}
+
+export function abmelden() {
+  const tok = session && session.access_token;
+  saveSession(null);
+  if (tok) fetch(SUPABASE_URL + '/auth/v1/logout', {
+    method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + tok },
+  }).catch(() => {});
+}
+
+// Lesen: abfragen('feldstuecke', 'revier_id=eq.1&select=*&order=nummer')
+export const abfragen = (tabelle, query = '') => authed('GET', `/rest/v1/${tabelle}${query ? '?' + query : ''}`);
+
+// Datenbankfunktion aufrufen (Planen, Absuchen, Belegen ...)
+export const aufrufen = (funktion, parameter = {}) => authed('POST', `/rest/v1/rpc/${funktion}`, parameter);
+
+// Schreiben. Antwort ist die Liste der betroffenen Zeilen (leer = nichts geändert, z. B. nicht erlaubt).
+const ZEILEN = { Prefer: 'return=representation' };
+export const einfuegen = (tabelle, zeile) => authed('POST', `/rest/v1/${tabelle}`, zeile, ZEILEN);
+export const aendern = (tabelle, query, felder) => authed('PATCH', `/rest/v1/${tabelle}?${query}`, felder, ZEILEN);
+export const loeschen = (tabelle, query) => authed('DELETE', `/rest/v1/${tabelle}?${query}`, undefined, ZEILEN);

@@ -1,0 +1,5 @@
+// Verbindung zum Supabase-Projekt „hegewerk“ (Region Frankfurt).
+// Beide Werte dürfen öffentlich sein. Den Schutz der Daten übernimmt Row Level Security.
+// NIEMALS einen Secret Key (sb_secret_...), service_role-Key oder das Datenbank-Passwort eintragen.
+export const SUPABASE_URL = 'https://gfjzfpzeozwdsecyyicp.supabase.co';
+export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_YCXNfXhwGT-5aRQIbBzy3g_GLOBn009';

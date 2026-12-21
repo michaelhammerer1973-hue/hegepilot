@@ -1,0 +1,195 @@
+:root{color-scheme:light dark;--bg:light-dark(#f4f6ef,#0e1611);--ink:light-dark(#14201a,#e4ede6);--muted:light-dark(#56665b,#9fb2a4);--card:light-dark(#ffffff,#17231b);--line:light-dark(#d3dbcd,#2b3b30);--forest:#1d3a2a;--forest2:#2c5a40;--gelb:#f4c430;--kitz:#d62828}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3{line-height:1.1;margin:0}
+.btn{font:600 15px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--forest);border-color:var(--forest);color:#fff}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.tab:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
+select,input{font:16px system-ui,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+
+/* Anmeldung */
+.login{min-height:100dvh;display:grid;place-items:center;padding:16px;background:var(--forest)}
+.login-box{background:var(--card);border-radius:16px;padding:28px;width:min(100%,380px);display:grid;gap:14px}
+.login-box h1{font-size:34px}
+.login-box label{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+.login-box input{color:var(--ink)}
+.sub{margin:2px 0 0;color:var(--muted)}
+.fehler{margin:0;color:var(--kitz);font-weight:600}
+
+/* Kopf */
+header{background:var(--forest);color:#fff;padding:14px 16px}
+header .sub{color:#cfe3d4;font-size:15px}
+body.am header{background:#5a1e1e}
+.kopf{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;max-width:1400px;margin:0 auto}
+header h1{font-size:30px}
+.tabs{display:flex;gap:6px;margin-top:10px}
+.tab{font:600 16px system-ui,sans-serif;min-height:44px;padding:8px 18px;border-radius:99px;border:2px solid #cfe3d4;background:transparent;color:#fff;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--gelb);border-color:var(--gelb);color:#14201a}
+.tab:disabled{opacity:.4;cursor:not-allowed}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.ctl label{display:grid;gap:2px;font-size:13px;color:#cfe3d4}
+header select{background:#fff;color:#14201a;border-color:#fff}
+header .btn{background:var(--forest2);border-color:var(--forest2);color:#fff}
+.adm{display:flex!important;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid #cfe3d4;color:#fff!important;font-weight:600;font-size:15px!important;cursor:pointer}
+.adm input{width:20px;height:20px;min-height:0}
+.wer{font-size:14px;color:#cfe3d4;align-self:center}
+.hinweis{background:var(--gelb);color:#14201a;padding:8px 16px;font-weight:600;text-align:center}
+
+/* Inhalt: Querformat = Karte + Seitenleiste */
+.inhalt{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;padding:16px;max-width:1400px;margin:0 auto;align-items:start}
+@media(max-width:880px){.inhalt{grid-template-columns:minmax(0,1fr)}}
+.kartenbox{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#karte{height:min(72dvh,760px);min-height:340px;background:#1c2a20}
+.legende{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;padding:10px 12px;border-top:1px solid var(--line);font-size:14px}
+.gruppe{display:grid;gap:4px;align-content:start}
+.gruppe.bogen span:first-child{font-weight:700}
+.legende span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:18px;height:14px;border-radius:3px;border:1px solid #0003;display:inline-block}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:14px}
+.who{background:light-dark(#eef4e8,#1f2f24);border-radius:10px;padding:10px 12px;font-size:15px}
+.who b{display:block;font-size:17px}
+.leer{color:var(--muted);margin:0}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0;font-size:15px}
+.facts dt{color:var(--muted)}.facts dd{margin:0}
+.bogenlabel{background:none;border:none;box-shadow:none;font-weight:700;font-size:16px;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000}
+.bogenlabel::before{display:none}
+
+/* Datum im Kopf */
+.datum{display:flex;gap:8px;align-items:end}
+.datum label{display:grid;gap:2px;font-size:13px;color:#cfe3d4}
+.datum .btn{min-width:44px;justify-content:center}
+header input[type=date]{background:#fff;color:#14201a;border-color:#fff}
+
+/* Jagd: Karten-Symbole */
+.jicon{background:none;border:none}
+.jm{width:40px;height:40px;margin:2px;border-radius:8px;color:#fff;font-weight:700;font-size:17px;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 1px 4px #0006}
+.jm.rund{border-radius:50%;width:34px;height:34px;margin:5px}
+.jl{position:absolute;left:50%;top:44px;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
+
+/* Seitenleiste und Formulare */
+.zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.tool{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.feld{display:grid;gap:2px;font-size:14px;color:var(--muted)}
+.feld select,.feld input{color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}
+.chk input{width:22px;height:22px;min-height:0}
+.status{font-weight:600;margin:4px 0 8px}
+.meldung{margin:0;font-weight:600}
+
+/* Bereich unter der Karte */
+.bereich{max-width:1400px;margin:0 auto;padding:6px 16px 32px}
+.bereich h2{font-size:24px;margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td .btn{min-height:36px;padding:4px 10px;margin:2px 4px 2px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:30px}
+.kpi span{color:var(--muted);font-size:14px}
+.msgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;align-content:start}
+.msg p{margin:0}
+@media(max-width:600px){
+  table{font-size:13px}
+  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0}
+}
+#jplaner h2{margin-top:22px}
+
+/* Pflegemodus */
+.pflegekopf{display:flex;gap:8px;align-items:center;justify-content:space-between;background:light-dark(#fff6d6,#3a3418);border:2px solid var(--gelb);border-radius:10px;padding:6px 10px}
+.pflegekopf b{font-size:16px}
+.pflegezeile{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:4px 0}
+.pflegezeile.gewaehlt{background:light-dark(#fff6d6,#3a3418)}
+.pflegezeile input[type=text]{flex:1 1 0;min-width:0;padding:6px 8px;min-height:36px}
+.pflegezeile .frage{flex:1;text-align:right}
+.badge{width:30px;height:30px;border-radius:7px;background:#2f9e44;color:#fff;font-weight:700;font-size:12px;display:inline-grid;place-items:center;flex:none}
+.badge.rund{border-radius:50%;background:#8d6e63}
+.chk.mini{display:inline-flex;align-items:center;gap:3px;font-size:12px;flex:none;margin:0}
+.btn.klein{min-height:36px;padding:4px 10px;font-size:14px;flex:none}
+.btn.icon{padding:4px 8px}
+.zeile.nowrap{flex-wrap:nowrap}
+.zeile.nowrap select{flex:0 0 auto;max-width:44%;min-height:36px;padding:4px 6px}
+.zeile.nowrap input[type=text]{flex:1 1 0;min-width:0;min-height:36px;padding:6px 8px}
+.filterzeile{gap:6px;flex-wrap:wrap}
+.setzhinweis{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--gelb);color:#14201a;font-weight:700}
+.kartenbox.setzen{outline:4px solid var(--gelb);outline-offset:-4px}
+.jm.beweglich{outline:3px dashed var(--gelb);outline-offset:2px;cursor:move}
+.btn.gefahr{background:var(--kitz);border-color:var(--kitz);color:#fff}
+details.tool summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+
+/* Benutzermenü */
+.usermenu{position:relative;align-self:center}
+.btn.usr{min-width:44px;justify-content:center;padding:8px;border-radius:50%}
+.usrbox{position:absolute;right:0;top:calc(100% + 8px);z-index:2000;min-width:240px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;box-shadow:0 8px 24px #0005}
+.usrbox[hidden]{display:none}
+.usrbox b{font-size:17px}
+.usrbox ul{margin:0;padding-left:18px;font-size:14px}
+.usrbox .btn{background:var(--card);color:var(--ink);border-color:var(--line);justify-content:center}
+/* Werkzeugleiste, Belegen */
+.leiste{gap:6px;flex-wrap:nowrap}
+.leiste .abstand{flex:1}
+.datumzeile{gap:8px}
+.datumzeile b{min-width:130px;text-align:center}
+.slotzeile{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.slotzeile b{width:64px}
+.slotzeile .slotstatus{flex:1;font-weight:600}
+.slotstatus.frei,.slot.frei{color:#2b8a3e}
+.slotstatus.ich,.slot.ich{color:#d9480f}
+.slotstatus.belegt,.slot.belegt{color:#c92a2a}
+button.slot{font:600 15px system-ui,sans-serif;min-height:40px;min-width:110px;border-radius:8px;border:2px solid currentColor;background:transparent;cursor:pointer}
+button.slot.frei:hover{background:#2b8a3e22}
+button.slot.ich{background:#d9480f18}
+button.slot:disabled{cursor:default;opacity:.8}
+span.slot.still{font-weight:600}
+.leiste .btn.icon{font-size:20px;min-width:44px;min-height:44px;justify-content:center}
+.panel,.panel>*{min-width:0}
+.pflegezeile>span:not(.badge){min-width:0;overflow-wrap:anywhere}
+.inhalt>*{min-width:0}
+
+/* Handy: Bedienfeld der Jagd-Ansicht als unteres Fenster über der Karte */
+.griff{display:none}
+@media(max-width:880px){
+  .jagdansicht #karte{height:calc(100dvh - 160px);min-height:360px}
+  .jagdansicht .panel{position:fixed;left:0;right:0;bottom:0;z-index:1200;max-height:50dvh;overflow:auto;
+    border-radius:18px 18px 0 0;border-width:1px 0 0;box-shadow:0 -6px 20px #0006;padding:4px 14px 14px;gap:10px;
+    transition:transform .2s;overscroll-behavior:contain}
+  .jagdansicht:not(.karte-sichtbar) .panel{transform:translateY(110%)}
+  .jagdansicht .panel.setz{max-height:none}
+  .jagdansicht .panel.zu>:not(.griff):not(.leiste):not(.pflegekopf){display:none}
+  .jagdansicht .panel .griff{display:block;position:sticky;top:0;z-index:1;width:100%;min-height:26px;border:0;background:var(--card);cursor:pointer;padding:0}
+  .jagdansicht .panel .griff::after{content:"";display:block;width:48px;height:5px;border-radius:3px;background:var(--line);margin:10px auto}
+  .jagdansicht .kartenbox{border-radius:0;margin:0 -16px}
+}
+.setzblock{display:grid;gap:8px}
+
+.login-box .logo{width:100%;height:auto;border-radius:12px;display:block}
+.nur-vorleser{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Legende der Jagd-Ansicht: eine ruhige Zeile statt Spalten */
+.legende.jagd{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center}
+.legende.jagd .gruppe{display:inline-flex}
+.sw.rund{width:14px;border-radius:50%;background:#8d6e63}
+.sw.gestrichelt{border:2px dashed #14201a;background:none}
+@media(max-width:880px){.bogenname{display:none!important}.legende.jagd .bogenzeile{display:none}}
+
+/* Jagd-Legende: je Zeile ein Symbol, Bögen oben, darunter Ansitz, Sonstiges, Nachbareinrichtung */
+.legende.jagd{display:grid;grid-template-columns:1fr;gap:6px}
+.legende.jagd .gruppe.bogen{display:inline-flex;margin-right:22px}
+.legende.jagd .bogenzeile{display:flex;gap:22px;flex-wrap:wrap}
+.sw.ansitz{background:#2f9e44}
+@media(max-width:880px){.legende.jagd .bogenzeile{display:none}}
+
+.kopflogo{display:block;height:48px;width:auto;margin:0 0 8px}
+.detailkopf{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.detailkopf h3,.detailkopf p{margin:0}
+
+/* Admin-Modus im Benutzermenü; aktiver Modus: Benutzer-Symbol leuchtet gelb */
+.usrbox .adm{border:2px solid var(--line);color:var(--ink)!important;background:var(--card)}
+.usrbox .adm[hidden]{display:none!important}
+body.am .btn.usr{background:var(--gelb);border-color:var(--gelb);color:#14201a}
