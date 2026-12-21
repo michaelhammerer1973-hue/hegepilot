@@ -168,7 +168,7 @@ function zeichneLegende() {
     // Der Bogenname steht nur am Tablet/PC in der Legende, am Handy reicht die Beschriftung auf der Karte
     const kopf = punkt(b.farbe, 'Revierbogen ' + b.name); kopf.classList.add('bogenname');
     const spalte = el('div', { class: 'gruppe bogen' }, kopf);
-    if (S.ansicht === 'kitz') for (const t of teamsVon(b.id)) spalte.append(punkt(t.farbe, t.name));
+    if (S.ansicht === 'kitz') for (const t of teamsVon(b.id)) { const z = punkt(t.farbe, t.name); z.classList.add('teamname'); spalte.append(z); }
     (S.ansicht === 'jagd' ? bogenzeile : l).append(spalte);
   }
   if (S.ansicht === 'jagd') { l.append(bogenzeile); jagd.legende(l); }

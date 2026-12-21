@@ -130,6 +130,7 @@ export function erzeugeKitz(c) {
       leiste.append(modus);
     }
     p.append(leiste);
+    if (geplant.length && !K.modus) teamUebersicht(p);
     if (K.meldung) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
 
     const f = S.feldstuecke.find(x => x.id === K.sel);
@@ -137,6 +138,23 @@ export function erzeugeKitz(c) {
 
     if (darfPlanen() && S.feldstuecke.length) planen(p);
     else if (istPlaner() && S.datum < c.heute()) p.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
+  }
+
+  // Je Team: wie viel ist für den Mähtag zugeteilt (nur Teams des eigenen Bogens, der Admin sieht alle)
+  function teamUebersicht(p) {
+    const meinBogen = rolle() && rolle().bogen_id;
+    const teams = S.teams.filter(t => admin() || t.bogen_id === meinBogen);
+    if (!teams.length) return;
+    const liste = el('div', { class: 'teamliste' });
+    for (const t of teams) {
+      const seine = S.feldstuecke.filter(f => K.plan.has(f.id) && K.plan.get(f.id).team_id === t.id);
+      const fertig = seine.filter(f => K.plan.get(f.id).abgesucht_am);
+      liste.append(el('div', { class: 'teamzeile' }, el('i', { class: 'sw', style: `background:${t.farbe}` }), el('b', {}, t.name),
+        el('span', {}, seine.length
+          ? `${seine.length} Fläche${seine.length > 1 ? 'n' : ''} · ${zahl(seine.reduce((s, f) => s + Number(f.ha), 0))} ha${fertig.length ? ` · ${fertig.length} abgesucht` : ''}`
+          : 'nichts zugeteilt')));
+    }
+    p.append(liste);
   }
 
   function detail(p, f) {

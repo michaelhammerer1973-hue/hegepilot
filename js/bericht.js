@@ -57,6 +57,18 @@ export function erzeugeBericht(c) {
         kpi(abgesucht.length, `abgesucht (${summe(abgesucht)} ha)`),
         kpi(meine.filter(f => !plan.get(f.id).team_id).length, 'ohne Team'),
         kpi(meine.reduce((s, f) => s + kitz.kitzeAuf(f), 0), 'Kitze gefunden')));
+      // Je Team: zugeteilte Flächen und Hektar
+      const teams = S.teams.filter(t => admin() || t.bogen_id === meinBogen);
+      if (teams.length) {
+        const je = teams.map(t => {
+          const seine = meine.filter(f => plan.get(f.id).team_id === t.id);
+          return el('tr', {}, el('td', {}, t.name), el('td', {}, String(seine.length)), el('td', {}, summe(seine) + ' ha'),
+            el('td', {}, String(seine.filter(f => plan.get(f.id).abgesucht_am).length)));
+        });
+        ziel.append(el('div', { class: 'scroll' }, el('table', {},
+          el('thead', {}, el('tr', {}, ...['Team', 'Flächen', 'Größe', 'abgesucht'].map(t => el('th', {}, t)))),
+          el('tbody', {}, ...je))));
+      }
       const zeilen = meine.map(f => {
         const team = S.teams.find(t => t.id === plan.get(f.id).team_id);
         return el('tr', {}, el('td', {}, bez(f)), el('td', {}, landwirt(f) ? landwirt(f).name : '–'), el('td', {}, c.bogenName(f.bogen_id)),
