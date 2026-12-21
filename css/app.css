@@ -230,3 +230,13 @@ dialog.feedback::backdrop{background:#0008}
 dialog.feedback h2{font-size:22px;margin-bottom:10px}
 dialog.feedback textarea{width:100%;font:16px/1.4 system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;resize:vertical}
 dialog.feedback .msg{margin-top:8px}
+
+/* Kompaktes Detail einer Fläche */
+.kurzinfo{margin:0 0 6px;color:var(--muted);font-size:15px}
+.acts.zwei{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.acts.zwei .btn{width:100%;padding-inline:6px}
+details.mehr{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+details.mehr summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.status.leerzeile{display:none}
+.acts.zwei{margin:4px 0}
+.kurzinfo{margin:2px 0 4px}
