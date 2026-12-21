@@ -122,6 +122,7 @@ function zeichneKopf() {
   for (const t of document.querySelectorAll('.tab')) {
     t.disabled = !v[t.dataset.ansicht];
     t.setAttribute('aria-pressed', String(t.dataset.ansicht === S.ansicht));
+    if (t.dataset.ansicht === S.ansicht) $('#navtitel').textContent = t.textContent;
   }
   // In der Jagd-Ansicht steht das Datum erst bei der Ansitzeinrichtung und über der Belegungstabelle
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
@@ -230,6 +231,7 @@ function zeigeHinweis(text) { const h = $('#hinweis'); h.textContent = text || '
 
 /* ---------- Bedienung ---------- */
 for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => {
+  navToggle(false);
   wechsleAnsicht(t.dataset.ansicht);
 });
 
@@ -260,6 +262,12 @@ async function datumGeaendert(neu) {
 $('#tagzurueck').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, -1)));
 $('#tagvor').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, 1)));
 $('#datum').addEventListener('change', ev => datumGeaendert(ev.target.value));
+
+// Burger-Menü (Ansichten)
+const navToggle = auf => { $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
+$('#navknopf').addEventListener('click', () => navToggle($('#navbox').hidden));
+document.addEventListener('click', ev => { if (!ev.target.closest('.navmenu')) navToggle(false); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') navToggle(false); });
 
 // Benutzermenü (Profil, Rollen, Abmelden)
 const usrToggle = auf => { $('#usrbox').hidden = !auf; $('#usrknopf').setAttribute('aria-expanded', String(auf)); };
