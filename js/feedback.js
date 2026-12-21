@@ -2,6 +2,9 @@
 // Revier-Admin (Absenden von Hand). Zusätzlich wird sie gespeichert; der Admin liest sie im Admin-Modus.
 import * as api from './api.js';
 
+// Empfänger der Rückmeldungen (Betreiber), vom Auftraggeber zur Veröffentlichung freigegeben
+const EMPFAENGER = '4915112483483';
+
 export function erzeugeFeedback({ S, el, adminModus, ansichtName }) {
   const dialog = el('dialog', { class: 'feedback', 'aria-labelledby': 'fbtitel' });
   document.body.append(dialog);
@@ -47,8 +50,8 @@ export function erzeugeFeedback({ S, el, adminModus, ansichtName }) {
 
   return {
     oeffnen: async () => {
-      nummer = null;
-      try { const n = await api.aufrufen('feedback_empfaenger', { p_revier: S.revierId }); nummer = /^[0-9]{6,15}$/.test(n || '') ? n : null; } catch { /* ohne Nummer */ }
+      nummer = EMPFAENGER;
+      if (!nummer) try { const n = await api.aufrufen('feedback_empfaenger', { p_revier: S.revierId }); nummer = /^[0-9]{6,15}$/.test(n || '') ? n : null; } catch { /* ohne Nummer */ }
       await zeichne(); dialog.showModal();
     },
   };
