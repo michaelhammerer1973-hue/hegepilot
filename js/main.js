@@ -2,6 +2,8 @@
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
 import { importKasten } from './ibalis.js';
+import { erzeugeKitz } from './kitz.js';
+import { erzeugeBericht } from './bericht.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -81,7 +83,7 @@ async function ladeRevier() {
     api.abfragen('boegen', `${q}&select=*&order=name`),
     api.abfragen('teams', `${q}&select=*&order=name`),
     api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`),
-    api.abfragen('landwirte', `${q}&select=id,name&order=name`),
+    api.abfragen('landwirte', `${q}&select=id,name,handy&order=name`),
   ]);
 }
 
@@ -102,7 +104,7 @@ function rollenText() {
 
 function zeichneKopf() {
   document.body.classList.toggle('am', adminModus());
-  document.body.classList.toggle('jagdansicht', S.ansicht === 'jagd');
+  document.body.classList.toggle('blatt', S.reviere.length > 0);
   const r = S.reviere.length > 1;
   $('#revierwahl').hidden = !r;
   if (r) {
@@ -130,14 +132,6 @@ function zeichneKopf() {
   $('#datum').value = S.datum;
 }
 
-function zeichneFeldstueck(f) {
-  const landwirt = S.landwirte.find(l => l.id === f.landwirt_id);
-  const info = el('div', {}, el('b', {}, `Fs. ${f.nummer} ${f.name}`), el('br'),
-    `${Number(f.ha).toLocaleString('de-DE')} ha · Bogen ${bogenName(f.bogen_id)}${landwirt ? ' · ' + landwirt.name : ''}`);
-  // noch nicht geplant = hell
-  L.geoJSON(f.geometrie, { style: { color: '#fff', weight: 1.5, fillColor: '#fff', fillOpacity: 0.3 } }).bindPopup(info).addTo(kartenEbenen);
-}
-
 function zeichneKarte() {
   if (!karte) {
     karte = L.map('karte', { zoomControl: true, maxZoom: 20 }).setView([48.1, 10.16], 13);
@@ -145,6 +139,7 @@ function zeichneKarte() {
       layers: 'by_dop20c', format: 'image/jpeg', version: '1.3.0', tileSize: 512, zoomOffset: -1,
       maxZoom: 20, attribution: 'Luftbild © Bayerische Vermessungsverwaltung (CC BY 4.0)',
     }).addTo(karte);
+    karte.on('click', () => { if (S.ansicht === 'kitz') kitz.kartenklick(); });
   }
   if (kartenEbenen) kartenEbenen.remove();
   kartenEbenen = L.featureGroup().addTo(karte);
@@ -154,7 +149,7 @@ function zeichneKarte() {
     if (S.ansicht !== 'jagd') layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
     layer.addTo(kartenEbenen);
   }
-  if (S.ansicht === 'kitz') for (const f of S.feldstuecke) zeichneFeldstueck(f);
+  if (S.ansicht === 'kitz') for (const f of S.feldstuecke) kitz.zeichneFeld(f, kartenEbenen);
   if (passeKarteAn) {
     const grenzen = kartenEbenen.getBounds();
     if (grenzen.isValid()) karte.fitBounds(grenzen, { padding: [20, 20] });
@@ -177,23 +172,18 @@ function zeichneLegende() {
     (S.ansicht === 'jagd' ? bogenzeile : l).append(spalte);
   }
   if (S.ansicht === 'jagd') { l.append(bogenzeile); jagd.legende(l); }
+  else kitz.legende(l);
 }
 
 function zeichnePanel() {
   if (S.ansicht === 'jagd' && S.reviere.length) return jagd.zeichnePanel();
-  const p = $('#panel'); p.replaceChildren();
+  const p = $('#panel'); p.replaceChildren(); p.classList.remove('zu', 'setz');
   const rollen = rollenText();
   if (!S.reviere.length) {
     p.append(el('p', { class: 'leer' }, 'Dein Konto gehört noch zu keinem Revier. Bitte den Admin des Reviers, dich zuzuordnen.'));
     return;
   }
-  p.append(el('div', { class: 'who' }, el('b', {}, S.benutzer.name),
-    rollen.length ? 'Darf: ' + rollen.join(' · ') : 'Noch keine Rolle in diesem Revier.'));
-  p.append(el('dl', { class: 'facts' },
-    el('dt', {}, 'Revier'), el('dd', {}, revier().name),
-    el('dt', {}, 'Bögen'), el('dd', {}, boegenGeordnet().map(b => b.name).join(', ') || '–'),
-    el('dt', {}, 'Teams'), el('dd', {}, boegenGeordnet().flatMap(b => teamsVon(b.id)).map(t => t.name).join(', ') || '–'),
-    el('dt', {}, 'Feldstücke'), el('dd', {}, String(S.feldstuecke.length))));
+  kitz.zeichnePanel(p);
   if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import.'));
   if (adminModus()) p.append(importFeld());
   else if (adminZeile()) p.append(el('p', { class: 'leer' }, 'iBALIS-Import: oben rechts den Admin-Modus einschalten.'));
@@ -213,6 +203,13 @@ function zeichneListen() {
   const j = S.ansicht === 'jagd' && S.reviere.length > 0;
   $('#jagdbereich').hidden = !j;
   if (j) jagd.zeichneListen();
+  const k = S.ansicht === 'kitz' && !!revier() && S.feldstuecke.length > 0;
+  $('#kitzbereich').hidden = !k;
+  if (k) {
+    bericht.zeichne($('#kitzbereich'));
+    // Planer-Nummern kommen einmalig nach, dann die Nachrichten neu aufbauen
+    bericht.ladeKontakte().then(neu => { if (neu && S.ansicht === 'kitz') bericht.zeichne($('#kitzbereich')); });
+  }
 }
 
 function zeichneAlles() { zeichneKopf(); zeichneKarte(); zeichneLegende(); zeichnePanel(); zeichneListen(); }
@@ -224,6 +221,7 @@ async function wechsleAnsicht(neu) {
   S.ansicht = neu;
   try { localStorage.setItem('hegewerk.ansicht', neu); } catch { /* egal */ }
   if (neu === 'jagd') { await jagd.laden(); if (karte) jagd.aktivieren(); }
+  else await kitz.laden();
   zeichneAlles();
 }
 
@@ -238,7 +236,7 @@ for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', (
 $('#revier').addEventListener('change', async ev => {
   S.revierId = Number(ev.target.value); localStorage.setItem('hegewerk.revier', S.revierId);
   passeKarteAn = true;
-  await ladeRevier(); if (S.ansicht === 'jagd') await jagd.laden(); zeichneAlles();
+  await ladeRevier(); kitz.zuruecksetzen(); await (S.ansicht === 'jagd' ? jagd : kitz).laden(); zeichneAlles();
 });
 
 $('#adminmodus').addEventListener('change', async ev => {
@@ -249,14 +247,14 @@ $('#adminmodus').addEventListener('change', async ev => {
   } catch (e) { zeigeHinweis(e.message); }
   const v = verfuegbareAnsichten();
   if (!v[S.ansicht]) { await wechsleAnsicht(v.kitz ? 'kitz' : 'jagd'); return; }
-  if (S.ansicht === 'jagd') await jagd.laden();
+  await (S.ansicht === 'jagd' ? jagd : kitz).laden();
   zeichneAlles();
 });
 
 async function datumGeaendert(neu) {
   if (!neu) return;
   S.datum = neu;
-  if (S.ansicht === 'jagd') await jagd.laden();
+  await (S.ansicht === 'jagd' ? jagd : kitz).laden();
   zeichneAlles();
 }
 $('#tagzurueck').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, -1)));
@@ -283,6 +281,16 @@ const jagd = erzeugeJagd({
   hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
 });
 
+const kitz = erzeugeKitz({
+  S, el, heute, karte: () => karte, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
+});
+const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
+// Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
+setInterval(async () => {
+  if (S.ansicht !== 'kitz' || document.hidden || $('#app').hidden || !api.eingeloggt()) return;
+  if (await kitz.laden()) zeichneAlles();
+}, 10000);
+
 // Handy: das untere Fenster ist nur da, solange die Karte im Bild ist
 document.body.classList.add('karte-sichtbar');
 new IntersectionObserver(es => document.body.classList.toggle('karte-sichtbar', es[0].isIntersecting), { threshold: 0.3 })
@@ -299,7 +307,8 @@ async function start() {
   $('#anmeldung').hidden = true; $('#app').hidden = false;
   passeKarteAn = true;
   zeichneAlles();
-  if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); zeichneAlles(); }
+  if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await kitz.laden();
+  zeichneAlles();
 }
 
 if (api.eingeloggt()) start().catch(() => {}); else zeigeAnmeldung();

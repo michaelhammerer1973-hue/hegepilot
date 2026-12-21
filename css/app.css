@@ -22,16 +22,16 @@ select,input{font:16px system-ui,sans-serif;min-height:44px;border-radius:10px;b
 header{background:var(--forest);color:#fff;padding:10px 16px}
 header .sub{color:#cfe3d4;font-size:15px}
 body.am header{background:#5a1e1e}
-.kopf{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"nav logo ctl user";gap:8px 16px;align-items:center;max-width:1400px;margin:0 auto}
+.kopf{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"logo ctl nav user";gap:8px 16px;align-items:center;max-width:1400px;margin:0 auto}
 header h1{font-size:30px}
 .navmenu{grid-area:nav;position:relative}
 #navknopf{min-width:44px;justify-content:center}
-.navbox{position:absolute;left:0;top:calc(100% + 8px);z-index:2000;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:4px;box-shadow:0 8px 24px #0005}
+.navbox{position:absolute;right:0;top:calc(100% + 8px);z-index:2000;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:4px;box-shadow:0 8px 24px #0005}
 .tab{font:600 16px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:0;background:transparent;color:var(--ink);text-align:left;cursor:pointer}
 .tab[aria-pressed=true]{background:light-dark(#e4ebdd,#2b3b30)}
 .tab:disabled{opacity:.4;cursor:not-allowed}
 .ctl{grid-area:ctl;justify-self:end;display:flex;flex-wrap:wrap;gap:8px;align-items:end;justify-content:flex-end}
-@media(max-width:700px){.kopf{grid-template-areas:"nav logo . user" "ctl ctl ctl ctl";gap:8px 10px}#navtitel{display:none}.ctl{justify-self:start}.ctl:not(:has(>:not([hidden]))){display:none}}
+@media(max-width:700px){.kopf{grid-template-areas:"logo . nav user" "ctl ctl ctl ctl";gap:8px 10px}#navtitel{display:none}.ctl{justify-self:start}.ctl:not(:has(>:not([hidden]))){display:none}}
 .ctl label{display:grid;gap:2px;font-size:13px;color:#cfe3d4}
 header select{background:#fff;color:#14201a;border-color:#fff}
 header .btn{background:var(--forest2);border-color:var(--forest2);color:#fff}
@@ -159,16 +159,16 @@ span.slot.still{font-weight:600}
 /* Handy: Bedienfeld der Jagd-Ansicht als unteres Fenster über der Karte */
 .griff{display:none}
 @media(max-width:880px){
-  .jagdansicht #karte{height:calc(100dvh - 160px);min-height:360px}
-  .jagdansicht .panel{position:fixed;left:0;right:0;bottom:0;z-index:1200;max-height:50dvh;overflow:auto;
+  .blatt #karte{height:calc(100dvh - 160px);min-height:360px}
+  .blatt .panel{position:fixed;left:0;right:0;bottom:0;z-index:1200;max-height:50dvh;overflow:auto;
     border-radius:18px 18px 0 0;border-width:1px 0 0;box-shadow:0 -6px 20px #0006;padding:4px 14px 14px;gap:10px;
     transition:transform .2s;overscroll-behavior:contain}
-  .jagdansicht:not(.karte-sichtbar) .panel{transform:translateY(110%)}
-  .jagdansicht .panel.setz{max-height:none}
-  .jagdansicht .panel.zu>:not(.griff):not(.leiste):not(.pflegekopf){display:none}
-  .jagdansicht .panel .griff{display:block;position:sticky;top:0;z-index:1;width:100%;min-height:26px;border:0;background:var(--card);cursor:pointer;padding:0}
-  .jagdansicht .panel .griff::after{content:"";display:block;width:48px;height:5px;border-radius:3px;background:var(--line);margin:10px auto}
-  .jagdansicht .kartenbox{border-radius:0;margin:0 -16px}
+  .blatt:not(.karte-sichtbar) .panel{transform:translateY(110%)}
+  .blatt .panel.setz{max-height:none}
+  .blatt .panel.zu>:not(.griff):not(.leiste):not(.pflegekopf){display:none}
+  .blatt .panel .griff{display:block;position:sticky;top:0;z-index:1;width:100%;min-height:26px;border:0;background:var(--card);cursor:pointer;padding:0}
+  .blatt .panel .griff::after{content:"";display:block;width:48px;height:5px;border-radius:3px;background:var(--line);margin:10px auto}
+  .blatt .kartenbox{border-radius:0;margin:0 -16px}
 }
 .setzblock{display:grid;gap:8px}
 
@@ -198,3 +198,17 @@ span.slot.still{font-weight:600}
 .usrbox .adm{border:2px solid var(--line);color:var(--ink)!important;background:var(--card)}
 .usrbox .adm[hidden]{display:none!important}
 body.am .btn.usr{background:var(--gelb);border-color:var(--gelb);color:#14201a}
+
+/* Kitzsuche: Teamwahl */
+.teamknopf{border-width:3px}
+.teamknopf[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+
+/* Kitzfund: großes, fettes rotes K */
+.kitzicon{background:#fff;border:3px solid var(--kitz);border-radius:50%;color:var(--kitz);font:900 22px/28px system-ui,sans-serif;text-align:center}
+b.kitzicon.klein{width:18px;height:18px;border-width:2px;font-size:11px;line-height:14px;display:inline-block}
+.btn.warn{border-color:var(--kitz);color:var(--kitz)}
+a.btn{text-decoration:none}
+.msg .text{white-space:pre-wrap;font-size:14px}
+
+/* Bogennamen liegen unter den Kitz-Markierungen */
+.leaflet-tooltip-pane{z-index:550}

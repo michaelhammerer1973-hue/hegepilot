@@ -1,0 +1,100 @@
+// Kitzsuche unter der Karte: Tagesübersicht und WhatsApp-Nachrichten (nur wa.me-Links, gesendet wird von Hand).
+// Jeder sieht hier nur seinen eigenen Bogen, der Admin alles.
+import * as api from './api.js';
+
+const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+const datumText = s => {
+  const [a, b, d] = s.split('-').map(Number);
+  return new Date(a, b - 1, d).toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+const bez = f => `Fs. ${f.nummer} ${f.name}`.trim();
+
+export function erzeugeBericht(c) {
+  const { S, el, kitz } = c;
+  let kontakte = [], kontakteRevier = null;
+
+  const rolle = () => c.meineRolle('kitz');
+  const admin = () => c.adminModus();
+  const planer = () => admin() || (rolle() && rolle().rolle === 'planer');
+
+  // Handynummern der Planer (nur für Planer und Admin)
+  async function ladeKontakte() {
+    const schluessel = `${S.revierId}:${admin()}`;
+    if (!planer() || kontakteRevier === schluessel) return false;
+    try { kontakte = await api.aufrufen('planer_kontakte', { p_revier: S.revierId }); kontakteRevier = schluessel; return true; }
+    catch { kontakte = []; return false; }
+  }
+
+  function nachricht(titel, handy, text) {
+    const link = el('a', { class: 'btn pri', target: '_blank', rel: 'noopener',
+      href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}` }, 'WhatsApp öffnen');
+    const kopieren = el('button', { class: 'btn', type: 'button' }, 'Text kopieren');
+    kopieren.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(text); kopieren.textContent = 'Kopiert ✓'; }
+      catch { kopieren.textContent = 'Kopieren nicht möglich'; }
+    });
+    return el('div', { class: 'msg' }, el('b', {}, titel), el('p', { class: 'text' }, text), el('div', { class: 'acts' }, link, kopieren));
+  }
+
+  function zeichne(ziel) {
+    ziel.replaceChildren();
+    const plan = kitz.plan();
+    const geplant = S.feldstuecke.filter(f => plan.has(f.id))
+      .sort((a, b) => a.nummer.localeCompare(b.nummer, 'de', { numeric: true }));
+    const meinBogen = rolle() && rolle().bogen_id;
+    const meine = geplant.filter(f => admin() || f.bogen_id === meinBogen);
+    const landwirt = f => S.landwirte.find(l => l.id === f.landwirt_id);
+    const status = f => kitz.kitzeAuf(f) ? `Kitz gefunden (${kitz.kitzeAuf(f)})` : plan.get(f.id).abgesucht_am ? 'abgesucht, mähbar' : 'offen';
+    const summe = l => zahl(l.reduce((s, f) => s + Number(f.ha), 0));
+
+    ziel.append(el('h2', {}, `Tagesübersicht${admin() ? '' : meinBogen ? ' ' + c.bogenName(meinBogen) : ''} · ${datumText(S.datum)}`));
+    if (!meine.length) ziel.append(el('p', { class: 'leer' }, 'Für diesen Tag ist keine Fläche geplant.'));
+    else {
+      const abgesucht = meine.filter(f => plan.get(f.id).abgesucht_am);
+      const kpi = (wert, text) => el('div', { class: 'kpi' }, el('b', {}, String(wert)), el('span', {}, text));
+      ziel.append(el('div', { class: 'kpis' },
+        kpi(meine.length, `Flächen geplant (${summe(meine)} ha)`),
+        kpi(abgesucht.length, `abgesucht (${summe(abgesucht)} ha)`),
+        kpi(meine.filter(f => !plan.get(f.id).team_id).length, 'ohne Team'),
+        kpi(meine.reduce((s, f) => s + kitz.kitzeAuf(f), 0), 'Kitze gefunden')));
+      const zeilen = meine.map(f => {
+        const team = S.teams.find(t => t.id === plan.get(f.id).team_id);
+        return el('tr', {}, el('td', {}, bez(f)), el('td', {}, landwirt(f) ? landwirt(f).name : '–'), el('td', {}, c.bogenName(f.bogen_id)),
+          el('td', {}, zahl(f.ha) + ' ha'), el('td', {}, team ? team.name : '–'), el('td', {}, status(f)));
+      });
+      ziel.append(el('div', { class: 'scroll' }, el('table', { class: 'stack' },
+        el('thead', {}, el('tr', {}, ...['Feldstück', 'Landwirt', 'Bogen', 'Größe', 'Team', 'Status'].map(t => el('th', {}, t)))),
+        el('tbody', {}, ...zeilen))));
+    }
+
+    const karten = [];
+    // An die Landwirte: Stand dieses Tages
+    for (const l of S.landwirte) {
+      const seine = meine.filter(f => f.landwirt_id === l.id);
+      if (!seine.length) continue;
+      const kitzFlaechen = seine.filter(f => kitz.kitzeAuf(f));
+      const fertig = seine.filter(f => plan.get(f.id).abgesucht_am && !kitz.kitzeAuf(f));
+      const offen = seine.filter(f => !plan.get(f.id).abgesucht_am);
+      const zeilen = [`Hallo ${l.name}, Stand Kitzsuche ${datumText(S.datum)}${admin() ? '' : ' (Revierbogen ' + c.bogenName(meinBogen) + ')'}:`];
+      if (fertig.length) zeilen.push(`✅ Abgesucht, mähbar: ${fertig.map(bez).join(', ')}`);
+      if (kitzFlaechen.length) zeilen.push(`🦌 Kitz gefunden: ${kitzFlaechen.map(bez).join(', ')} – bitte zuerst mähen und kurz melden, damit wir das Kitz wieder freilassen können.`);
+      if (offen.length) zeilen.push(`⛔ Noch nicht abgesucht, bitte noch nicht mähen: ${offen.map(bez).join(', ')}`);
+      karten.push(nachricht(`An ${l.name}${l.handy ? '' : ' (keine Nummer, Kontakt in WhatsApp wählen)'}`, l.handy, zeilen.join('\n\n')));
+    }
+    // An den Planer des anderen Bogens: dort sind Flächen eingeplant
+    if (planer()) {
+      for (const b of S.boegen.filter(b => b.id !== meinBogen)) {
+        const dort = geplant.filter(f => f.bogen_id === b.id);
+        if (!dort.length) continue;
+        const k = kontakte.find(k => k.bogen === b.name);
+        const ohne = dort.filter(f => !plan.get(f.id).team_id).length;
+        const text = `Hallo${k ? ' ' + k.name : ''}, für ${datumText(S.datum)} sind im Revierbogen ${b.name} Flächen zum Mähen eingeplant: `
+          + `${dort.map(bez).join(', ')}.\n\n${ohne ? 'Bitte Teams zuteilen.' : 'Alle haben schon ein Team.'}`;
+        karten.push(nachricht(`An Planer ${b.name}${k ? ': ' + k.name : ''}`, k && k.handy, text));
+      }
+    }
+    if (karten.length) ziel.append(el('h2', { style: 'margin-top:22px' }, 'Nachrichten'), el('div', { class: 'msgs' }, ...karten));
+  }
+
+  return { ladeKontakte, zeichne };
+}
