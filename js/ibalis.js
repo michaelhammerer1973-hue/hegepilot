@@ -150,6 +150,9 @@ export function importKasten({ el, S, fertig }) {
     knopf.addEventListener('click', async () => {
       knopf.disabled = true; meldung.textContent = 'Wird gespeichert …';
       try {
+        // Der Admin-Modus kann inzwischen auf einem anderen Gerät ausgeschaltet worden sein
+        const [a] = await api.abfragen('revier_admins', `benutzer_id=eq.${api.meineId()}&revier_id=eq.${S.revierId}&select=admin_modus`);
+        if (!a || !a.admin_modus) throw new Error('Der Admin-Modus ist ausgeschaltet. Bitte oben rechts aus- und wieder einschalten, dann erneut importieren.');
         let landwirt = Number(wahl.value);
         if (!landwirt) {
           if (!name.value.trim()) throw new Error('Bitte den Namen des Landwirts eingeben.');

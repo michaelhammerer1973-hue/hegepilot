@@ -177,9 +177,9 @@ export function erzeugeJagd(c) {
   }
 
   function bei_kartenklick(ev) {
-    // Auf die freie Karte tippen: Auswahl aufheben, das Fenster zeigt wieder die Ausgangsansicht
+    // Auf die freie Karte tippen: Auswahl und Formular schließen, das Fenster zeigt wieder die Ausgangsansicht
     if (!J.platzieren) {
-      if (J.sel && !J.pflege && !J.neu && !J.formular) { J.sel = null; c.neuZeichnen(); }
+      if ((J.sel || J.formular) && !J.pflege && !J.neu) { J.sel = null; J.formular = null; J.meldung = ''; c.neuZeichnen(); }
       return;
     }
     const karte = c.karte();
