@@ -19,16 +19,18 @@ select,input{font:16px system-ui,sans-serif;min-height:44px;border-radius:10px;b
 .fehler{margin:0;color:var(--kitz);font-weight:600}
 
 /* Kopf */
-header{background:var(--forest);color:#fff;padding:14px 16px}
+header{background:var(--forest);color:#fff;padding:10px 16px}
 header .sub{color:#cfe3d4;font-size:15px}
 body.am header{background:#5a1e1e}
-.kopf{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;max-width:1400px;margin:0 auto}
+.kopf{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"logo user" "tabs ctl";gap:8px 16px;align-items:center;max-width:1400px;margin:0 auto}
 header h1{font-size:30px}
-.tabs{display:flex;gap:6px;margin-top:10px}
-.tab{font:600 16px system-ui,sans-serif;min-height:44px;padding:8px 18px;border-radius:99px;border:2px solid #cfe3d4;background:transparent;color:#fff;cursor:pointer}
-.tab[aria-pressed=true]{background:var(--gelb);border-color:var(--gelb);color:#14201a}
+.tabs{grid-area:tabs;display:flex;gap:6px}
+.tab{position:relative;font:600 14px system-ui,sans-serif;min-height:36px;padding:4px 14px;border-radius:99px;border:1px solid #cfe3d455;background:transparent;color:#cfe3d4;cursor:pointer}
+.tab::after{content:"";position:absolute;inset:-4px 0}
+.tab[aria-pressed=true]{background:#ffffff26;border-color:#cfe3d4;color:#fff}
 .tab:disabled{opacity:.4;cursor:not-allowed}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.ctl{grid-area:ctl;justify-self:end;display:flex;flex-wrap:wrap;gap:8px;align-items:end;justify-content:flex-end}
+@media(max-width:600px){.kopf{grid-template-areas:"logo user" "tabs tabs" "ctl ctl"}.ctl{justify-self:start}.ctl:not(:has(>:not([hidden]))){display:none}}
 .ctl label{display:grid;gap:2px;font-size:13px;color:#cfe3d4}
 header select{background:#fff;color:#14201a;border-color:#fff}
 header .btn{background:var(--forest2);border-color:var(--forest2);color:#fff}
@@ -64,9 +66,10 @@ header input[type=date]{background:#fff;color:#14201a;border-color:#fff}
 
 /* Jagd: Karten-Symbole */
 .jicon{background:none;border:none}
-.jm{width:40px;height:40px;margin:2px;border-radius:8px;color:#fff;font-weight:700;font-size:17px;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 1px 4px #0006}
-.jm.rund{border-radius:50%;width:34px;height:34px;margin:5px}
-.jl{position:absolute;left:50%;top:44px;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
+/* sichtbares Zeichen klein, die Tippfläche bleibt 44 px */
+.jm{width:26px;height:26px;margin:9px;border-radius:6px;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 1px 4px #0006}
+.jm.rund{border-radius:50%;width:24px;height:24px;margin:10px;font-size:11px}
+.jl{position:absolute;left:50%;top:34px;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
 
 /* Seitenleiste und Formulare */
 .zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -124,7 +127,7 @@ td .btn{min-height:36px;padding:4px 10px;margin:2px 4px 2px 0}
 details.tool summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 
 /* Benutzermenü */
-.usermenu{position:relative;align-self:center}
+.usermenu{grid-area:user;position:relative;justify-self:end}
 .btn.usr{min-width:44px;justify-content:center;padding:8px;border-radius:50%}
 .usrbox{position:absolute;right:0;top:calc(100% + 8px);z-index:2000;min-width:240px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;box-shadow:0 8px 24px #0005}
 .usrbox[hidden]{display:none}
@@ -185,7 +188,7 @@ span.slot.still{font-weight:600}
 .sw.ansitz{background:#2f9e44}
 @media(max-width:880px){.legende.jagd .bogenzeile{display:none}}
 
-.kopflogo{display:block;height:48px;width:auto;margin:0 0 8px}
+.kopflogo{grid-area:logo;display:block;height:44px;width:auto}
 .detailkopf{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .detailkopf h3,.detailkopf p{margin:0}
 

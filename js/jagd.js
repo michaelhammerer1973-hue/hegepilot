@@ -112,7 +112,7 @@ export function erzeugeJagd(c) {
     // linke Hälfte = Morgen, rechte = Abend
     const farbe = !t.belegbar ? FARBE.futter : fm === fa ? fm : `linear-gradient(90deg, ${fm} 50%, ${fa} 50%)`;
     const rand = J.sel === e.id ? '#14201a' : '#fff';
-    const stil = `background:${farbe};border:${J.sel === e.id ? 5 : 3}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
+    const stil = `background:${farbe};border:${J.sel === e.id ? 4 : 2}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
     const beweglich = J.pflege && pflegen(e);
     const icon = L.divIcon({
       className: 'jicon', iconSize: [44, 44], iconAnchor: [22, 22],
@@ -146,7 +146,7 @@ export function erzeugeJagd(c) {
       if (gruppe.length === 1) { marker(e, [e.lat, e.lng]).addTo(J.ebene); continue; }
       const mx = gruppe.reduce((s, o) => s + pt(o).x, 0) / gruppe.length;
       const my = gruppe.reduce((s, o) => s + pt(o).y, 0) / gruppe.length;
-      const r = gruppe.length > 2 ? 46 : 37;
+      const r = gruppe.length > 2 ? 38 : 30;
       gruppe.forEach((o, i) => {
         const w = -Math.PI / 2 + i * 2 * Math.PI / gruppe.length;
         const ziel = karte.layerPointToLatLng(L.point(mx + r * Math.cos(w) * 1.6, my + r * Math.sin(w)));
@@ -334,10 +334,7 @@ export function erzeugeJagd(c) {
     if (J.formular) { formular(p); return; }
 
     const e = J.einr.find(x => x.id === J.sel && !x.geloescht);
-    if (!e) {
-      p.append(el('p', { class: 'leer' }, 'Einrichtung auf der Karte antippen. Grün ist frei, rot belegt, orange von dir belegt.'));
-      return;
-    }
+    if (!e) return;
     const t = art(e.typ);
     const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'klein icon');
     zu.title = 'Schließen'; zu.setAttribute('aria-label', 'Einrichtung schließen');

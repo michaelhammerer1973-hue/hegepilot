@@ -31,13 +31,23 @@
 <div id="app" hidden>
   <header>
     <div class="kopf">
-      <div>
-        <img class="kopflogo" src="icons/logo-kopf.png" width="380" height="96" alt="hege:werk – Kitzrettung &amp; Revier">
-        <h1 class="nur-vorleser">hege:werk</h1>
-        <div class="tabs" role="group" aria-label="Ansicht">
-          <button class="tab" data-ansicht="kitz">Kitzsuche</button>
-          <button class="tab" data-ansicht="jagd">Jagd</button>
+      <img class="kopflogo" src="icons/logo-kopf.png" width="380" height="96" alt="hege:werk – Kitzrettung &amp; Revier">
+      <h1 class="nur-vorleser">hege:werk</h1>
+      <div class="usermenu">
+        <button class="btn usr" id="usrknopf" aria-haspopup="true" aria-expanded="false" aria-label="Benutzer und Abmelden" title="Benutzer">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+        </button>
+        <div class="usrbox" id="usrbox" hidden>
+          <b id="usrname"></b>
+          <span id="usrrevier"></span>
+          <ul id="usrrollen"></ul>
+          <label class="adm" id="adminwrap" hidden><input type="checkbox" id="adminmodus"> Admin-Modus</label>
+          <button class="btn" id="abmelden">Abmelden</button>
         </div>
+      </div>
+      <div class="tabs" role="group" aria-label="Ansicht">
+        <button class="tab" data-ansicht="kitz">Kitzsuche</button>
+        <button class="tab" data-ansicht="jagd">Jagd</button>
       </div>
       <div class="ctl">
         <label id="revierwahl" hidden>Revier<select id="revier"></select></label>
@@ -45,18 +55,6 @@
           <button class="btn" id="tagzurueck" aria-label="Vorheriger Tag">‹</button>
           <label><span id="datumlabel">Jagdtag</span><input type="date" id="datum"></label>
           <button class="btn" id="tagvor" aria-label="Nächster Tag">›</button>
-        </div>
-        <div class="usermenu">
-          <button class="btn usr" id="usrknopf" aria-haspopup="true" aria-expanded="false" aria-label="Benutzer und Abmelden" title="Benutzer">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-          </button>
-          <div class="usrbox" id="usrbox" hidden>
-            <b id="usrname"></b>
-            <span id="usrrevier"></span>
-            <ul id="usrrollen"></ul>
-            <label class="adm" id="adminwrap" hidden><input type="checkbox" id="adminmodus"> Admin-Modus</label>
-            <button class="btn" id="abmelden">Abmelden</button>
-          </div>
         </div>
       </div>
     </div>
