@@ -153,12 +153,12 @@ export function erzeugeJagd(c) {
     for (const e of liste) {
       if (benutzt.has(e.id)) continue;
       const p = pt(e);
-      const gruppe = liste.filter(o => !benutzt.has(o.id) && pt(o).distanceTo(p) < 46);
+      const gruppe = liste.filter(o => !benutzt.has(o.id) && pt(o).distanceTo(p) < 20);
       gruppe.forEach(o => benutzt.add(o.id));
       if (gruppe.length === 1) { marker(e, [e.lat, e.lng]).addTo(J.ebene); continue; }
       const mx = gruppe.reduce((s, o) => s + pt(o).x, 0) / gruppe.length;
       const my = gruppe.reduce((s, o) => s + pt(o).y, 0) / gruppe.length;
-      const r = gruppe.length > 2 ? 38 : 30;
+      const r = gruppe.length > 2 ? 22 : 16;
       gruppe.forEach((o, i) => {
         const w = -Math.PI / 2 + i * 2 * Math.PI / gruppe.length;
         const ziel = karte.layerPointToLatLng(L.point(mx + r * Math.cos(w) * 1.6, my + r * Math.sin(w)));
@@ -388,12 +388,10 @@ export function erzeugeJagd(c) {
   }
 
   // Umschalter unter der Kopfzeile: immer nur ein Bereich, damit nichts hinter der Karte versteckt ist
-  // Mitte des Reviers: Standort für Sonne und Mond
+  // Mitte des Reviers: Standort für Sonne und Mond. Ohne Umrisse gilt die Kartenmitte.
   function reviermitte() {
-    let w = 180, o = -180, s = 90, n = -90;
-    const sammle = k => { if (typeof k[0] === 'number') { w = Math.min(w, k[0]); o = Math.max(o, k[0]); s = Math.min(s, k[1]); n = Math.max(n, k[1]); } else k.forEach(sammle); };
-    for (const b of c.S.boegen) { const g = b.geometrie && (b.geometrie.geometry || b.geometrie); if (g && g.coordinates) sammle(g.coordinates); }
-    return n >= s ? { lat: (s + n) / 2, lng: (w + o) / 2 } : null;
+    const L = window.L, grenzen = L.featureGroup(c.S.boegen.filter(b => b.geometrie).map(b => L.geoJSON(b.geometrie))).getBounds();
+    return grenzen.isValid() ? grenzen.getCenter() : c.karte() && c.karte().getCenter();
   }
 
   function reiter() {
