@@ -1,0 +1,83 @@
+// Einladungen: Link bauen, per WhatsApp verschicken und beim Öffnen einlösen.
+import * as api from './api.js';
+
+const ROLLEN = { planer: 'Planer', team: 'Team', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
+
+export const einladungsLink = code => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#einladung=${code}`;
+export const codeAusLink = () => (location.hash.match(/^#einladung=([0-9a-f]{32})$/) || [])[1] || null;
+
+// Kasten mit fertigem Link: per WhatsApp senden oder kopieren
+export function linkKasten(el, { code, name, revier, handy }) {
+  const link = einladungsLink(code);
+  const text = `Hallo ${name}, hier ist deine Einladung zu HegePilot (${revier}). Der Link gilt 7 Tage und nur einmal:\n${link}`;
+  const senden = el('a', { class: 'btn pri', href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden');
+  const kopieren = el('button', { class: 'btn', type: 'button' }, 'Link kopieren');
+  kopieren.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); kopieren.textContent = 'Kopiert ✓'; } catch { prompt('Link zum Kopieren:', link); }
+  });
+  return el('div', { class: 'msg' }, el('b', {}, `Einladung für ${name}`), el('p', { class: 'leer' }, 'Den Link jetzt verschicken, er wird nicht noch einmal angezeigt.'),
+    el('div', { class: 'acts' }, senden, kopieren));
+}
+
+export function rolleText(e) {
+  if (e.revier_admin) return 'Revier-Admin';
+  if (e.landwirt || e.landwirt_id) return 'Landwirt: Ansicht der eigenen Flächen';
+  const t = [];
+  if (e.kitz_rolle === 'bogenadmin' || e.jagd_rolle === 'bogenadmin') return ROLLEN.bogenadmin;
+  if (e.kitz_rolle) t.push('Kitzsuche: ' + (e.kitz_rolle === 'team' ? e.team || 'Team' : ROLLEN[e.kitz_rolle]));
+  if (e.jagd_rolle) t.push('Jagd: ' + ROLLEN[e.jagd_rolle]);
+  return t.join(' · ');
+}
+
+// Seite für den Eingeladenen (ersetzt solange die Anmeldung). fertig() startet die App.
+export async function zeigeEinladung(el, code, fertig) {
+  const main = document.querySelector('#anmeldung'), login = document.querySelector('#loginform');
+  document.querySelector('#app').hidden = true; main.hidden = false; login.hidden = true;
+  const box = el('div', { class: 'login-box' });
+  main.append(box);
+  const logo = () => el('img', { class: 'logo', src: 'icons/logo-login.png?v=4', width: '360', height: '288', alt: 'HegePilot' });
+  const verlassen = () => { history.replaceState(null, '', location.pathname); box.remove(); login.hidden = false; };
+  const zurueck = el('button', { class: 'btn', type: 'button' }, 'Zur Anmeldung');
+  zurueck.addEventListener('click', () => { verlassen(); location.reload(); });
+
+  let info;
+  try { [info] = await api.anonym('einladung_info', { p_code: code }); }
+  catch (e) { box.replaceChildren(logo(), el('p', { class: 'fehler' }, e.message), zurueck); return; }
+  if (!info) { box.replaceChildren(logo(), el('p', { class: 'fehler' }, 'Diese Einladung ist abgelaufen oder wurde schon benutzt. Bitte lass dir eine neue schicken.'), zurueck); return; }
+
+  const fehler = el('p', { class: 'fehler', role: 'alert' }); fehler.hidden = true;
+  const zeige = t => { fehler.textContent = t; fehler.hidden = false; };
+  const kopf = [logo(), el('p', {}, el('b', {}, `Hallo ${info.name}, du bist eingeladen: ${info.revier}${info.bogen ? ', Revierbogen ' + info.bogen : ''}`)),
+    el('p', { class: 'leer' }, rolleText(info))];
+  const einloesen = async () => {
+    await api.aufrufen('einladung_einloesen', { p_code: code });
+    verlassen(); await fertig();
+  };
+  const ausfuehren = async (taste, fn) => {
+    fehler.hidden = true; taste.disabled = true;
+    try { await fn(); } catch (e) { zeige(e.message); taste.disabled = false; }
+  };
+
+  if (api.eingeloggt()) {
+    const ja = el('button', { class: 'btn pri', type: 'button' }, 'Einladung annehmen');
+    ja.addEventListener('click', () => ausfuehren(ja, einloesen));
+    const anders = el('button', { class: 'btn', type: 'button' }, 'Mit anderem Konto');
+    anders.addEventListener('click', () => { api.abmelden(); location.reload(); });
+    box.replaceChildren(...kopf, el('p', { class: 'leer' }, `Angemeldet als ${api.meineEmail()}`), fehler, ja, anders);
+    return;
+  }
+  const email = el('input', { type: 'email', autocomplete: 'username', required: '' });
+  const pass = el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8' });
+  const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen und beitreten');
+  const habe = el('button', { class: 'btn', type: 'button' }, 'Ich habe schon ein Konto');
+  const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort (mindestens 8 Zeichen)', pass), fehler, neu, habe);
+  form.addEventListener('submit', ev => {
+    ev.preventDefault();
+    ausfuehren(neu, async () => { await api.registrieren(email.value.trim(), pass.value); await einloesen(); });
+  });
+  habe.addEventListener('click', () => {
+    if (!email.value.trim() || !pass.value) return zeige('Bitte E-Mail und Passwort deines Kontos eingeben.');
+    ausfuehren(habe, async () => { await api.anmelden(email.value.trim(), pass.value); await einloesen(); });
+  });
+  box.replaceChildren(...kopf, form);
+}

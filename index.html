@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HegePilot">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=21">
+<link rel="stylesheet" href="css/app.css?v=23">
 </head>
 <body>
 
@@ -54,12 +54,16 @@
           <ul id="usrrollen"></ul>
           <label class="adm" id="adminwrap" hidden><input type="checkbox" id="adminmodus"> Admin-Modus</label>
           <button class="btn" id="statistikknopf" hidden>Statistik</button>
+          <button class="btn" id="verwaltenknopf" hidden>Revier verwalten</button>
+          <a class="btn" id="landwirtlink" href="landwirt.html" hidden>Meine Flächen (Landwirt)</a>
+          <a class="btn" id="betreiberlink" href="verwaltung.html" hidden>Verwaltung aller Reviere</a>
           <button class="btn" id="feedbackknopf">Feedback geben</button>
           <button class="btn" id="abmelden">Abmelden</button>
         </div>
       </div>
       <div class="ctl">
         <label id="revierwahl" hidden>Revier<select id="revier"></select></label>
+        <label id="bogenwahl" hidden>Bogen<select id="bogen"></select></label>
         <div class="datum" id="datumwahl" hidden>
           <span id="datumlabel" class="dl">Jagdtag</span>
           <button class="btn" id="tagzurueck" aria-label="Vorheriger Tag">‹</button>
@@ -97,6 +101,6 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script type="module" src="js/main.js?v=21"></script>
+<script type="module" src="js/main.js?v=23"></script>
 </body>
 </html>

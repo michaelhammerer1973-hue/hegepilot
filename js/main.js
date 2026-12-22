@@ -7,6 +7,10 @@ import { erzeugeBericht } from './bericht.js';
 import { erzeugeFeedback } from './feedback.js';
 import { erzeugeStatistik } from './statistik.js';
 import { erzeugeKasse } from './kasse.js';
+import { erzeugeZeichner } from './zeichnen.js';
+import { erzeugeFlaechen } from './flaechen.js';
+import { erzeugeVerwaltung } from './verwalten.js';
+import { codeAusLink, zeigeEinladung } from './einladung.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -25,7 +29,7 @@ const tagPlus = (s, n) => { const [a, b, t] = s.split('-').map(Number); const d 
 const S = {
   datum: heute(),
   benutzer: null, reviere: [], revierId: null, ansicht: localStorage.getItem('hegewerk.ansicht') === 'jagd' ? 'jagd' : 'kitz',  // zuletzt benutzte Ansicht
-  rollen: [], admins: [], boegen: [], teams: [], feldstuecke: [], landwirte: [],
+  rollen: [], aktiv: [], admins: [], boegen: [], teams: [], feldstuecke: [], landwirte: [],
 };
 let karte = null, kartenEbenen = null, passeKarteAn = true;
 
@@ -51,16 +55,22 @@ $('#abmelden').addEventListener('click', () => { api.abmelden(); location.reload
 /* ---------- Daten laden ---------- */
 const revier = () => S.reviere.find(r => r.id === S.revierId);
 // Der Admin Revierbogen ist zugleich Planer seines Bogens: für alle Prüfungen in der App gilt er als „planer“
+// Bei Rollen in zwei Bögen gilt der gewählte Bogen (wie in der Datenbank: sonst der erste)
+const aktiverBogen = () => (S.aktiv.find(a => a.revier_id === S.revierId) || {}).bogen_id;
+const meineBogenIds = () => [...new Set(S.rollen.filter(r => r.revier_id === S.revierId).map(r => r.bogen_id))].sort((a, b) => a - b);
+const jetzigerBogen = () => (meineBogenIds().includes(aktiverBogen()) ? aktiverBogen() : meineBogenIds()[0]);
 const meineRolle = bereich => {
-  const r = S.rollen.find(x => x.revier_id === S.revierId && x.bereich === bereich);
+  const gewaehlt = aktiverBogen();
+  const r = S.rollen.filter(x => x.revier_id === S.revierId && x.bereich === bereich)
+    .sort((a, b) => (b.bogen_id === gewaehlt) - (a.bogen_id === gewaehlt) || a.bogen_id - b.bogen_id)[0];
   return r && r.rolle === 'bogenadmin' ? { ...r, rolle: 'planer', bogenadmin: true } : r;
 };
-const bogenAdminVon = () => (S.rollen.find(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin') || {}).bogen_id || null;
+const bogenAdminVon = () => (S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin' && r.bogen_id === jetzigerBogen()) ? jetzigerBogen() : null);
 const adminZeile = () => S.admins.find(a => a.revier_id === S.revierId);
 const adminModus = () => !!(adminZeile() && adminZeile().admin_modus);
 const bogenName = id => (S.boegen.find(b => b.id === id) || {}).name || '?';
 // Bögen von links (Westen) nach rechts (Osten), so wie man die Karte liest
-const bogenMitte = b => L.geoJSON(b.geometrie).getBounds().getCenter().lng;
+const bogenMitte = b => { const g = L.geoJSON(b.geometrie).getBounds(); return g.isValid() ? g.getCenter().lng : NaN; };
 const boegenGeordnet = () => [...S.boegen].sort((a, b) => {
   const x = bogenMitte(a), y = bogenMitte(b);
   return (isNaN(x) || isNaN(y)) ? a.name.localeCompare(b.name, 'de') : x - y;
@@ -70,14 +80,16 @@ const teamName = id => (S.teams.find(t => t.id === id) || {}).name || '?';
 
 async function ladeMeins() {
   const id = api.meineId();
-  const [benutzer, reviere, rollen, admins] = await Promise.all([
+  const [benutzer, reviere, rollen, admins, aktiv] = await Promise.all([
     api.abfragen('benutzer', `id=eq.${id}&select=*`),
     api.abfragen('reviere', 'select=*&order=name'),
     api.abfragen('rollen', `benutzer_id=eq.${id}&select=*`),
     api.abfragen('revier_admins', `benutzer_id=eq.${id}&select=*`),
+    // Ohne das SQL-Skript 14 gibt es die Bogenwahl noch nicht
+    api.abfragen('aktiver_bogen', `benutzer_id=eq.${id}&select=*`).catch(() => []),
   ]);
   S.benutzer = benutzer[0] || { name: api.meineEmail() };
-  S.reviere = reviere; S.rollen = rollen; S.admins = admins;
+  S.reviere = reviere; S.rollen = rollen; S.admins = admins; S.aktiv = aktiv;
   if (!S.reviere.some(r => r.id === S.revierId)) {
     const gemerkt = Number(localStorage.getItem('hegewerk.revier'));
     S.revierId = (S.reviere.find(r => r.id === gemerkt) || S.reviere[0] || {}).id || null;
@@ -123,6 +135,14 @@ function zeichneKopf() {
     for (const x of S.reviere) sel.append(el('option', { value: x.id }, x.name));
     sel.value = S.revierId;
   }
+  const meine = meineBogenIds();
+  $('#bogenwahl').hidden = meine.length < 2;
+  if (meine.length > 1) {
+    const sel = $('#bogen'); sel.replaceChildren(...meine.map(id => el('option', { value: id }, bogenName(id))));
+    sel.value = jetzigerBogen();
+  }
+  $('#verwaltenknopf').hidden = !(adminModus() || bogenAdminVon());
+  $('#betreiberlink').hidden = !S.benutzer.ist_betreiber;
   $('#adminwrap').hidden = !adminZeile();
   $('#statistikknopf').hidden = !(adminModus() || bogenAdminVon());
   $('#adminmodus').checked = adminModus();
@@ -151,14 +171,17 @@ function zeichneKarte() {
       layers: 'by_dop20c', format: 'image/jpeg', version: '1.3.0', tileSize: 512, zoomOffset: -1,
       maxZoom: 20, attribution: 'Luftbild © Bayerische Vermessungsverwaltung (CC BY 4.0)',
     }).addTo(karte);
-    karte.on('click', ev => { if (S.ansicht === 'kitz') kitz.kartenklick(ev); });
+    karte.on('click', ev => {
+      if (zeichner.aktiv()) return zeichner.punkt(ev.latlng);
+      if (S.ansicht === 'kitz') kitz.kartenklick(ev);
+    });
   }
   if (kartenEbenen) kartenEbenen.remove();
   kartenEbenen = L.featureGroup().addTo(karte);
   for (const b of boegenGeordnet()) {
     const layer = L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 4, fillOpacity: 0.03 } });
     // In der Jagd-Ansicht stehen die Bogennamen nur in der Legende, sonst verdecken sie die Einrichtungen
-    if (S.ansicht !== 'jagd') layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
+    if (S.ansicht !== 'jagd' && !isNaN(bogenMitte(b))) layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
     layer.addTo(kartenEbenen);
   }
   if (S.ansicht === 'kitz') for (const f of S.feldstuecke) kitz.zeichneFeld(f, kartenEbenen);
@@ -169,6 +192,7 @@ function zeichneKarte() {
   }
   setTimeout(() => karte.invalidateSize(), 0);
   if (S.ansicht === 'jagd') jagd.zeichneKarte();
+  zeichner.zeichneKarte();
 }
 
 function zeichneLegende() {
@@ -188,6 +212,7 @@ function zeichneLegende() {
 }
 
 function zeichnePanel() {
+  if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz'); return zeichner.zeichnePanel(z); }
   if (S.ansicht === 'jagd' && S.reviere.length) return jagd.zeichnePanel();
   const p = $('#panel'); p.replaceChildren(); p.classList.remove('zu', 'setz');
   const rollen = rollenText();
@@ -196,9 +221,14 @@ function zeichnePanel() {
     return;
   }
   kitz.zeichnePanel(p);
-  if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import.'));
-  if (adminModus() || bogenAdminVon()) p.append(importFeld());
-  else if (adminZeile()) p.append(el('p', { class: 'leer' }, 'iBALIS-Import: oben rechts den Admin-Modus einschalten.'));
+  const chef = adminModus() || bogenAdminVon();
+  if (!S.boegen.length) p.append(el('p', { class: 'leer' }, 'Lege zuerst die Revierbögen an: Benutzer-Symbol oben rechts → Revier verwalten.'));
+  else if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import oder werden eingezeichnet.'));
+  if (chef && S.boegen.length) {
+    const neu = el('button', { class: 'btn', type: 'button' }, '✏ Fläche einzeichnen');
+    neu.addEventListener('click', () => flaechen.neu());
+    p.append(el('div', { class: 'tool' }, neu), importFeld());
+  } else if (!chef && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts den Admin-Modus einschalten.'));
 }
 
 // Das Import-Feld bleibt beim Neuzeichnen erhalten (gewählte Datei, Meldung)
@@ -235,6 +265,7 @@ function zeichneAlles() {
 // Wechsel zwischen Kitzsuche und Jagd
 async function wechsleAnsicht(neu) {
   if (neu === S.ansicht && karte) return;
+  zeichner.ende();
   if (S.ansicht === 'jagd' && karte) jagd.deaktivieren();
   S.ansicht = neu;
   try { localStorage.setItem('hegewerk.ansicht', neu); } catch { /* egal */ }
@@ -253,12 +284,20 @@ for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', (
 });
 
 $('#revier').addEventListener('change', async ev => {
+  zeichner.ende();
   S.revierId = Number(ev.target.value); localStorage.setItem('hegewerk.revier', S.revierId);
   passeKarteAn = true;
   await ladeRevier(); kitz.zuruecksetzen(); await ansichtLaden(); zeichneAlles();
 });
 
+// Anderer Revierbogen: die Rechte wechseln mit, daher alles neu laden
+$('#bogen').addEventListener('change', async ev => {
+  try { await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: Number(ev.target.value) }); location.reload(); }
+  catch (e) { zeigeHinweis(e.message); }
+});
+
 $('#adminmodus').addEventListener('change', async ev => {
+  zeichner.ende();
   try {
     await api.aufrufen('admin_modus_setzen', { p_revier: S.revierId, p_an: ev.target.checked });
     S.admins = await api.abfragen('revier_admins', `benutzer_id=eq.${api.meineId()}&select=*`);
@@ -300,8 +339,16 @@ const jagd = erzeugeJagd({
   hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
 });
 
+const zeichner = erzeugeZeichner({ el, karte: () => karte, neuZeichnen: () => zeichneAlles() });
+const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
+const verwaltung = erzeugeVerwaltung({
+  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen,
+  karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
+  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
+});
+$('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwaltung.oeffnen(); });
 const kitz = erzeugeKitz({
-  S, el, heute, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
+  S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
 });
 const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
@@ -312,7 +359,7 @@ $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statist
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
 setInterval(async () => {
-  if (S.ansicht !== 'kitz' || document.hidden || $('#app').hidden || !api.eingeloggt()) return;
+  if (S.ansicht !== 'kitz' || zeichner.aktiv() || document.hidden || $('#app').hidden || !api.eingeloggt()) return;
   if (await kitz.laden()) zeichneAlles();
 }, 10000);
 
@@ -329,6 +376,10 @@ async function start() {
     if (e.status === 401 || !api.eingeloggt()) { zeigeAnmeldung(); throw e; }
     zeigeHinweis(e.message);
   }
+  // Landwirt-Zugang (ohne SQL-Skript 15 gibt es ihn nicht). Wer nur Landwirt ist, bekommt seine eigene Ansicht.
+  const alsLandwirt = await api.aufrufen('landwirt_reviere').catch(() => []);
+  if (alsLandwirt.length && !S.reviere.length) { location.replace('landwirt.html'); return; }
+  $('#landwirtlink').hidden = !alsLandwirt.length;
   $('#anmeldung').hidden = true; $('#app').hidden = false;
   passeKarteAn = true;
   zeichneAlles();
@@ -336,4 +387,7 @@ async function start() {
   zeichneAlles();
 }
 
-if (api.eingeloggt()) start().catch(() => {}); else zeigeAnmeldung();
+const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldung());
+if (codeAusLink()) zeigeEinladung(el, codeAusLink(), starten); else starten();
+// Einladungslink, während die App schon offen ist
+window.addEventListener('hashchange', () => { if (codeAusLink()) location.reload(); });

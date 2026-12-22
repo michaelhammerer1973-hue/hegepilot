@@ -11,7 +11,7 @@ export const ortLink = o => `https://www.google.com/maps/search/?api=1&query=${o
 
 export function erzeugeKitz(c) {
   const { S, el } = c;
-  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '' };
+  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [] };
 
   /* ---------- Rechte ---------- */
   const admin = () => c.adminModus();
@@ -51,7 +51,11 @@ export function erzeugeKitz(c) {
       // Ohne das SQL-Skript 12 gibt es die Kitzbox-Standorte noch nicht
       const orte = funde.length
         ? await api.abfragen('kitz_standorte', `maehplan_id=in.(${funde.map(z => z.maehplan_id).join(',')})&select=*&order=id`).catch(() => []) : [];
-      const stand = JSON.stringify([zeilen, funde, orte]), neu = stand !== K.stand;
+      // Von Landwirten gemeldete Flächen ohne Team, an allen kommenden Tagen (ohne SQL-Skript 15 keine)
+      const gemeldet = istPlaner()
+        ? await api.abfragen('maehplan', `revier_id=eq.${S.revierId}&vom_landwirt=is.true&team_id=is.null&abgesucht_am=is.null&datum=gte.${c.heute()}&select=datum,feldstueck_id&order=datum`).catch(() => []) : [];
+      const stand = JSON.stringify([zeilen, funde, orte, gemeldet]), neu = stand !== K.stand;
+      K.gemeldet = gemeldet;
       K.stand = stand; K.plan = new Map(zeilen.map(z => [z.feldstueck_id, z]));
       K.kitze = new Map(funde.map(z => [z.maehplan_id, z.anzahl]));
       K.orte = new Map();
@@ -135,6 +139,7 @@ export function erzeugeKitz(c) {
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => {
       L.DomEvent.stopPropagation(ev);
+      if (c.zeichner.aktiv()) return c.zeichner.punkt(ev.latlng);
       if (K.setzOrt) return speichereOrt(K.setzOrt, ev.latlng.lat, ev.latlng.lng);
       if (K.modus && darfPlanen() && !f.gesperrt) return aktion(() => (K.plan.has(f.id) ? ausplanen(f) : einplanen(f)));
       K.sel = f.id; K.meldung = ''; K.zu = false; c.neuZeichnen();
@@ -213,6 +218,7 @@ export function erzeugeKitz(c) {
     }
     p.append(leiste);
     if (geplant.length && !K.modus && K.sel === null) teamUebersicht(p);
+    if (!K.modus && K.sel === null) meldungen(p);
     if (K.meldung) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
 
     const f = S.feldstuecke.find(x => x.id === K.sel);
@@ -223,6 +229,19 @@ export function erzeugeKitz(c) {
     if (f && K.mehrDa) { /* Planen steckt unter „Weitere Funktionen“ */ }
     else if (darfPlanen() && S.feldstuecke.length) planen(p);
     else if (istPlaner() && S.datum < c.heute()) p.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
+  }
+
+  // Tage, an denen Landwirte Flächen gemeldet haben, die noch kein Team haben: antippen wechselt den Mähtag
+  function meldungen(p) {
+    if (!istPlaner() || !K.gemeldet.length) return;
+    const tage = new Map();
+    for (const z of K.gemeldet) tage.set(z.datum, (tage.get(z.datum) || 0) + 1);
+    const liste = el('div', { class: 'acts' });
+    for (const [datum, n] of tage) {
+      const [, m, t] = datum.split('-');
+      liste.append(knopf(`${t}.${m}. · ${n} Fläche${n > 1 ? 'n' : ''}`, () => c.datumSetzen(datum), 'klein'));
+    }
+    p.append(el('div', { class: 'gemeldet' }, el('b', {}, 'Von Landwirten gemeldet'), liste));
   }
 
   // Je Team: wie viel ist für den Mähtag zugeteilt (nur Teams des eigenen Bogens, der Admin sieht alle)
@@ -251,7 +270,7 @@ export function erzeugeKitz(c) {
     p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
       el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu));
     // Landwirt und Größe in einer Zeile (Bogen und Team stehen schon in Karte und Knöpfen)
-    p.append(el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha`));
+    p.append(el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha${plan && plan.vom_landwirt ? ' · vom Landwirt gemeldet' : ''}`));
 
     // Zeile 1: Planung (aus Planung nehmen, kein Team), Zeile 2: Teams, Zeile 3: Absuche (weiter unten)
     const acts = el('div', { class: 'acts zwei' });
@@ -288,9 +307,18 @@ export function erzeugeKitz(c) {
       b.classList.add('breit'); p.append(el('div', { class: 'acts zwei' }, b));
     }
     // Alles Weitere erst nach dem Aufklappen
-    if (istPlaner() || (darfPlanen() && S.feldstuecke.length)) {
+    if (istPlaner() || c.flaechen.darf(f) || (darfPlanen() && S.feldstuecke.length)) {
       const mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Weitere Funktionen'));
       if (istPlaner()) sperre(mehr, f);
+      if (c.flaechen.darf(f)) {
+        const acts = el('div', { class: 'acts zwei' });
+        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f)));
+        acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; })));
+        mehr.append(acts);
+        const wechsel = c.flaechen.landwirtWahl(f.landwirt_id);
+        mehr.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
+          knopf('Fläche übertragen', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }))));
+      }
       if (darfPlanen() && S.feldstuecke.length) planen(mehr);
       p.append(mehr); K.mehrDa = true;
     }
@@ -368,5 +396,5 @@ export function erzeugeKitz(c) {
     p.append(tool);
   }
 
-  return { laden, kitzeAuf, orteAuf, plan: () => K.plan, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; } };
+  return { laden, kitzeAuf, orteAuf, plan: () => K.plan, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.gemeldet = []; } };
 }

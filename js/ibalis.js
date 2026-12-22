@@ -167,6 +167,8 @@ export function importKasten({ el, S, fertig, nurBogen = () => null }) {
           landwirt = l.id; S.landwirte.push(l);
           wahl.append(el('option', { value: l.id }, l.name)); wahl.value = l.id; neu.hidden = true;
         }
+        const neue = new Set(drin.map(f => f.fid));
+        const gewechselt = S.feldstuecke.filter(f => neue.has(f.fid) && f.landwirt_id && f.landwirt_id !== landwirt).length;
         await api.ersetzen('feldstuecke', 'revier_id,fid',
           drin.map(f => ({ ...f, revier_id: S.revierId, landwirt_id: landwirt, aktiv: true })));
         // Flächen dieses Landwirts, die in der neuen Datei nicht mehr vorkommen, ausblenden
@@ -174,7 +176,7 @@ export function importKasten({ el, S, fertig, nurBogen = () => null }) {
         const alt = S.feldstuecke.filter(f => f.landwirt_id === landwirt && f.fid && !da.has(f.fid) && (!nurBogen() || f.bogen_id === nurBogen()));
         if (alt.length) await api.aendern('feldstuecke', `id=in.(${alt.map(f => f.id).join(',')})`, { aktiv: false });
         vorschau.replaceChildren(); datei.value = '';
-        meldung.textContent = `${drin.length} Feldstücke gespeichert.` + (alt.length ? ` ${alt.length} nicht mehr vorhandene ausgeblendet.` : '');
+        meldung.textContent = `${drin.length} Feldstücke gespeichert.` + (gewechselt ? ` ${gewechselt} vom bisherigen Landwirt übernommen.` : '') + (alt.length ? ` ${alt.length} nicht mehr vorhandene ausgeblendet.` : '');
         await fertig();
       } catch (e) { meldung.textContent = e.message; knopf.disabled = false; }
     });

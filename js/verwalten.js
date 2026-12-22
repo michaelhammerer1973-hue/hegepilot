@@ -1,0 +1,305 @@
+// „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Revierbögen und Teams.
+// Die Datenbank prüft jede Änderung; der Admin Revierbogen sieht nur seinen Bogen.
+import * as api from './api.js';
+import { linkKasten, rolleText } from './einladung.js';
+import { handyNummer } from './flaechen.js';
+import { polygon, ecken, hektar } from './zeichnen.js';
+
+// Umrisse aus einer KML-Datei (z. B. aus dem BayernAtlas exportiert)
+export function leseKml(text) {
+  const xml = new DOMParser().parseFromString(text, 'application/xml');
+  const features = [...xml.getElementsByTagName('Polygon')].map(p => {
+    const ringe = [...p.getElementsByTagName('coordinates')].map(c => c.textContent.trim().split(/\s+/).map(t => t.split(',').slice(0, 2).map(Number)));
+    if (!ringe.length || ringe.some(r => r.length < 4 || r.some(x => x.length !== 2 || x.some(isNaN)))) throw new Error('Die KML-Datei enthält unvollständige Umrisse.');
+    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: ringe } };
+  });
+  if (!features.length) throw new Error('In der Datei ist keine Fläche (Polygon). Bitte im BayernAtlas eine Fläche zeichnen und als KML exportieren.');
+  return { type: 'FeatureCollection', features };
+}
+
+export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, karteZeigen, neuLaden }) {
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], meldung: '', link: null, offen: null, landwirt: null, suche: '' };
+  let dialog = null;
+
+  const admin = () => adminModus();
+  const meineBoegen = () => (admin() ? S.boegen : S.boegen.filter(b =>
+    S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin' && r.bogen_id === b.id)));
+  const teams = bogen => S.teams.filter(t => t.bogen_id === bogen);
+
+  const knopf = (text, fn, klasse = '') => {
+    const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text);
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const wahl = (paare, wert) => {
+    const s = el('select', {}, ...paare.map(([v, t]) => el('option', { value: v }, t)));
+    s.value = String(wert ?? '');
+    return s;
+  };
+  const feld = (name, node) => el('label', { class: 'feld' }, name, node);
+
+  async function laden() {
+    [V.mitglieder, V.einladungen, V.konten] = await Promise.all([
+      api.aufrufen('mitglieder', { p_revier: S.revierId }),
+      api.abfragen('einladungen', `revier_id=eq.${S.revierId}&eingeloest_am=is.null&revier_admin=is.false&order=erstellt_am.desc`
+        + '&select=id,name,bogen_id,kitz_rolle,team_id,jagd_rolle,revier_admin,gueltig_bis,landwirt_id'),
+      api.aufrufen('landwirt_konten', { p_revier: S.revierId }),
+    ]);
+  }
+  async function aktion(fn, erfolg = '') {
+    V.meldung = '';
+    try { await fn(); V.meldung = erfolg; await neuLaden(); await laden(); } catch (e) { V.meldung = e.message; }
+    zeichne();
+  }
+  // Schreiben ohne Treffer heißt: die Datenbank hat es nicht erlaubt
+  const geprueft = async versprechen => { if (!(await versprechen).length) throw new Error('Nicht gespeichert. Ist der Admin-Modus eingeschaltet?'); };
+
+  // Auswahl der Rechte in einem Bogen; vorbelegt(bogenId) liefert den jetzigen Stand
+  function rechteFelder(vorbelegt = () => ({}), start = jetzigerBogen()) {
+    const boegen = meineBoegen();
+    const bogen = wahl(boegen.map(b => [b.id, b.name]), (boegen.find(b => b.id === start) || boegen[0] || {}).id);
+    const chef = el('input', { type: 'checkbox' });
+    const rest = el('div', { class: 'setzblock' });
+    let kitz, jagd;
+    const chefZeile = el('label', { class: 'haken' }, chef, ' Admin Revierbogen (alle Rechte im Bogen)');
+    function fuellen() {
+      const id = Number(bogen.value), w = vorbelegt(id);
+      chef.checked = w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin';
+      kitz = wahl([['', 'keine'], ['planer', 'Planer'], ...teams(id).map(t => ['team:' + t.id, t.name])], w.kitz === 'team' ? 'team:' + w.team : w.kitz === 'planer' ? 'planer' : '');
+      jagd = wahl([['', 'keine'], ['jaeger', 'Jäger'], ['planer', 'Planer']], w.jagd === 'bogenadmin' ? '' : w.jagd || '');
+      rest.replaceChildren(feld('Kitzsuche', kitz), feld('Jagd', jagd));
+      rest.hidden = chef.checked;
+    }
+    bogen.addEventListener('change', fuellen);
+    chef.addEventListener('change', () => { rest.hidden = chef.checked; });
+    fuellen();
+    const node = el('div', { class: 'setzblock' }, feld('Revierbogen', bogen));
+    if (admin()) node.append(chefZeile);
+    node.append(rest);
+    return {
+      node,
+      werte() {
+        const team = kitz.value.startsWith('team:') ? Number(kitz.value.slice(5)) : null;
+        return { p_bogen: Number(bogen.value),
+          p_kitz: chef.checked ? 'bogenadmin' : team ? 'team' : kitz.value || null, p_team: chef.checked ? null : team,
+          p_jagd: chef.checked ? 'bogenadmin' : jagd.value || null };
+      },
+    };
+  }
+
+  /* ---------- Mitglieder ---------- */
+  function mitglieder(ziel) {
+    const personen = new Map();
+    for (const z of V.mitglieder) {
+      const p = personen.get(z.benutzer_id) || { id: z.benutzer_id, name: z.name, revierAdmin: z.revier_admin, boegen: new Map() };
+      if (z.bogen_id) {
+        const b = p.boegen.get(z.bogen_id) || {};
+        b[z.bereich] = z.rolle; if (z.team_id) b.team = z.team_id;
+        p.boegen.set(z.bogen_id, b);
+      }
+      personen.set(z.benutzer_id, p);
+    }
+    if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
+    for (const p of personen.values()) {
+      const karte = el('div', { class: 'msg' }, el('b', {}, p.name + (p.revierAdmin ? ' · Revier-Admin' : '')));
+      for (const [id, w] of p.boegen) {
+        const team = (S.teams.find(t => t.id === w.team) || {}).name;
+        karte.append(el('div', {}, `${bogenName(id)}: ${rolleText({ kitz_rolle: w.kitz, jagd_rolle: w.jagd, team })}`));
+      }
+      // Den Admin eines Bogens ändert nur der Admin Gesamt
+      const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
+      if (!gesperrt && meineBoegen().length) {
+        const auf = knopf(V.offen === p.id ? 'Schließen' : 'Rechte ändern', () => { V.offen = V.offen === p.id ? null : p.id; zeichne(); }, 'klein');
+        karte.append(el('div', { class: 'acts' }, auf));
+      }
+      if (V.offen === p.id) {
+        const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd, team: w.team }; }, [...p.boegen.keys()][0]);
+        karte.append(felder.node, el('p', { class: 'leer' }, '„keine“ bei beiden entfernt die Person aus diesem Bogen.'),
+          knopf('Rechte speichern', () => aktion(() => api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() }), 'Rechte gespeichert.'), 'pri'));
+      }
+      ziel.append(karte);
+    }
+  }
+
+  /* ---------- Einladen ---------- */
+  function einladen(ziel) {
+    if (!meineBoegen().length) return ziel.append(el('p', { class: 'leer' }, 'Lege zuerst unter „Bögen“ einen Revierbogen an.'));
+    if (V.link) ziel.append(linkKasten(el, V.link));
+    const name = el('input', { type: 'text', maxlength: 80, required: '' }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
+    const felder = rechteFelder();
+    const form = el('form', { class: 'tool' }, feld('Name', name), feld('Handynummer (freiwillig, für WhatsApp)', handy), felder.node,
+      el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen'));
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      aktion(async () => {
+        const nr = handyNummer(handy.value), w = felder.werte(), wer = name.value.trim();
+        if (!w.p_kitz && !w.p_jagd) throw new Error('Bitte eine Rolle für Kitzsuche oder Jagd wählen.');
+        const code = await api.aufrufen('einladung_anlegen', { p_revier: S.revierId, p_name: wer, ...w });
+        V.link = { code, name: wer, revier: revierName(), handy: nr };
+      });
+    });
+    ziel.append(form);
+    if (V.einladungen.length) ziel.append(el('h3', {}, 'Offene Einladungen'));
+    for (const e of V.einladungen) {
+      const team = (S.teams.find(t => t.id === e.team_id) || {}).name;
+      const bis = new Date(e.gueltig_bis);
+      ziel.append(el('div', { class: 'msg' }, el('b', {}, e.name),
+        el('div', {}, `${e.bogen_id ? bogenName(e.bogen_id) + ': ' : ''}${rolleText({ ...e, team })}`),
+        el('p', { class: 'leer' }, bis < new Date() ? 'abgelaufen' : `gültig bis ${bis.toLocaleDateString('de-DE')}`),
+        el('div', { class: 'acts' }, knopf('Zurückziehen', () => aktion(() => geprueft(api.loeschen('einladungen', `id=eq.${e.id}`)), 'Einladung zurückgezogen.'), 'klein'))));
+    }
+  }
+
+  /* ---------- Landwirte: Flächen übertragen oder lösen, Ansicht freigeben ---------- */
+  function landwirtKarte(l) {
+    const darfFlaeche = f => flaechen.darf(f);
+    const seine = S.feldstuecke.filter(f => f.landwirt_id === (l ? l.id : null))
+      .sort((a, b) => a.nummer.localeCompare(b.nummer, 'de', { numeric: true }));
+    const meine = seine.filter(darfFlaeche);
+    const offen = V.landwirt === (l ? l.id : 0);
+    const konten = l ? V.konten.filter(k => k.landwirt_id === l.id) : [];
+    const titel = knopf(`${l ? l.name : 'Ohne Landwirt'} · ${seine.length} Fläche${seine.length === 1 ? '' : 'n'}${konten.length ? ' · hat Zugang' : ''}`,
+      () => { V.landwirt = offen ? null : l ? l.id : 0; V.meldung = ''; V.link = null; zeichne(); }, 'breit');
+    titel.setAttribute('aria-expanded', String(offen));
+    const karte = el('div', { class: 'msg' }, titel);
+    if (!offen) return karte;
+
+    if (meine.length) {
+      const haken = meine.map(f => ({ f, box: el('input', { type: 'checkbox' }) }));
+      const alle = el('input', { type: 'checkbox' });
+      alle.addEventListener('change', () => haken.forEach(h => { h.box.checked = alle.checked; }));
+      const wechsel = flaechen.landwirtWahl(l ? l.id : null);
+      karte.append(el('label', { class: 'haken' }, alle, el('b', {}, ' alle auswählen')),
+        ...haken.map(h => el('label', { class: 'haken' }, h.box, ` Fs. ${h.f.nummer} ${h.f.name} · ${Number(h.f.ha).toLocaleString('de-DE')} ha`)),
+        wechsel.node,
+        knopf('Ausgewählte übertragen', () => aktion(async () => {
+          const wahl = haken.filter(h => h.box.checked).map(h => h.f);
+          if (!wahl.length) throw new Error('Bitte zuerst Flächen anhaken.');
+          await flaechen.zuordnen(wahl, await wechsel.wert());
+        }, 'Flächen übertragen.'), 'pri'));
+    }
+    if (seine.length > meine.length) karte.append(el('p', { class: 'leer' }, `${seine.length - meine.length} weitere Fläche(n) liegen in einem anderen Bogen.`));
+    if (!l) return karte;
+
+    const name = el('input', { type: 'text', maxlength: 60, value: l.name, required: '' });
+    const handy = el('input', { type: 'tel', value: l.handy || '', placeholder: 'z. B. 0151 2345678' });
+    karte.append(el('b', {}, 'Daten'), feld('Name', name), feld('Handynummer', handy),
+      knopf('Speichern', () => aktion(async () => {
+        if (!name.value.trim()) throw new Error('Bitte den Namen eingeben.');
+        await geprueft(api.aendern('landwirte', `id=eq.${l.id}`, { name: name.value.trim(), handy: handyNummer(handy.value) }));
+      }, 'Gespeichert.'), 'klein'));
+
+    karte.append(el('b', {}, 'Ansicht für den Landwirt'));
+    for (const k of konten) {
+      karte.append(el('div', { class: 'vzeile' }, el('span', {}, `Zugang: ${k.name}`),
+        knopf('Entfernen', () => { if (confirm(`Zugang von ${k.name} entfernen?`)) aktion(() => geprueft(api.loeschen('landwirt_zugaenge', `benutzer_id=eq.${k.benutzer_id}&landwirt_id=eq.${l.id}`)), 'Zugang entfernt.'); }, 'klein')));
+    }
+    if (V.link && V.link.landwirt === l.id) karte.append(linkKasten(el, V.link));
+    karte.append(knopf('Einladungslink erstellen', () => aktion(async () => {
+      const code = await api.aufrufen('einladung_landwirt', { p_revier: S.revierId, p_landwirt: l.id });
+      V.link = { code, name: l.name, revier: revierName(), handy: l.handy, landwirt: l.id };
+    }), 'klein'));
+
+    if (!seine.length) karte.append(knopf('Landwirt löschen', () => {
+      if (!confirm(`${l.name} löschen? Zugang und offene Einladungen verfallen.`)) return;
+      aktion(async () => {
+        // Auch früher entfernte Flächen dürfen nicht mehr auf ihn zeigen
+        await api.aendern('feldstuecke', `landwirt_id=eq.${l.id}&aktiv=eq.false`, { landwirt_id: null });
+        await geprueft(api.loeschen('landwirte', `id=eq.${l.id}`)).catch(e => {
+          throw e.code === '23503' ? new Error('Es gibt noch Flächen dieses Landwirts in einem anderen Bogen.') : e;
+        });
+        V.landwirt = null;
+      }, 'Landwirt gelöscht.');
+    }, 'klein gefahr'));
+    return karte;
+  }
+
+  function landwirte(ziel) {
+    const suche = el('input', { type: 'search', placeholder: 'Landwirt suchen', 'aria-label': 'Landwirt suchen', value: V.suche });
+    const karten = [...S.landwirte].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(l => ({ text: l.name.toLowerCase(), node: landwirtKarte(l) }));
+    const filtern = () => { V.suche = suche.value; const q = suche.value.trim().toLowerCase(); karten.forEach(k => { k.node.hidden = !k.text.includes(q); }); };
+    suche.addEventListener('input', filtern); filtern();
+    ziel.append(el('div', { class: 'tool' }, suche), ...karten.map(k => k.node));
+    if (S.feldstuecke.some(f => !f.landwirt_id)) ziel.append(landwirtKarte(null));
+    if (!S.landwirte.length) ziel.append(el('p', { class: 'leer' }, 'Noch keine Landwirte. Sie entstehen beim Import oder beim Einzeichnen.'));
+  }
+
+  /* ---------- Bögen und Teams ---------- */
+  function zeichneGrenze(b) {
+    dialog.close(); karteZeigen();
+    zeichner.starte({
+      titel: `Grenze Revierbogen ${b.name}`,
+      punkte: ecken(b.geometrie) || [],
+      formular: (punkte, ende, zurueck) => {
+        const meldung = el('p', { class: 'meldung', role: 'status' });
+        return el('div', { class: 'tool' }, el('p', { class: 'leer' }, `${Math.round(hektar(punkte))} ha. Die bisherige Grenze wird ersetzt.`), meldung,
+          el('div', { class: 'acts zwei' }, knopf('Ecken ändern', zurueck), knopf('Grenze speichern', async () => {
+            try {
+              await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: polygon(punkte) }] } }));
+              ende(); await neuLaden(true);
+            } catch (e) { meldung.textContent = e.message; }
+          }, 'pri')));
+      },
+    });
+  }
+
+  function boegen(ziel) {
+    for (const b of S.boegen) {
+      const name = el('input', { type: 'text', maxlength: 40, value: b.name, 'aria-label': 'Name des Bogens' });
+      const farbe = el('input', { type: 'color', value: b.farbe, 'aria-label': 'Farbe' });
+      const kml = el('input', { type: 'file', accept: '.kml' });
+      kml.addEventListener('change', () => kml.files[0] && aktion(async () => {
+        const geometrie = leseKml(await kml.files[0].text());
+        await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie }));
+      }, 'Grenze aus der Datei übernommen.'));
+      const karte = el('div', { class: 'msg' },
+        el('div', { class: 'vzeile' }, name, farbe, knopf('Speichern', () => aktion(() => geprueft(api.aendern('boegen', `id=eq.${b.id}`, { name: name.value.trim(), farbe: farbe.value })), 'Gespeichert.'), 'klein')),
+        el('p', { class: 'leer' }, b.geometrie.features && b.geometrie.features.length ? 'Grenze vorhanden.' : 'Noch keine Grenze.'),
+        el('div', { class: 'acts' }, knopf(ecken(b.geometrie) ? 'Grenze ändern' : 'Grenze zeichnen', () => zeichneGrenze(b), 'klein')),
+        feld('oder Grenze aus KML-Datei', kml),
+        el('b', {}, 'Teams'));
+      for (const t of [...teams(b.id), null]) {
+        const tn = el('input', { type: 'text', maxlength: 40, value: t ? t.name : '', placeholder: 'Neues Team', 'aria-label': 'Name des Teams' });
+        const tf = el('input', { type: 'color', value: t ? t.farbe : b.farbe, 'aria-label': 'Teamfarbe' });
+        const zeile = el('div', { class: 'vzeile' }, tn, tf);
+        if (t) {
+          zeile.append(knopf('Speichern', () => aktion(() => geprueft(api.aendern('teams', `id=eq.${t.id}`, { name: tn.value.trim(), farbe: tf.value })), 'Gespeichert.'), 'klein'));
+          const weg = knopf('✕', () => { if (confirm(`Team ${t.name} löschen?`)) aktion(() => geprueft(api.loeschen('teams', `id=eq.${t.id}`)).catch(e => {
+            throw e.code === '23503' ? new Error('Das Team hat noch Mitglieder oder Einsätze und kann nicht gelöscht werden.') : e; }), 'Team gelöscht.'); }, 'klein icon');
+          weg.setAttribute('aria-label', 'Team löschen'); zeile.append(weg);
+        } else zeile.append(knopf('Anlegen', () => { if (tn.value.trim()) aktion(() => api.einfuegen('teams', { revier_id: S.revierId, bogen_id: b.id, name: tn.value.trim(), farbe: tf.value }), 'Team angelegt.'); }, 'klein'));
+        karte.append(zeile);
+      }
+      ziel.append(karte);
+    }
+    const name = el('input', { type: 'text', maxlength: 40, placeholder: 'z. B. Nord', 'aria-label': 'Name des neuen Bogens' });
+    const farbe = el('input', { type: 'color', value: '#e8590c', 'aria-label': 'Farbe' });
+    ziel.append(el('h3', {}, 'Neuer Revierbogen'), el('div', { class: 'vzeile' }, name, farbe,
+      knopf('Anlegen', () => { if (name.value.trim()) aktion(() => api.einfuegen('boegen', { revier_id: S.revierId, name: name.value.trim(), farbe: farbe.value }), 'Revierbogen angelegt. Jetzt die Grenze zeichnen.'); }, 'pri')));
+  }
+
+  function zeichne() {
+    const reiter = [['mitglieder', 'Mitglieder'], ['einladen', 'Einladen'], ['landwirte', 'Landwirte'], ...(admin() ? [['boegen', 'Bögen']] : [])];
+    if (!reiter.some(r => r[0] === V.reiter)) V.reiter = 'mitglieder';
+    const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => { V.reiter = id; V.meldung = ''; zeichne(); }, V.reiter === id ? 'pri klein' : 'klein')));
+    const inhalt = el('div', { class: 'vinhalt' });
+    ({ mitglieder, einladen, landwirte, boegen })[V.reiter](inhalt);
+    const oben = dialog.scrollTop;
+    dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), knopf('Schließen', () => dialog.close(), 'klein')), leiste);
+    if (V.meldung) dialog.append(el('p', { class: 'meldung', role: 'status' }, V.meldung));
+    dialog.append(inhalt);
+    dialog.scrollTop = oben;
+  }
+
+  async function oeffnen() {
+    if (!dialog) { dialog = el('dialog', { class: 'feedback verwaltung' }); document.body.append(dialog); }
+    V.meldung = ''; V.link = null; V.offen = null;
+    if (!S.boegen.length) V.reiter = 'boegen';
+    dialog.replaceChildren(el('p', { class: 'leer' }, 'Lädt …'));
+    dialog.showModal();
+    try { await laden(); } catch (e) { V.meldung = e.message; }
+    zeichne();
+  }
+
+  return { oeffnen };
+}

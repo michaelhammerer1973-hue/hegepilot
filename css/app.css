@@ -280,3 +280,25 @@ dialog.kassenform form{display:grid;gap:8px}
 
 /* Beobachtungen */
 .tool textarea{width:100%;font:16px/1.4 system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;resize:vertical}
+
+/* Zeichnen, Verwaltung, Einladung */
+.eckpunkt{display:grid;place-items:center;background:none;border:0;cursor:grab}
+.eckpunkt i{display:block;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #ff00c8;box-shadow:0 0 3px #000a}
+dialog.verwaltung{width:min(96vw,620px)}
+.vkopf{display:flex;justify-content:space-between;align-items:center;gap:8px}.vkopf h2{margin:0}
+.vinhalt{display:grid;gap:8px;margin-top:12px}.vinhalt .msg{display:grid;gap:6px;margin:0}
+.vzeile{display:flex;gap:6px;align-items:center}.vzeile input[type=text]{flex:1;min-width:0}
+.vzeile input[type=color]{width:52px;padding:4px;flex:none}
+.haken{display:flex;gap:8px;align-items:center;min-height:44px}.haken input{min-height:0;width:20px;height:20px}
+.einlform{display:grid;gap:10px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.betreiber{max-width:640px;margin:0 auto;padding:16px;display:block}.betreiber .msg{display:grid;gap:6px}
+
+/* Meldungen der Landwirte und Landwirt-Ansicht */
+.gemeldet{display:grid;gap:6px;border:2px solid var(--gelb);border-radius:10px;padding:8px 10px}
+.btn.breit{width:100%;justify-content:flex-start;text-align:left}
+.lwfeld{scroll-margin-top:8px}
+.lwfeld.gewaehlt{outline:3px solid var(--gelb)}
+.lwfeld.mähbar{border-left:6px solid #2f9e44}
+.lwfeld.warten{border-left:6px solid var(--gelb)}
+.lwfeld.kitz{border-left:6px solid var(--kitz)}

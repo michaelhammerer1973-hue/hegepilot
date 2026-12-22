@@ -80,6 +80,25 @@ export async function anmelden(email, passwort) {
   }
 }
 
+// Funktion ohne Anmeldung aufrufen (Einladung ansehen)
+export const anonym = (funktion, parameter = {}) => call('POST', `/rest/v1/rpc/${funktion}`, { body: parameter, auth: false });
+
+// Neues Konto, nur über eine Einladung genutzt
+export async function registrieren(email, passwort) {
+  let t;
+  try {
+    t = await call('POST', '/auth/v1/signup', { body: { email, password: passwort }, auth: false });
+  } catch (e) {
+    if (e.offline) throw e;
+    if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Ich habe schon ein Konto“ wählen.', e.status);
+    if (/signups? not allowed|disabled/i.test(e.message)) throw new ApiError('Neue Konten sind derzeit abgeschaltet. Bitte sag deinem Admin Bescheid.', e.status);
+    if (/password/i.test(e.message)) throw new ApiError('Das Passwort ist zu kurz oder zu einfach.', e.status);
+    throw e;
+  }
+  if (!t || !t.access_token) throw new ApiError('Das Konto muss noch per E-Mail bestätigt werden. Bitte sag deinem Admin Bescheid.', 0);
+  saveSession(fromToken(t));
+}
+
 export function abmelden() {
   const tok = session && session.access_token;
   saveSession(null);
