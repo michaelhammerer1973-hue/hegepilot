@@ -2,7 +2,7 @@
 import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
-import { darstellungWahl } from './darstellung.js';
+import { mondKnopf } from './darstellung.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
@@ -504,7 +504,7 @@ $('#panel').addEventListener('click', ev => {
   if (p.classList.contains('zu') && !ev.target.closest('button,input,select,a,label,summary')) p.querySelector('.griff')?.click();
 });
 
-darstellungWahl($('#darstellung'));
+mondKnopf($('#mondknopf'));
 
 /* ---------- Start ---------- */
 async function start() {

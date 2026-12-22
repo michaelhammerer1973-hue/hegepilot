@@ -479,3 +479,7 @@ body.jzansicht .inhalt{display:none}
 }
 /* Nichts darf über dem Griff des unteren Fensters durchscheinen */
 @media(max-width:880px){.blatt:not([data-jr]) .panel{padding-top:0}}
+.usrkopf{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mond{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.mond[aria-pressed=true]{color:var(--gelb)}
+.mond[aria-pressed=true] svg{fill:currentColor}
