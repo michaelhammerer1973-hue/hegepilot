@@ -12,7 +12,7 @@ export const ortLink = o => `https://www.google.com/maps/search/?api=1&query=${o
 
 export function erzeugeKitz(c) {
   const { S, el } = c;
-  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null };
+  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null, unterwegs: new Set(), ladeNr: 0 };
 
   /* ---------- Rechte ---------- */
   const admin = () => c.adminModus();
@@ -44,6 +44,7 @@ export function erzeugeKitz(c) {
   /* ---------- Daten ---------- */
   async function laden() {
     if (!S.revierId) return false;
+    const nr = ++K.ladeNr;
     try {
       const zeilen = await api.abfragen('maehplan', `revier_id=eq.${S.revierId}&datum=eq.${S.datum}&select=*&order=feldstueck_id`);
       // Kitzfunde liefert die Datenbank nur für den eigenen Bogen
@@ -56,14 +57,32 @@ export function erzeugeKitz(c) {
       const gemeldet = istPlaner()
         ? await api.abfragen('maehplan', `revier_id=eq.${S.revierId}&vom_landwirt=is.true&team_id=is.null&abgesucht_am=is.null&datum=gte.${c.heute()}&select=datum,feldstueck_id&order=datum`).catch(() => []) : [];
       const stand = JSON.stringify([zeilen, funde, orte, gemeldet]), neu = stand !== K.stand;
+      if (nr !== K.ladeNr) return false;   // eine neuere Abfrage läuft schon, deren Stand gilt
       K.gemeldet = gemeldet;
       K.stand = stand; K.plan = new Map(zeilen.map(z => [z.feldstueck_id, z]));
+      // Gerade angetippte Flächen bleiben gelb, bis der Server geantwortet hat
+      for (const f of S.feldstuecke) if (K.unterwegs.has(`${S.datum}:${f.id}`) && !K.plan.has(f.id)) K.plan.set(f.id, platzhalter(f));
       K.kitze = new Map(funde.map(z => [z.maehplan_id, z.anzahl]));
       K.orte = new Map();
       for (const o of orte) (K.orte.get(o.maehplan_id) || K.orte.set(o.maehplan_id, []).get(o.maehplan_id)).push(o);
       if (K.setzOrt && !K.kitze.has(K.setzOrt)) K.setzOrt = null;
       return neu;
     } catch (e) { c.hinweis(e.message); return false; }
+  }
+
+  const platzhalter = f => ({ id: null, feldstueck_id: f.id, team_id: null, abgesucht_am: null });
+  // Antippen beim markierten Landwirt: sofort gelb, gespeichert wird im Hintergrund.
+  // Läuft an „aktion“ vorbei, damit beim schnellen Antippen kein Tipp verloren geht.
+  async function sofortEinplanen(f) {
+    const schluessel = `${S.datum}:${f.id}`;
+    K.unterwegs.add(schluessel); K.plan.set(f.id, platzhalter(f));
+    K.sel = null; K.zu = true; K.meldung = ''; c.neuZeichnen();
+    let fehler = '';
+    try { await einplanen(f); } catch (e) { fehler = `Fs. ${f.nummer} nicht eingeplant: ${e.message}`; }
+    K.unterwegs.delete(schluessel);
+    await laden();
+    if (fehler) { K.meldung = fehler; K.zu = false; }
+    c.neuZeichnen();
   }
 
   async function aktion(fn) {
@@ -147,7 +166,9 @@ export function erzeugeKitz(c) {
       if (c.zeichner.aktiv()) return c.zeichner.punkt(ev.latlng);
       if (K.setzOrt) return speichereOrt(K.setzOrt, ev.latlng.lat, ev.latlng.lng);
       if (K.modus && darfPlanen() && !f.gesperrt) return aktion(() => (K.plan.has(f.id) ? ausplanen(f) : einplanen(f)));
-      if (K.zeige && f.landwirt_id !== K.zeige) K.zeige = null;
+      if (K.unterwegs.has(`${S.datum}:${f.id}`)) return;   // wird gerade gespeichert
+      // Markierter Landwirt: ein Tipp plant ein, erst der nächste öffnet das Menü
+      if (K.zeige && f.landwirt_id === K.zeige && darfPlanen() && !f.gesperrt && !K.plan.has(f.id)) return sofortEinplanen(f);
       K.sel = f.id; K.meldung = ''; K.zu = false; c.neuZeichnen();
       // Handy: das untere Fenster verdeckt die Karte, daher die Fläche in den oberen Teil schieben
       if (window.matchMedia('(max-width:880px)').matches) {
@@ -226,7 +247,7 @@ export function erzeugeKitz(c) {
     if (markiert) {
       const weg = knopf('✕', () => { K.zeige = null; c.neuZeichnen(); }, 'klein icon');
       weg.setAttribute('aria-label', 'Markierung aufheben');
-      leiste.append(el('div', { class: 'marke' }, el('i', { class: 'sw', style: `background:${MARKE}` }), el('span', {}, markiert.name), weg));
+      leiste.append(el('div', { class: 'marke' }, el('i', { class: 'sw', style: `background:${MARKE}` }), el('span', {}, darfPlanen() && !K.modus ? `${markiert.name} · antippen plant ein` : markiert.name), weg));
     }
     p.append(leiste);
     if (geplant.length && !K.modus && K.sel === null) teamUebersicht(p);
