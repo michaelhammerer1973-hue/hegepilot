@@ -147,6 +147,9 @@ export const aufrufen = (funktion, parameter = {}) => {
   return NUR_LESEN.includes(funktion) ? gemerkt(funktion + JSON.stringify(parameter), holen) : holen();
 };
 
+// Server-Funktion aufrufen (Edge Function, z. B. die Wettervorhersage)
+export const funktion = (name, parameter = {}) => authed('POST', `/functions/v1/${name}`, parameter);
+
 // Schreiben. Antwort ist die Liste der betroffenen Zeilen (leer = nichts geändert, z. B. nicht erlaubt).
 const ZEILEN = { Prefer: 'return=representation' };
 export const einfuegen = (tabelle, zeile) => authed('POST', `/rest/v1/${tabelle}`, zeile, ZEILEN);

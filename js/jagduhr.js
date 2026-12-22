@@ -1,5 +1,7 @@
 // Jagduhr: schmale Leiste in der Jagd-Ansicht und die große Uhr mit Sonne, Mond und Nachtzeit.
 import * as astro from './astro.js';
+import * as wetter from './wetter.js';
+import { eintragFuer, veraltet } from './wind.js';
 
 const el = (tag, attrs = {}, ...kinder) => {
   const e = document.createElement(tag);
@@ -29,13 +31,13 @@ export function mondBild(m, groesse = 18) {
 }
 
 /* ---------- Leiste ---------- */
-export function leiste(ziel, ort) {
+export function leiste(ziel, ort, revierId) {
   if (!ziel || !ort || !globalThis.Astronomy) return;
   const jetzt = new Date(), heute = astro.datumText(jetzt), s = astro.sonne(ort, heute), m = astro.mond(jetzt);
   const b = el('button', { type: 'button', class: 'juhr-leiste', 'aria-label': 'Jagduhr öffnen' },
     el('b', {}, 'Jagduhr'), el('span', {}, '☀↑ ' + astro.uhrzeit(s.auf)), el('span', {}, '☀↓ ' + astro.uhrzeit(s.unter)),
     el('span', { class: 'juhr-mond' }, mondBild(m, 16), prozent(m)), el('span', { class: 'juhr-pfeil' }, '›'));
-  b.addEventListener('click', () => oeffnen(ort));
+  b.addEventListener('click', () => oeffnen(ort, revierId));
   ziel.hidden = false;
   ziel.replaceChildren(b);
 }
@@ -85,13 +87,18 @@ function ring(ort, datum) {
   return { bild, stellen };
 }
 
-export function oeffnen(ort) {
+export function oeffnen(ort, revierId) {
   let datum = astro.datumText(new Date()), monatOffen = false, uhr = null;
   const dlg = el('dialog', { class: 'feedback juhr', 'aria-label': 'Jagduhr' }), inhalt = el('div', {});
   const takt = setInterval(() => uhr && uhr.stellen(), 20000);
   dlg.addEventListener('close', () => { clearInterval(takt); dlg.remove(); });
 
   function zeile(name, wert) { return [el('dt', {}, name), el('dd', {}, wert)]; }
+  // Bewölkung aus der Wettervorhersage: zeigt, ob das Mondlicht ankommt
+  function wolken(zeit) {
+    const d = wetter.letzter(revierId), e = d && !veraltet(d.abgerufen) && eintragFuer(d.reihe, +zeit);
+    return e && e.wolken != null ? `${Math.round(e.wolken)} % um ${astro.uhrzeit(new Date(e.z))} Uhr` : 'keine Vorhersage';
+  }
   function monat() {
     const d = el('details', { class: 'juhr-monat' }, el('summary', {}, 'Monatsübersicht Mond'));
     d.open = monatOffen;
@@ -124,6 +131,7 @@ export function oeffnen(ort) {
       ...zeile('Nachtzeit', `ab ${astro.uhrzeit(n.ab)} bis ${astro.uhrzeit(n.bis)} am ${new Date(astro.plusTage(datum, 1) + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}`),
       ...zeile('Mondaufgang', keiner(ma.auf)), ...zeile('Monduntergang', keiner(ma.unter)),
       ...zeile('Mond', `${m.name}, ${prozent(m)} hell`),
+      ...zeile('Bewölkung', wolken(stichzeit)),
       ...zeile('Nächster Vollmond', zeitpunkt(astro.naechsterVollmond(stichzeit))),
       ...zeile('Nächster Neumond', zeitpunkt(astro.naechsterNeumond(stichzeit))));
     inhalt.replaceChildren(

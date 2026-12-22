@@ -1,5 +1,6 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
+import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
@@ -221,6 +222,7 @@ export function erzeugeJagd(c) {
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
     if (J.schalter) { J.schalter.remove(); J.schalter = null; }
+    windfahne.weg();
     J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#jreiter').hidden = true; document.querySelector('#juhr').hidden = true;
     if (J.ebene) J.ebene.remove();
   }
@@ -408,7 +410,7 @@ export function erzeugeJagd(c) {
       return b;
     }));
     document.body.dataset.jr = J.reiter;
-    jagduhr.leiste(document.querySelector('#juhr'), reviermitte());
+    jagduhr.leiste(document.querySelector('#juhr'), reviermitte(), S.revierId);
     for (const teil of document.querySelectorAll('#jagdbereich [data-reiter]')) teil.hidden = teil.dataset.reiter !== J.reiter;
   }
 
@@ -416,7 +418,7 @@ export function erzeugeJagd(c) {
     const p = document.querySelector('#panel'); p.replaceChildren();
     document.querySelector('.kartenbox').classList.toggle('setzen', J.platzieren);
     p.classList.toggle('zu', J.zu); p.classList.toggle('setz', J.platzieren);
-    reiter(); kartenSchalter();
+    reiter(); kartenSchalter(); windfahne.zeige(c.karte(), S.revierId, reviermitte());
     const modus = istPlaner() && !J.formular && (J.neu || J.pflege);
     if (J.meldung) p.append(el('p', { class: 'meldung' }, J.meldung));
     if (modus) { J.neu ? neuPanel(p) : pflegePanel(p); return; }
