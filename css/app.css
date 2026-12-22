@@ -303,3 +303,5 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .lwfeld.warten{border-left:6px solid var(--gelb)}
 .lwfeld.kitz{border-left:6px solid var(--kitz)}
 .marke{display:flex;gap:8px;align-items:center;width:100%;font-weight:600}.marke span{flex:1;min-width:0}
+/* Handy: bei gewählter Fläche nur die Aktionsknöpfe oben, Zusammenfassung und Markierung ausblenden */
+@media(max-width:880px){.panel.feld:not(.zu)>.leiste{display:none}}

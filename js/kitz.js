@@ -225,6 +225,7 @@ export function erzeugeKitz(c) {
     const griff = el('button', { class: 'griff', type: 'button', 'aria-label': 'Bedienfeld auf- oder zuklappen' });
     griff.addEventListener('click', () => { K.zu = !K.zu; c.neuZeichnen(); });
     p.classList.toggle('zu', K.zu);
+    p.classList.toggle('feld', S.feldstuecke.some(x => x.id === K.sel));
     p.append(griff);
 
     const geplant = S.feldstuecke.filter(f => K.plan.has(f.id));
@@ -300,10 +301,10 @@ export function erzeugeKitz(c) {
     const kitze = kitzeAuf(f);
     const zu = knopf('✕', () => { K.sel = null; c.neuZeichnen(); }, 'klein icon');
     zu.setAttribute('aria-label', 'Fläche schließen');
-    p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
-      el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu));
+    const kopf = el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
+      el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu);
     // Landwirt und Größe in einer Zeile (Bogen und Team stehen schon in Karte und Knöpfen)
-    p.append(el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha${plan && plan.vom_landwirt ? ' · vom Landwirt gemeldet' : ''}`));
+    const kurzinfo = el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha${plan && plan.vom_landwirt ? ' · vom Landwirt gemeldet' : ''}`);
 
     // Zeile 1: Planung (aus Planung nehmen, kein Team), Zeile 2: Teams, Zeile 3: Absuche (weiter unten)
     const acts = el('div', { class: 'acts zwei' });
@@ -331,6 +332,7 @@ export function erzeugeKitz(c) {
       p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => aktion(() => api.aufrufen('uebernehmen', { p_plan: plan.id })), 'pri')));
     }
     if (plan && imBogen(f)) absuche(p, f, plan, kitze);
+    p.append(kopf, kurzinfo);
     // Schnellweg: alle weiteren Flächen dieses Landwirts auf einmal einplanen
     const weitere = S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id && x.id !== f.id && !x.gesperrt && !K.plan.has(x.id));
     if (darfPlanen() && landwirt && weitere.length) {

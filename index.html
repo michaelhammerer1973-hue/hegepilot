@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HegePilot">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=25">
+<link rel="stylesheet" href="css/app.css?v=26">
 </head>
 <body>
 
@@ -52,6 +52,7 @@
           <b id="usrname"></b>
           <span id="usrrevier"></span>
           <ul id="usrrollen"></ul>
+          <label class="feld" id="revierwahl" hidden>Revier<select id="revier"></select></label>
           <label class="adm" id="adminwrap" hidden><input type="checkbox" id="adminmodus"> Revieradmin</label>
           <button class="btn" id="statistikknopf" hidden>Statistik</button>
           <button class="btn" id="verwaltenknopf" hidden>Revier verwalten</button>
@@ -62,7 +63,6 @@
         </div>
       </div>
       <div class="ctl">
-        <label id="revierwahl" hidden>Revier<select id="revier"></select></label>
         <label id="bogenwahl" hidden>Bogen<select id="bogen"></select></label>
         <div class="datum" id="datumwahl" hidden>
           <span id="datumlabel" class="dl">Jagdtag</span>
@@ -101,6 +101,6 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script type="module" src="js/main.js?v=25"></script>
+<script type="module" src="js/main.js?v=26"></script>
 </body>
 </html>

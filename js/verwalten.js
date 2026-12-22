@@ -17,7 +17,7 @@ export function leseKml(text) {
   return { type: 'FeatureCollection', features };
 }
 
-export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, karteZeigen, neuLaden }) {
+export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, wechsleRevier, karteZeigen, neuLaden }) {
   const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], meldung: '', link: null, offen: null, landwirt: null, suche: '' };
   let dialog = null;
 
@@ -286,6 +286,11 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     ({ mitglieder, einladen, landwirte, boegen })[V.reiter](inhalt);
     const oben = dialog.scrollTop;
     dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), knopf('Schließen', () => dialog.close(), 'klein')), leiste);
+    if (S.reviere.length > 1) {
+      const revier = wahl(S.reviere.map(r => [r.id, r.name]), S.revierId);
+      revier.addEventListener('change', async () => { dialog.close(); await wechsleRevier(Number(revier.value)); });
+      dialog.append(feld('Revier wechseln', revier));
+    }
     if (V.meldung) dialog.append(el('p', { class: 'meldung', role: 'status' }, V.meldung));
     dialog.append(inhalt);
     dialog.scrollTop = oben;

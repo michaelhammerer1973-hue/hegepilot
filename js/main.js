@@ -89,7 +89,8 @@ async function ladeMeins() {
     api.abfragen('aktiver_bogen', `benutzer_id=eq.${id}&select=*`).catch(() => []),
   ]);
   S.benutzer = benutzer[0] || { name: api.meineEmail() };
-  S.reviere = reviere; S.rollen = rollen; S.admins = admins; S.aktiv = aktiv;
+  // Der Betreiber darf alle Reviernamen lesen; in der App zählen nur Reviere, in denen man selbst Mitglied ist
+  S.reviere = reviere.filter(r => rollen.some(x => x.revier_id === r.id) || admins.some(x => x.revier_id === r.id)); S.rollen = rollen; S.admins = admins; S.aktiv = aktiv;
   if (!S.reviere.some(r => r.id === S.revierId)) {
     const gemerkt = Number(localStorage.getItem('hegewerk.revier'));
     S.revierId = (S.reviere.find(r => r.id === gemerkt) || S.reviere[0] || {}).id || null;
@@ -129,7 +130,8 @@ function zeichneKopf() {
   document.body.classList.toggle('am', adminModus());
   document.body.classList.toggle('kassenansicht', S.ansicht === 'kasse');
   document.body.classList.toggle('blatt', S.reviere.length > 0);
-  const r = S.reviere.length > 1;
+  // Revierwechsel steht unter „Revier verwalten“; wer das nicht darf und in zwei Revieren ist, wählt hier im Benutzermenü
+  const r = S.reviere.length > 1 && !(adminModus() || bogenAdminVon());
   $('#revierwahl').hidden = !r;
   if (r) {
     const sel = $('#revier'); sel.replaceChildren();
@@ -213,9 +215,9 @@ function zeichneLegende() {
 }
 
 function zeichnePanel() {
-  if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz'); return zeichner.zeichnePanel(z); }
+  if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz', 'feld'); return zeichner.zeichnePanel(z); }
   if (S.ansicht === 'jagd' && S.reviere.length) return jagd.zeichnePanel();
-  const p = $('#panel'); p.replaceChildren(); p.classList.remove('zu', 'setz');
+  const p = $('#panel'); p.replaceChildren(); p.classList.remove('zu', 'setz', 'feld');
   const rollen = rollenText();
   if (!S.reviere.length) {
     p.append(el('p', { class: 'leer' }, 'Dein Konto gehört noch zu keinem Revier. Bitte den Admin des Reviers, dich zuzuordnen.'));
@@ -284,12 +286,13 @@ for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', (
   wechsleAnsicht(t.dataset.ansicht);
 });
 
-$('#revier').addEventListener('change', async ev => {
+async function wechsleRevier(id) {
   zeichner.ende();
-  S.revierId = Number(ev.target.value); localStorage.setItem('hegewerk.revier', S.revierId);
+  S.revierId = id; localStorage.setItem('hegewerk.revier', S.revierId);
   passeKarteAn = true;
   await ladeRevier(); kitz.zuruecksetzen(); await ansichtLaden(); zeichneAlles();
-});
+}
+$('#revier').addEventListener('change', ev => wechsleRevier(Number(ev.target.value)));
 
 // Anderer Revierbogen: die Rechte wechseln mit, daher alles neu laden
 $('#bogen').addEventListener('change', async ev => {
@@ -343,7 +346,7 @@ const jagd = erzeugeJagd({
 const zeichner = erzeugeZeichner({ el, karte: () => karte, neuZeichnen: () => zeichneAlles() });
 const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
 const verwaltung = erzeugeVerwaltung({
-  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen,
+  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, wechsleRevier,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
   neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
