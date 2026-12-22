@@ -302,3 +302,4 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .lwfeld.mähbar{border-left:6px solid #2f9e44}
 .lwfeld.warten{border-left:6px solid var(--gelb)}
 .lwfeld.kitz{border-left:6px solid var(--kitz)}
+.marke{display:flex;gap:8px;align-items:center;width:100%;font-weight:600}.marke span{flex:1;min-width:0}

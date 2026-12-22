@@ -4,6 +4,7 @@
 import * as api from './api.js';
 
 const GELB = '#f4c430';
+const MARKE = '#e64980';   // Flächen des gewählten Landwirts
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 // Kartenlink zu einem Kitzbox-Standort: öffnet auf jedem Handy die Karten-App zum Hinfinden
@@ -11,7 +12,7 @@ export const ortLink = o => `https://www.google.com/maps/search/?api=1&query=${o
 
 export function erzeugeKitz(c) {
   const { S, el } = c;
-  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [] };
+  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null };
 
   /* ---------- Rechte ---------- */
   const admin = () => c.adminModus();
@@ -136,12 +137,17 @@ export function erzeugeKitz(c) {
     if (!imBogen(f) && !istPlaner()) stil.fillOpacity *= 0.5;   // fremder Bogen blass
     else if (!imBogen(f)) stil.fillOpacity *= 0.65;
     if (f.gesperrt) Object.assign(stil, { color: '#c92a2a', weight: gewaehlt ? 4 : 2, fillColor: '#fff', fillOpacity: 0.12, dashArray: '6 4' });
+    if (K.zeige && f.landwirt_id === K.zeige) {
+      Object.assign(stil, { color: gewaehlt ? '#14201a' : MARKE, weight: 5 });
+      if (!p && !f.gesperrt) Object.assign(stil, { fillColor: MARKE, fillOpacity: 0.45 });
+    }
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => {
       L.DomEvent.stopPropagation(ev);
       if (c.zeichner.aktiv()) return c.zeichner.punkt(ev.latlng);
       if (K.setzOrt) return speichereOrt(K.setzOrt, ev.latlng.lat, ev.latlng.lng);
       if (K.modus && darfPlanen() && !f.gesperrt) return aktion(() => (K.plan.has(f.id) ? ausplanen(f) : einplanen(f)));
+      if (K.zeige && f.landwirt_id !== K.zeige) K.zeige = null;
       K.sel = f.id; K.meldung = ''; K.zu = false; c.neuZeichnen();
       // Handy: das untere Fenster verdeckt die Karte, daher die Fläche in den oberen Teil schieben
       if (window.matchMedia('(max-width:880px)').matches) {
@@ -215,6 +221,12 @@ export function erzeugeKitz(c) {
       const modus = knopf(K.modus ? 'Fertig' : 'Planen', () => { K.modus = !K.modus; K.sel = null; K.zu = true; c.neuZeichnen(); }, K.modus ? 'pri' : '');
       modus.setAttribute('aria-pressed', String(K.modus));
       leiste.append(modus);
+    }
+    const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
+    if (markiert) {
+      const weg = knopf('✕', () => { K.zeige = null; c.neuZeichnen(); }, 'klein icon');
+      weg.setAttribute('aria-label', 'Markierung aufheben');
+      leiste.append(el('div', { class: 'marke' }, el('i', { class: 'sw', style: `background:${MARKE}` }), el('span', {}, markiert.name), weg));
     }
     p.append(leiste);
     if (geplant.length && !K.modus && K.sel === null) teamUebersicht(p);
@@ -359,6 +371,13 @@ export function erzeugeKitz(c) {
     p.append(zeile);
   }
 
+  // Flächen eines Landwirts farbig hervorheben, die Karte darauf ausrichten und am Handy das Fenster einklappen
+  function markiere(id) {
+    K.landwirt = K.zeige = id; K.sel = null; K.zu = true; c.neuZeichnen();
+    const seine = S.feldstuecke.filter(f => f.landwirt_id === id);
+    if (seine.length) c.karte().fitBounds(L.featureGroup(seine.map(f => L.geoJSON(f.geometrie))).getBounds(), { padding: [50, 50], maxZoom: 16 });
+  }
+
   function planen(p) {
     const tool = el('div', { class: 'tool' });
 
@@ -378,7 +397,7 @@ export function erzeugeKitz(c) {
         if (!liste.length) treffer.append(el('p', { class: 'leer' }, 'Kein Landwirt gefunden.'));
         for (const l of liste) {
           const b = el('button', { class: 'btn', type: 'button' }, l.name);
-          b.addEventListener('click', () => { K.landwirt = l.id; c.neuZeichnen(); });
+          b.addEventListener('click', () => markiere(l.id));
           treffer.append(b);
         }
       };
@@ -392,9 +411,10 @@ export function erzeugeKitz(c) {
       const anzahl = S.feldstuecke.filter(f => f.landwirt_id === gewaehlt.id && !f.gesperrt).length;
       tool.append(suche, treffer, el('p', { class: 'kurzinfo' }, `${gewaehlt.name} · ${anzahl} Fläche${anzahl === 1 ? '' : 'n'}`),
         el('div', { class: 'acts zwei' }, knopf('Alle einplanen', () => alle(true)), knopf('Alle herausnehmen', () => alle(false))));
+      if (K.zeige !== gewaehlt.id) tool.append(el('div', { class: 'acts' }, knopf('Auf der Karte zeigen', () => markiere(gewaehlt.id))));
     }
     p.append(tool);
   }
 
-  return { laden, kitzeAuf, orteAuf, plan: () => K.plan, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.gemeldet = []; } };
+  return { laden, kitzeAuf, orteAuf, plan: () => K.plan, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.gemeldet = []; K.zeige = null; } };
 }

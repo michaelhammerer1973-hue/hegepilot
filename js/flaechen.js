@@ -60,7 +60,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
           const antwort = alt
             ? await api.aendern('feldstuecke', `id=eq.${alt.id}`, zeile)
             : await api.einfuegen('feldstuecke', { ...zeile, revier_id: S.revierId });
-          if (!antwort.length) throw new Error('Nicht gespeichert. Ist der Admin-Modus noch eingeschaltet?');
+          if (!antwort.length) throw new Error('Nicht gespeichert. Ist „Revieradmin“ noch eingeschaltet?');
           ende(); await fertig();
         } catch (e) { meldung.textContent = e.message; speichern.disabled = false; }
       });
@@ -95,7 +95,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
   // Flächen einem anderen Landwirt geben (landwirt = null löst die Zuordnung)
   async function zuordnen(felder, landwirt) {
     const antwort = await api.aendern('feldstuecke', `id=in.(${felder.map(f => f.id).join(',')})`, { landwirt_id: landwirt });
-    if (antwort.length !== felder.length) throw new Error('Nicht alle Flächen geändert. Ist der Admin-Modus eingeschaltet?');
+    if (antwort.length !== felder.length) throw new Error('Nicht alle Flächen geändert. Ist „Revieradmin“ eingeschaltet?');
     await fertig();
   }
 
@@ -110,7 +110,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
     async entfernen(f) {
       if (!confirm(`Fs. ${f.nummer} ${f.name} aus dem Revier entfernen? Frühere Einsätze bleiben in der Statistik.`)) return false;
       const antwort = await api.aendern('feldstuecke', `id=eq.${f.id}`, { aktiv: false });
-      if (!antwort.length) throw new Error('Nicht entfernt. Ist der Admin-Modus noch eingeschaltet?');
+      if (!antwort.length) throw new Error('Nicht entfernt. Ist „Revieradmin“ noch eingeschaltet?');
       await fertig();
       return true;
     },

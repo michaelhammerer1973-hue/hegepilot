@@ -20,7 +20,7 @@ export function linkKasten(el, { code, name, revier, handy }) {
 }
 
 export function rolleText(e) {
-  if (e.revier_admin) return 'Revier-Admin';
+  if (e.revier_admin) return 'Revieradmin';
   if (e.landwirt || e.landwirt_id) return 'Landwirt: Ansicht der eigenen Flächen';
   const t = [];
   if (e.kitz_rolle === 'bogenadmin' || e.jagd_rolle === 'bogenadmin') return ROLLEN.bogenadmin;

@@ -117,7 +117,8 @@ function verfuegbareAnsichten() {
 
 function rollenText() {
   const t = [];
-  if (adminModus()) t.push('Admin-Modus (alle Rechte im Revier)');
+  if (adminModus()) t.push('Revieradmin (alle Rechte im Revier)');
+  else if (adminZeile()) t.push('Revieradmin (ausgeschaltet)');
   const k = meineRolle('kitz'), j = meineRolle('jagd');
   if (k) t.push('Kitzsuche: ' + (k.rolle === 'team' ? teamName(k.team_id) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
   if (j) t.push('Jagd: ' + (j.bogenadmin ? 'Admin ' : j.rolle === 'planer' ? 'Planer ' : 'Jäger ') + bogenName(j.bogen_id));
@@ -228,7 +229,7 @@ function zeichnePanel() {
     const neu = el('button', { class: 'btn', type: 'button' }, '✏ Fläche einzeichnen');
     neu.addEventListener('click', () => flaechen.neu());
     p.append(el('div', { class: 'tool' }, neu), importFeld());
-  } else if (!chef && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts den Admin-Modus einschalten.'));
+  } else if (!chef && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts „Revieradmin“ einschalten.'));
 }
 
 // Das Import-Feld bleibt beim Neuzeichnen erhalten (gewählte Datei, Meldung)

@@ -52,7 +52,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     zeichne();
   }
   // Schreiben ohne Treffer heißt: die Datenbank hat es nicht erlaubt
-  const geprueft = async versprechen => { if (!(await versprechen).length) throw new Error('Nicht gespeichert. Ist der Admin-Modus eingeschaltet?'); };
+  const geprueft = async versprechen => { if (!(await versprechen).length) throw new Error('Nicht gespeichert. Ist „Revieradmin“ eingeschaltet?'); };
 
   // Auswahl der Rechte in einem Bogen; vorbelegt(bogenId) liefert den jetzigen Stand
   function rechteFelder(vorbelegt = () => ({}), start = jetzigerBogen()) {
@@ -101,7 +101,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
     if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
     for (const p of personen.values()) {
-      const karte = el('div', { class: 'msg' }, el('b', {}, p.name + (p.revierAdmin ? ' · Revier-Admin' : '')));
+      const karte = el('div', { class: 'msg' }, el('b', {}, p.name + (p.revierAdmin ? ' · Revieradmin' : '')));
       for (const [id, w] of p.boegen) {
         const team = (S.teams.find(t => t.id === w.team) || {}).name;
         karte.append(el('div', {}, `${bogenName(id)}: ${rolleText({ kitz_rolle: w.kitz, jagd_rolle: w.jagd, team })}`));
