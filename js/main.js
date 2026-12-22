@@ -151,7 +151,7 @@ function zeichneKarte() {
       layers: 'by_dop20c', format: 'image/jpeg', version: '1.3.0', tileSize: 512, zoomOffset: -1,
       maxZoom: 20, attribution: 'Luftbild © Bayerische Vermessungsverwaltung (CC BY 4.0)',
     }).addTo(karte);
-    karte.on('click', () => { if (S.ansicht === 'kitz') kitz.kartenklick(); });
+    karte.on('click', ev => { if (S.ansicht === 'kitz') kitz.kartenklick(ev); });
   }
   if (kartenEbenen) kartenEbenen.remove();
   kartenEbenen = L.featureGroup().addTo(karte);

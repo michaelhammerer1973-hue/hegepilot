@@ -5,10 +5,13 @@ import * as api from './api.js';
 
 const GELB = '#f4c430';
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+// Kartenlink zu einem Kitzbox-Standort: öffnet auf jedem Handy die Karten-App zum Hinfinden
+export const ortLink = o => `https://www.google.com/maps/search/?api=1&query=${o.lat.toFixed(6)},${o.lng.toFixed(6)}`;
 
 export function erzeugeKitz(c) {
   const { S, el } = c;
-  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, meldung: '', laeuft: false, zu: true, stand: '' };
+  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '' };
 
   /* ---------- Rechte ---------- */
   const admin = () => c.adminModus();
@@ -45,9 +48,15 @@ export function erzeugeKitz(c) {
       // Kitzfunde liefert die Datenbank nur für den eigenen Bogen
       const funde = zeilen.length
         ? await api.abfragen('kitzfunde', `maehplan_id=in.(${zeilen.map(z => z.id).join(',')})&select=maehplan_id,anzahl&order=maehplan_id`) : [];
-      const stand = JSON.stringify([zeilen, funde]), neu = stand !== K.stand;
+      // Ohne das SQL-Skript 12 gibt es die Kitzbox-Standorte noch nicht
+      const orte = funde.length
+        ? await api.abfragen('kitz_standorte', `maehplan_id=in.(${funde.map(z => z.maehplan_id).join(',')})&select=*&order=id`).catch(() => []) : [];
+      const stand = JSON.stringify([zeilen, funde, orte]), neu = stand !== K.stand;
       K.stand = stand; K.plan = new Map(zeilen.map(z => [z.feldstueck_id, z]));
       K.kitze = new Map(funde.map(z => [z.maehplan_id, z.anzahl]));
+      K.orte = new Map();
+      for (const o of orte) (K.orte.get(o.maehplan_id) || K.orte.set(o.maehplan_id, []).get(o.maehplan_id)).push(o);
+      if (K.setzOrt && !K.kitze.has(K.setzOrt)) K.setzOrt = null;
       return neu;
     } catch (e) { c.hinweis(e.message); return false; }
   }
@@ -58,6 +67,56 @@ export function erzeugeKitz(c) {
     try { await fn(); } catch (e) { K.meldung = e.message; }
     await laden();
     K.laeuft = false; c.neuZeichnen();
+  }
+
+  /* ---------- Kitzbox-Standorte ---------- */
+  const orteAuf = f => { const p = K.plan.get(f.id); return (p && K.orte.get(p.id)) || []; };
+  function speichereOrt(planId, lat, lng, zusatz = '') {
+    K.setzOrt = null; K.zu = false;
+    return aktion(async () => {
+      await api.einfuegen('kitz_standorte', { maehplan_id: planId, lat, lng });
+      K.meldung = 'Standort der Kitzbox gespeichert.' + zusatz;
+    });
+  }
+  // Eigene Position vom Handy (GPS); der Browser fragt beim ersten Mal nach der Erlaubnis
+  function meinStandort(f, plan) {
+    if (!navigator.geolocation) { K.meldung = 'Dieses Gerät kann den Standort nicht bestimmen. Bitte auf die Karte setzen.'; return c.neuZeichnen(); }
+    K.meldung = 'Standort wird bestimmt …'; c.neuZeichnen();
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+      const weg = L.geoJSON(f.geometrie).getBounds().getCenter().distanceTo([lat, lng]);
+      if (weg > 500 && !confirm(`Du bist ${zahl(weg / 1000)} km von der Fläche entfernt. Trotzdem als Standort der Kitzbox speichern?`)) { K.meldung = ''; return c.neuZeichnen(); }
+      speichereOrt(plan.id, lat, lng, ` Genauigkeit etwa ${Math.round(accuracy)} m.`);
+    }, () => {
+      K.meldung = 'Standort nicht verfügbar. Bitte die Standortfreigabe erlauben oder auf die Karte setzen.'; c.neuZeichnen();
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+  async function teileOrt(f, o, taste) {
+    const daten = { title: 'Kitzbox', text: `Kitzbox auf Fs. ${f.nummer} ${f.name}`, url: ortLink(o) };
+    try {
+      if (navigator.share) await navigator.share(daten);
+      else { await navigator.clipboard.writeText(`${daten.text}: ${daten.url}`); taste.textContent = 'Link kopiert ✓'; }
+    } catch { /* abgebrochen */ }
+  }
+  function ortLinks(f, o) {
+    const hin = el('a', { class: 'btn', href: ortLink(o), target: '_blank', rel: 'noopener' }, 'Hinfinden');
+    const teilen = el('button', { class: 'btn', type: 'button' }, 'Teilen');
+    teilen.addEventListener('click', () => teileOrt(f, o, teilen));
+    return [hin, teilen];
+  }
+  function ortKasten(p, f, plan) {
+    const liste = K.orte.get(plan.id) || [];
+    liste.forEach((o, i) => {
+      const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, `📍 Box ${i + 1} · ${o.name} ${uhr(o.erstellt_am)}`), ...ortLinks(f, o));
+      if (darfTeams(f) || o.gespeichert_von === api.meineId()) {
+        const weg = knopf('✕', () => { if (confirm('Diesen Standort löschen?')) aktion(() => api.loeschen('kitz_standorte', `id=eq.${o.id}`)); }, 'klein icon');
+        weg.setAttribute('aria-label', 'Standort löschen'); acts.append(weg);
+      }
+      p.append(acts);
+    });
+    p.append(el('div', { class: 'acts zwei' },
+      knopf('📍 Kitzbox: mein Standort', () => meinStandort(f, plan), liste.length ? '' : 'pri'),
+      knopf('Auf Karte setzen', () => { K.setzOrt = plan.id; K.modus = false; K.zu = true; K.meldung = ''; c.neuZeichnen(); })));
   }
 
   const einplanen = f => api.aufrufen('einplanen', { p_datum: S.datum, p_feldstueck: f.id });
@@ -76,6 +135,7 @@ export function erzeugeKitz(c) {
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => {
       L.DomEvent.stopPropagation(ev);
+      if (K.setzOrt) return speichereOrt(K.setzOrt, ev.latlng.lat, ev.latlng.lng);
       if (K.modus && darfPlanen() && !f.gesperrt) return aktion(() => (K.plan.has(f.id) ? ausplanen(f) : einplanen(f)));
       K.sel = f.id; K.meldung = ''; K.zu = false; c.neuZeichnen();
       // Handy: das untere Fenster verdeckt die Karte, daher die Fläche in den oberen Teil schieben
@@ -96,9 +156,17 @@ export function erzeugeKitz(c) {
       const icon = L.divIcon({ className: 'kitzicon', iconSize: [34, 34], iconAnchor: [17, 17], html: 'K' });
       L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
     }
+    orteAuf(f).forEach((o, i) => {
+      const icon = L.divIcon({ className: 'kboxicon', iconSize: [34, 40], iconAnchor: [17, 38], html: '📍' });
+      const titel = `Kitzbox ${i + 1}, Fs. ${f.nummer} ${f.name}`;
+      L.marker([o.lat, o.lng], { icon, title: titel })
+        .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, titel), el('span', {}, `${o.name}, ${uhr(o.erstellt_am)} Uhr`), el('div', { class: 'acts' }, ...ortLinks(f, o))))
+        .addTo(ebene);
+    });
   }
 
-  function kartenklick() {
+  function kartenklick(ev) {
+    if (K.setzOrt && ev && ev.latlng) return speichereOrt(K.setzOrt, ev.latlng.lat, ev.latlng.lng);
     // Tipp auf die Karte: Auswahl aufheben und das Bedienfeld einklappen (mehr Platz für die Karte)
     if (K.sel === null && K.zu) return;
     if (!K.modus) K.sel = null;
@@ -130,12 +198,15 @@ export function erzeugeKitz(c) {
     const geplant = S.feldstuecke.filter(f => K.plan.has(f.id));
     const ohneTeam = geplant.filter(f => !K.plan.get(f.id).team_id).length;
     // Der Planungsmodus steht in der Leiste, die auch am Handy bei zugeklapptem Fenster sichtbar bleibt
-    const leiste = el('div', { class: 'leiste zeile' + (K.modus ? ' planmodus' : '') }, el('b', {}, K.modus
+    const leiste = el('div', { class: 'leiste zeile' + (K.modus || K.setzOrt ? ' planmodus' : '') }, el('b', {}, K.setzOrt
+      ? 'Tippe auf die Karte, wo die Kitzbox liegt'
+      : K.modus
       ? 'Planungsmodus: Fläche antippen plant sie ein oder aus'
       : geplant.length
         ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
         : 'Noch keine Fläche geplant'));
-    if (darfPlanen() && S.feldstuecke.length) {
+    if (K.setzOrt) leiste.append(knopf('Abbrechen', () => { K.setzOrt = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
+    else if (darfPlanen() && S.feldstuecke.length) {
       const modus = knopf(K.modus ? 'Fertig' : 'Planen', () => { K.modus = !K.modus; K.sel = null; K.zu = true; c.neuZeichnen(); }, K.modus ? 'pri' : '');
       modus.setAttribute('aria-pressed', String(K.modus));
       leiste.append(modus);
@@ -255,6 +326,7 @@ export function erzeugeKitz(c) {
     if (kitze <= 1) weniger.disabled = true;
     if (kitze >= 9) mehr.disabled = true;
     zeile.append(weniger, el('b', {}, String(kitze)), mehr);
+    ortKasten(p, f, plan);
     if (darfZurueck(f, plan)) zeile.append(knopf('Kitzfund zurücknehmen', () => setzeKitze(0)));
     p.append(zeile);
   }
@@ -296,5 +368,5 @@ export function erzeugeKitz(c) {
     p.append(tool);
   }
 
-  return { laden, kitzeAuf, plan: () => K.plan, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); } };
+  return { laden, kitzeAuf, orteAuf, plan: () => K.plan, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; } };
 }

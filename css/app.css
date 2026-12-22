@@ -272,3 +272,11 @@ dialog.kassenform form{display:grid;gap:8px}
 .datum{align-items:center}
 .datum .dl{font-size:14px;color:#cfe3d4;white-space:nowrap}
 .datum input[type=date]{min-width:0}
+
+/* Kitzbox-Standorte */
+.kboxicon{font-size:30px;line-height:40px;text-align:center;background:none;border:0;filter:drop-shadow(0 1px 2px #000a)}
+.ortzeile{align-items:center;margin:4px 0}.ortzeile span{flex:1 1 100%;font-size:15px}
+.ortpopup{display:grid;gap:4px}.ortpopup .acts{margin:4px 0 0}.ortpopup a.btn{color:inherit}
+
+/* Beobachtungen */
+.tool textarea{width:100%;font:16px/1.4 system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;resize:vertical}

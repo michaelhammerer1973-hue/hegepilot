@@ -51,7 +51,7 @@ export function imBogen(geo, lng, lat) {
 export function erzeugeJagd(c) {
   const { S, el } = c;
   const J = {
-    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], sel: null, formular: null,
+    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend',
     filter: filterLaden(), zu: false, pflege: false, neu: false, platzieren: false, loeschFrage: null, neuKat: 'ansitz', neuTyp: 'Hochsitz', neuName: '', meldung: '', ebene: null, aktiv: false,
   };
@@ -90,15 +90,17 @@ export function erzeugeJagd(c) {
     const rev = c.S.revierId;
     if (!rev) return;
     try {
-      const [einr, bel, abs, antr, arten, regeln] = await Promise.all([
+      const [einr, bel, abs, antr, arten, regeln, beob] = await Promise.all([
         api.abfragen('einrichtungen', `revier_id=eq.${rev}&select=*&order=name`),
         api.aufrufen('belegung_status', { p_datum: S.datum, p_revier: rev }),
         api.abfragen('abschuesse', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc`),
         api.abfragen('abschuss_antraege', `revier_id=eq.${rev}&select=*&order=beantragt_am.desc`),
         api.abfragen('einrichtungsarten', `revier_id=eq.${rev}&select=*&order=id`).catch(() => []),
         api.abfragen('foto_regeln', `revier_id=eq.${rev}&select=*`).catch(() => []),
+        // Eigene Beobachtungen: die Datenbank liefert nur die des angemeldeten Benutzers
+        api.abfragen('beobachtungen', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc&limit=200`).catch(() => []),
       ]);
-      [J.einr, J.bel, J.abs, J.antr, J.regeln] = [einr, bel, abs, antr, regeln];
+      [J.einr, J.bel, J.abs, J.antr, J.regeln, J.beob] = [einr, bel, abs, antr, regeln, beob];
       J.arten = arten.length ? arten : STANDARD_ARTEN;
       if (J.sel && !sichtbar().some(e => e.id === J.sel)) J.sel = null;
     } catch (e) { c.hinweis(e.message); }
@@ -233,8 +235,30 @@ export function erzeugeJagd(c) {
   };
   const knopf = (text, klick, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', klick); return b; };
 
+  // Beobachtung notieren: nur für den Benutzer selbst sichtbar
+  function beobFormular(p) {
+    const w = J.formular.werte;
+    const einr = J.einr.find(e => e.id === w.einrichtung_id);
+    const text = el('textarea', { rows: 3, maxlength: 1000, required: '', 'aria-label': 'Beobachtung', placeholder: 'z. B. 2 Rehe, 1 junger Bock, 19:45 Uhr' });
+    const datum = el('input', { type: 'date', value: w.datum, required: '' });
+    const ansitz = auswahl('b-slot', [['morgen', 'Morgen'], ['abend', 'Abend']], w.ansitz);
+    const form = el('form', { class: 'tool' }, el('h3', {}, `Beobachtung – ${einr ? einr.name : ''}`),
+      el('p', { class: 'leer' }, 'Nur du kannst deine Beobachtungen sehen.'), text,
+      el('div', { class: 'zeile' }, feld('Datum', datum), feld('Ansitz', ansitz)),
+      el('div', { class: 'zeile' }, el('button', { class: 'btn pri', type: 'submit' }, 'Speichern'),
+        knopf('Abbrechen', () => { J.formular = null; c.neuZeichnen(); })));
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const t = text.value.trim(); if (!t) return;
+      const zeile = { revier_id: c.S.revierId, einrichtung_id: w.einrichtung_id, datum: datum.value, ansitz: ansitz.value, text: t };
+      aktion(async () => { await api.einfuegen('beobachtungen', zeile); J.formular = null; }, 'Beobachtung gespeichert.');
+    });
+    p.append(form);
+  }
+
   function formular(p) {
     const f = J.formular;
+    if (f.art === 'beob') return beobFormular(p);
     const orte = sichtbar().filter(belegbar);
     if (f.abschuss && !orte.some(e => e.id === f.werte.einrichtung_id)) {
       const alt = J.einr.find(e => e.id === f.werte.einrichtung_id); if (alt) orte.push(alt);
@@ -384,10 +408,13 @@ export function erzeugeJagd(c) {
       p.append(el('div', { class: 'slotzeile' }, el('b', {}, ANSITZ[slot]),
         el('span', { class: 'slotstatus ' + (!b ? 'frei' : b.von_mir ? 'ich' : 'belegt') }, belegtText(e, slot)), knopfRechts));
     }
-    if (belegbar(e)) p.append(knopf('Abschuss melden', () => {
+    if (belegbar(e)) p.append(el('div', { class: 'acts zwei' }, knopf('Abschuss melden', () => {
       J.formular = { art: 'neu', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot, wildart: 'Rehwild', geschlecht: 'männlich', alter_jahre: 1, gewicht_kg: null } };
       c.neuZeichnen();
-    }));
+    }), knopf('Beobachtung', () => {
+      J.formular = { art: 'beob', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot } };
+      c.neuZeichnen();
+    })));
   }
 
   /* ---------- ＋ Neue Einrichtung ---------- */
@@ -595,6 +622,13 @@ export function erzeugeJagd(c) {
         J.formular = { art: 'antrag', abschuss: x, werte: { ...x } }; c.neuZeichnen(); window.scrollTo({ top: 0, behavior: 'smooth' });
       })];
     }))) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
+
+    const beob = document.querySelector('#jbeob'); beob.replaceChildren();
+    beob.append(J.beob.length ? tabelle(['Datum', 'Ansitz', 'Einrichtung', 'Beobachtung', ''], J.beob.map(b => {
+      const weg = knopf('✕', () => { if (confirm('Diese Beobachtung löschen?')) aktion(() => api.loeschen('beobachtungen', `id=eq.${b.id}`), 'Beobachtung gelöscht.'); }, 'klein icon');
+      weg.setAttribute('aria-label', 'Beobachtung löschen');
+      return zeile(datumKurz(b.datum), ANSITZ[b.ansitz], einrName(b.einrichtung_id), b.text, weg);
+    })) : el('p', { class: 'leer' }, 'Noch keine Beobachtungen. Tippe auf eine Ansitzeinrichtung und wähle „Beobachtung“.'));
 
     // Planer und Admin: offene Anträge und Streckenliste
     const plan = document.querySelector('#jplaner'); plan.replaceChildren();
