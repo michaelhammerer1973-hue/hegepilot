@@ -422,3 +422,35 @@ dialog.winduebersicht{width:min(94vw,440px);max-height:92dvh}
 .windliste small{display:block;color:var(--muted);font-size:12px}
 .windhinweis{font-size:14px;font-weight:600;margin:8px 0}
 @media(max-width:880px){body[data-jr] .leaflet-control-zoom{display:none}}
+.kschalter.kunten{max-width:none}
+.leaflet-bottom .kwahl{align-items:flex-end}
+.windkopf .btn.icon,.juhr-kopf .btn.icon{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;font-size:20px;line-height:1}
+body.jzansicht .inhalt{display:none}
+.jz h3{margin:18px 0 8px}
+.jz-warnung{background:#fff3bf;color:#3d2c00;border:1px solid #e0b400;border-radius:10px;padding:10px 12px;font-size:14px}
+.jz-gelb{background:#fff3bf;color:#3d2c00;border-radius:8px;padding:6px 8px}
+.jz-filter{display:grid;gap:8px;margin:10px 0}
+.jz-filter input{min-height:44px;font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;max-width:420px}
+.jz-gruppen{display:flex;gap:6px}.jz-gruppen .btn{min-height:44px}
+.jz-gruppen .btn[aria-pressed=true]{background:var(--forest);color:#fff}
+.jz-gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-items:start}
+.jz-art{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.jz-titel{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.jz-stern{min-width:44px;min-height:44px;border:0;background:none;font-size:22px;color:#d9a300;padding:0;justify-content:center}
+.jz-zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:6px 0;border-top:1px solid var(--line);align-items:center}
+.jz-klasse{font-weight:600}
+.jz-status{justify-self:end;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;text-align:center}
+.jz-status.frei{background:#2b8a3e;color:#fff}.jz-status.ruht{background:#d3f9d8;color:#14532d;border:1px solid #2b8a3e}
+.jz-status.schon{background:#868e96;color:#fff}.jz-status.sonder{background:#ffd43b;color:#3d2c00}
+.jz-info,.jz-hinweis{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.jz-hinweis.jz-gelb{color:#3d2c00}
+.jz-aendern{grid-column:1/-1;justify-self:start}
+.jz-unbekannt{font-weight:600;margin-top:16px}
+.jz-heute ul{margin:4px 0 10px;padding-left:18px;font-size:15px}.jz-ruht{color:var(--muted)}
+.jz-dialog .feld{margin-bottom:8px}.jz-dialog .feld input,.jz-dialog .feld select,.jz-dialog .feld textarea{min-height:44px;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%}
+.navinfo{font:600 15px system-ui,sans-serif;min-height:44px;text-align:left;padding:8px 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.infofenster{max-height:90dvh}.infofenster summary{min-height:44px;display:flex;align-items:center;font-weight:700;font-size:17px;border-top:1px solid var(--line);cursor:pointer}
+.infofenster dl{margin:0 0 10px;font-size:15px}.infofenster dt{font-weight:700;margin-top:8px}.infofenster dd{margin:0}
+.jz-wann{font-weight:700;margin:8px 0 2px}
+.juhr-kopf .zu-x:focus{outline:3px solid var(--gelb);outline-offset:2px}
+@media (max-width:700px){.leaflet-bottom.leaflet-left .kwahl{margin-bottom:42px}}

@@ -1,4 +1,6 @@
 // HegePilot – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
+import { zeigeInfo } from './info.js';
+import * as jagdzeiten from './jagdzeiten.js';
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
@@ -116,7 +118,8 @@ async function ladeRevier() {
 function verfuegbareAnsichten() {
   const admin = adminModus();
   return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'), kasse: admin || S.rollen.some(r => r.revier_id === S.revierId),
-    uvv: admin || !!meineRolle('jagd') || !!bogenAdminVon() };
+    uvv: admin || !!meineRolle('jagd') || !!bogenAdminVon(),
+    jagdzeiten: admin || !!meineRolle('jagd') || !!S.benutzer.ist_betreiber };
 }
 
 function rollenText() {
@@ -133,6 +136,7 @@ function zeichneKopf() {
   document.body.classList.toggle('am', adminModus());
   document.body.classList.toggle('kassenansicht', S.ansicht === 'kasse');
   document.body.classList.toggle('uvvansicht', S.ansicht === 'uvv');
+  document.body.classList.toggle('jzansicht', S.ansicht === 'jagdzeiten');
   document.body.classList.toggle('blatt', S.reviere.length > 0);
   // Revierwechsel steht unter „Revier verwalten“; wer das nicht darf und in zwei Revieren ist, wählt hier im Benutzermenü
   const r = S.reviere.length > 1 && !(adminModus() || bogenAdminVon());
@@ -169,6 +173,12 @@ function zeichneKopf() {
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
   $('#datumlabel').textContent = 'Mähtag';
   $('#datum').value = S.datum;
+}
+
+// Mitte des Reviers (für die Nachtzeit in den Jagdzeiten)
+function reviermitte() {
+  const g = L.featureGroup(S.boegen.filter(b => b.geometrie).map(b => L.geoJSON(b.geometrie))).getBounds();
+  return g.isValid() ? g.getCenter() : null;
 }
 
 function zeichneKarte() {
@@ -260,6 +270,9 @@ function zeichneListen() {
   if (S.ansicht === 'kasse') kasse.zeichne($('#kassebereich'));
   $('#uvvbereich').hidden = S.ansicht !== 'uvv';
   if (S.ansicht === 'uvv') uvv.zeichne($('#uvvbereich'));
+  $('#jzbereich').hidden = S.ansicht !== 'jagdzeiten';
+  if (S.ansicht === 'jagdzeiten') jagdzeiten.zeichne($('#jzbereich'), { ort: reviermitte(), betreiber: !!S.benutzer.ist_betreiber, zurueck: () => wechsleAnsicht('jagd') });
+  else delete $('#jzbereich').dataset.bereit;
   const j = S.ansicht === 'jagd' && S.reviere.length > 0;
   $('#jagdbereich').hidden = !j;
   if (j) jagd.zeichneListen();
@@ -274,7 +287,7 @@ function zeichneListen() {
 
 function zeichneAlles() {
   zeichneKopf();
-  if (S.ansicht !== 'kasse' && S.ansicht !== 'uvv') { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
+  if (!['kasse', 'uvv', 'jagdzeiten'].includes(S.ansicht)) { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
   zeichneListen();
 }
 
@@ -288,6 +301,7 @@ async function wechsleAnsicht(neu) {
   if (neu === 'jagd') { await jagd.laden(); if (karte) jagd.aktivieren(); }
   else if (neu === 'kasse') await kasse.laden();
   else if (neu === 'uvv') await uvv.laden();
+  else if (neu === 'jagdzeiten') await jagdzeiten.laden().catch(e => zeigeHinweis(e.message));
   else await kitz.laden();
   zeichneAlles();
 }
@@ -379,9 +393,10 @@ const kitz = erzeugeKitz({
 const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
 const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
-const ansichtLaden = () => ({ jagd, kasse, uvv }[S.ansicht] || kitz).laden();
+const ansichtLaden = () => ({ jagd, kasse, uvv, jagdzeiten }[S.ansicht] || kitz).laden();
 const uvv = erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
 const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
+$('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, verfuegbareAnsichten(), S.ansicht); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
@@ -440,6 +455,7 @@ async function start() {
   if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await ansichtLaden();
   zeichneAlles();
   uvv.erinnern(() => wechsleAnsicht('uvv'));
+  if (S.benutzer.ist_betreiber) jagdzeiten.erinnern(() => wechsleAnsicht('jagdzeiten'));
 }
 
 const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldung());

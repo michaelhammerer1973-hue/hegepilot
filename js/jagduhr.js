@@ -1,6 +1,7 @@
 // Jagduhr: schmale Leiste in der Jagd-Ansicht und die große Uhr mit Sonne, Mond und Nachtzeit.
 import * as astro from './astro.js';
 import * as wetter from './wetter.js';
+import { heuteFrei } from './jagdzeiten.js';
 import { eintragFuer, veraltet } from './wind.js';
 
 const el = (tag, attrs = {}, ...kinder) => {
@@ -134,16 +135,22 @@ export function oeffnen(ort, revierId) {
       ...zeile('Bewölkung', wolken(stichzeit)),
       ...zeile('Nächster Vollmond', zeitpunkt(astro.naechsterVollmond(stichzeit))),
       ...zeile('Nächster Neumond', zeitpunkt(astro.naechsterNeumond(stichzeit))));
+    // Beim Öffnen ist das ✕ markiert, nicht das Datum
+    const schliessen = knopf('✕', () => dlg.close(), 'klein icon zu-x');
+    schliessen.setAttribute('aria-label', 'Schließen'); schliessen.setAttribute('autofocus', '');
     inhalt.replaceChildren(
       el('div', { class: 'juhr-kopf' }, knopf('‹', () => { datum = astro.plusTage(datum, -1); zeichne(); }, 'klein icon'), feld,
-        knopf('›', () => { datum = astro.plusTage(datum, 1); zeichne(); }, 'klein icon'), knopf('✕', () => dlg.close(), 'klein icon zu-x')),
+        knopf('›', () => { datum = astro.plusTage(datum, 1); zeichne(); }, 'klein icon'), schliessen),
       uhr.bild,
       el('div', { class: 'juhr-legende' }, ...[['tag', 'Tag'], ['daemmerung', 'Dämmerung'], ['dunkel', 'Dunkel'], ['nacht', 'Nachtzeit'], ['mond', 'Mond am Himmel']]
         .map(([k, t]) => el('span', {}, el('i', { class: 'sw', style: 'background:' + FARBEN[k] }), t))),
       liste, monat());
   }
   zeichne();
-  dlg.append(inhalt);
+  const frei = el('div', {});
+  dlg.append(inhalt, frei);
+  heuteFrei(ort).then(box => frei.replaceWith(box));
   document.body.append(dlg);
   dlg.showModal();
+  dlg.querySelector('.zu-x').focus();
 }

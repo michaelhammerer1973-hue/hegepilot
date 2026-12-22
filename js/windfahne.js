@@ -74,6 +74,7 @@ export function zeige(karte, revierId, ort) {
     control = L.control({ position: 'topleft' });
     control.onAdd = () => box;
     control.addTo(karte);
+    box.parentNode.prepend(box);   // ganz oben links
     karte.attributionControl.addAttribution(QUELLTEXT);
   }
   male();

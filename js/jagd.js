@@ -1,5 +1,6 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
+import { kartenwahlOrt } from './karten.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
@@ -222,6 +223,8 @@ export function erzeugeJagd(c) {
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
     if (J.schalter) { J.schalter.remove(); J.schalter = null; }
+    if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
+    kartenwahlOrt('topleft');
     windfahne.weg();
     J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#jreiter').hidden = true; document.querySelector('#juhr').hidden = true;
     if (J.ebene) J.ebene.remove();
@@ -381,9 +384,18 @@ export function erzeugeJagd(c) {
       b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
     };
     d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'));
+    // Bearbeiten und Anlegen sitzen unten rechts
+    if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     if (istPlaner()) {
+      J.pflegeknoepfe = L.control({ position: 'bottomright' });
+      J.pflegeknoepfe.onAdd = () => {
+        const b = L.DomUtil.create('div', 'kschalter kunten');
+        L.DomEvent.disableClickPropagation(b); L.DomEvent.disableScrollPropagation(b);
+        return b;
+      };
+      J.pflegeknoepfe.addTo(c.karte());
       const ic = (zeichen, tipp, klick) => { const b = knopf(zeichen, klick, 'klein icon'); b.title = tipp; b.setAttribute('aria-label', tipp); return b; };
-      d.append(el('div', { class: 'kpflege' },
+      J.pflegeknoepfe.getContainer().append(el('div', { class: 'kpflege' },
         ic('✎', 'Einrichtungen bearbeiten oder löschen', () => { J.pflege = true; J.neu = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }),
         ic('＋', 'Neue Einrichtung anlegen', () => { J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); })));
     }
@@ -418,7 +430,7 @@ export function erzeugeJagd(c) {
     const p = document.querySelector('#panel'); p.replaceChildren();
     document.querySelector('.kartenbox').classList.toggle('setzen', J.platzieren);
     p.classList.toggle('zu', J.zu); p.classList.toggle('setz', J.platzieren);
-    reiter(); kartenSchalter(); windfahne.zeige(c.karte(), S.revierId, reviermitte());
+    reiter(); kartenSchalter(); kartenwahlOrt('bottomleft'); windfahne.zeige(c.karte(), S.revierId, reviermitte());
     const modus = istPlaner() && !J.formular && (J.neu || J.pflege);
     if (J.meldung) p.append(el('p', { class: 'meldung' }, J.meldung));
     if (modus) { J.neu ? neuPanel(p) : pflegePanel(p); return; }

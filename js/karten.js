@@ -14,6 +14,10 @@ const ARTEN = [
 ];
 const ZEICHEN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 8l-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>';
 
+let steuerung = null;
+// Die Jagd-Ansicht legt den Umschalter nach unten links, die Ecke oben links gehört dort dem Wind
+export function kartenwahlOrt(position) { if (steuerung && steuerung.getPosition() !== position) steuerung.setPosition(position); }
+
 export function kartenwahl(karte) {
   let ebene = null, aktiv = '';
   const box = L.DomUtil.create('div', 'kwahl');
@@ -43,6 +47,7 @@ export function kartenwahl(karte) {
   const control = L.control({ position: 'topleft' });
   control.onAdd = () => box;
   control.addTo(karte);
+  if (!steuerung) steuerung = control;
   offen(false);
   waehle(localStorage.getItem(MERKEN));
 }
