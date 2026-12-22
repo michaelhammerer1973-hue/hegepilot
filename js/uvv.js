@@ -1,13 +1,21 @@
-// HegePilot – UVV: Mängel, Sperre und jährliche Prüfung der Ansitzeinrichtungen.
+// HegePilot – UVV: jede Ansitzeinrichtung einzeln prüfen, Mängel, Sperre, Nachweis je Jahr.
 // Ändern darf nur der Admin des Revierbogens (die Datenbank setzt das durch), alle anderen sehen nur.
 import * as api from './api.js';
 
 const datum = s => new Date(String(s).length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const plusJahr = s => { const d = new Date(s + 'T12:00:00'); d.setFullYear(d.getFullYear() + 1); return d; };
-const ERKLAERUNG = 'Alle Ansitzeinrichtungen dieses Revierbogens wurden nach den Vorgaben der Berufsgenossenschaft (SVLFG, Unfallverhütungsvorschrift Jagd, VSG 4.4) geprüft.';
+const plus = (s, monate) => { const d = new Date(String(s).slice(0, 10) + 'T12:00:00'); d.setMonth(d.getMonth() + monate); return d; };
+const ERGEBNIS = { ok: 'in Ordnung', reparieren: 'reparieren', gesperrt: 'gesperrt' };
+// Kurzanleitung zur Jahresprüfung (Vorgabe Auftraggeber)
+const ANLEITUNG = [
+  ['Rütteln', 'Erst vom Boden, dann vom Sitz: Leiter, Holme, Streben, Geländer.'],
+  ['Stechprobe', 'Tragende Hölzer und Verbindungen mit Messer, Schraubendreher oder spitzem Hammer. Fäule sitzt oft innen – Abklopfen reicht nicht.'],
+  ['Sichtprüfung', 'Sprossen, Erdanker, Querriegel, Sitzbrett, Gewehrauflage, Boden, Wände, Dach, Haltegriff.'],
+  ['Maße', 'Leiterneigung 65–75°, Sprossenabstand ca. 28 cm, Brustwehr 1 m, Knieleiste 50 cm, Fußleiste 5 cm.'],
+  ['Ergebnis', 'In Ordnung: 👍 Geprüft. Reparieren: erst den Mangel eintragen, dann 👍. Unsicher: Sperren. Nicht mehr instand zu setzen: außer Betrieb nehmen.'],
+];
 
 export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis, neuZeichnen }) {
-  const U = { einr: [], arten: [], maengel: [], pruefungen: [], wahl: 0, meldung: '' };
+  const U = { einr: [], arten: [], maengel: [], checks: [], wahl: 0, meldung: '' };
 
   const knopf = (text, klick, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', klick); return b; };
   const darf = bogen => bogenAdminVon() === bogen;
@@ -20,17 +28,25 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
       .sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
   };
   const offen = e => U.maengel.filter(m => m.einrichtung_id === e.id && !m.behoben_am);
-  const letzte = bogen => U.pruefungen.find(p => p.bogen_id === bogen);
   const zustand = e => e.gesperrt ? 'GESPERRT' : offen(e).length ? `${offen(e).length} ${offen(e).length === 1 ? 'Mangel' : 'Mängel'}` : 'ohne Mängel';
+  // Letzte Prüfung je Einrichtung; fällig 12 Monate danach, die erste 3 Monate nach dem Anlegen
+  const checks = e => U.checks.filter(p => p.einrichtung_id === e.id);
+  const faelligAm = e => {
+    const p = checks(e)[0];
+    if (p) return plus(p.geprueft_am, 12);
+    const revier = (S.reviere.find(r => r.id === S.revierId) || {}).angelegt_am;
+    return plus([revier, e.angelegt_am].filter(Boolean).sort().pop() || heute(), 3);
+  };
+  const istFaellig = e => faelligAm(e) <= new Date(heute() + 'T12:00:00');
 
   async function laden() {
     const q = `revier_id=eq.${S.revierId}`;
     try {
-      [U.einr, U.arten, U.maengel, U.pruefungen] = await Promise.all([
+      [U.einr, U.arten, U.maengel, U.checks] = await Promise.all([
         api.abfragen('einrichtungen', `${q}&select=*`),
         api.abfragen('einrichtungsarten', `${q}&select=name,kategorie`),
         api.abfragen('uvv_maengel', `${q}&select=*&order=erfasst_am`),
-        api.abfragen('uvv_pruefungen', `${q}&select=*&order=geprueft_am.desc,id.desc`),
+        api.abfragen('uvv_checks', `${q}&select=*&order=geprueft_am.desc,id.desc`),
       ]);
     } catch (e) { hinweis(e.message); }
   }
@@ -41,88 +57,83 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     await laden(); neuZeichnen();
   }
 
-  /* ---------- Liste drucken / kopieren ---------- */
-  const zeilenAus = (stand) => stand.map(s => ({ name: `${s.typ} ${s.name}`, zustand: s.gesperrt ? 'gesperrt' : s.maengel.length ? 'Mängel' : 'in Ordnung',
-    text: [s.gesperrt && s.sperrgrund ? 'Sperrgrund: ' + s.sperrgrund : '', ...s.maengel].filter(Boolean).join('; ') }));
-  const standHeute = bogen => ansitze(bogen).map(e => ({ name: e.name, typ: e.typ, gesperrt: e.gesperrt, sperrgrund: e.sperrgrund, maengel: offen(e).map(m => m.text) }));
-
-  // blaetter: je Bogen eine Überschrift, Angaben zur Prüfung und die Einrichtungen
+  /* ---------- Liste und Protokoll drucken ---------- */
   function drucke(blaetter) {
     const d = el('div', { id: 'druck' });
     for (const b of blaetter) {
-      d.append(el('section', {}, el('h2', {}, b.titel), ...b.angaben.map(a => el('p', {}, a)),
-        el('table', {}, el('thead', {}, el('tr', {}, ...['Einrichtung', 'Zustand', 'Mängel'].map(t => el('th', {}, t)))),
-          el('tbody', {}, ...zeilenAus(b.stand).map(z => el('tr', {}, el('td', {}, z.name), el('td', {}, z.zustand), el('td', {}, z.text))))),
+      d.append(el('section', {}, el('h2', {}, b.titel), el('p', {}, b.angabe),
+        el('table', {}, el('thead', {}, el('tr', {}, ...b.kopf.map(t => el('th', {}, t)))),
+          el('tbody', {}, ...b.zeilen.map(z => el('tr', {}, ...z.map(t => el('td', {}, t)))))),
         el('p', { class: 'unterschrift' }, 'Datum, Unterschrift: ______________________')));
     }
     document.querySelector('#druck')?.remove();
     document.body.append(d);
     window.print();
   }
-  const blattHeute = b => {
-    const p = letzte(b.id);
-    return { titel: `UVV-Liste Ansitzeinrichtungen – Revierbogen ${b.name}`, stand: standHeute(b.id),
-      angaben: [`Stand ${datum(heute())}`, p ? `Letzte bestätigte Prüfung: ${datum(p.geprueft_am)} durch ${p.pruefer_name}` : 'Noch keine Prüfung bestätigt.'] };
-  };
-  const blattProtokoll = p => ({ titel: `UVV-Prüfprotokoll – Revierbogen ${bogenName(p.bogen_id)}`, stand: p.stand,
-    angaben: [`Geprüft am ${datum(p.geprueft_am)} durch ${p.pruefer_name}`, ERKLAERUNG, ...(p.bemerkung ? ['Bemerkung: ' + p.bemerkung] : [])] });
+  // Aktueller Stand: alle Einrichtungen mit ihrer letzten Prüfung
+  const blattHeute = b => ({ titel: `UVV-Liste Ansitzeinrichtungen – Revierbogen ${b.name}`, angabe: `Stand ${datum(heute())}`,
+    kopf: ['Einrichtung', 'Zuletzt geprüft', 'Durch', 'Stand', 'Mängel'],
+    zeilen: ansitze(b.id).map(e => { const p = checks(e)[0]; return [`${e.typ} ${e.name}`, p ? datum(p.geprueft_am) : '–', p ? p.pruefer_name : '–', zustand(e),
+      [e.gesperrt && e.sperrgrund ? 'Sperrgrund: ' + e.sperrgrund : '', ...offen(e).map(m => m.text)].filter(Boolean).join('; ')]; }) });
+  // Nachweis: alle dokumentierten Prüfungen eines Jahres
+  const blattJahr = (b, jahr) => ({ titel: `UVV-Prüfprotokoll ${jahr} – Revierbogen ${b.name}`,
+    angabe: 'Prüfung nach SVLFG, Unfallverhütungsvorschrift Jagd (VSG 4.4).',
+    kopf: ['Datum', 'Einrichtung', 'Ergebnis', 'Mängel', 'Geprüft von'],
+    zeilen: U.checks.filter(p => p.bogen_id === b.id && p.geprueft_am.startsWith(jahr)).reverse().map(p => {
+      const e = U.einr.find(x => x.id === p.einrichtung_id);
+      return [datum(p.geprueft_am), e ? `${e.typ} ${e.name}` : '(entfernt)', ERGEBNIS[p.ergebnis], p.bemerkung || '', p.pruefer_name];
+    }) });
+
+  function anleitung() {
+    const dlg = el('dialog', { class: 'feedback uvvinfo', 'aria-labelledby': 'uvvinfo' });
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.append(el('h3', { id: 'uvvinfo' }, 'So wird geprüft'), el('p', {}, 'Einmal im Jahr, am besten Februar/März. Jeden Sitz einzeln.'),
+      el('ol', {}, ...ANLEITUNG.map(([t, x]) => el('li', {}, el('b', {}, t + ': '), x))),
+      el('p', { class: 'leer' }, 'Maße sind Richtwerte, maßgeblich ist die aktuelle SVLFG-Broschüre B12.'),
+      el('div', { class: 'acts' }, knopf('Schließen', () => dlg.close(), 'pri')));
+    document.body.append(dlg);
+    dlg.showModal();
+  }
 
   /* ---------- Anzeige ---------- */
   function einrichtung(e) {
-    const chef = darf(e.bogen_id);
+    const chef = darf(e.bogen_id), p = checks(e)[0], faellig = istFaellig(e);
     const k = el('div', { class: 'msg' + (e.gesperrt ? ' gesperrt' : '') },
       el('b', {}, `${e.typ} ${e.name}`),
-      el('p', { class: 'status' }, zustand(e) + (e.gesperrt && e.sperrgrund ? ' · ' + e.sperrgrund : '')));
-    if (offen(e).length) k.append(el('ul', {}, ...offen(e).map(m => el('li', {}, `${m.text} (${datum(m.erfasst_am)}, ${m.erfasst_name}) `,
+      el('p', { class: 'status' }, zustand(e) + (e.gesperrt && e.sperrgrund ? ' · ' + e.sperrgrund : '')),
+      el('p', { class: faellig ? 'meldung' : 'leer' }, p ? `Geprüft ${datum(p.geprueft_am)} · ${faellig ? 'wieder fällig' : ERGEBNIS[p.ergebnis]}`
+        : faellig ? 'Prüfung fällig' : `Erste Prüfung bis ${faelligAm(e).toLocaleDateString('de-DE')}`));
+    if (offen(e).length) k.append(el('ul', {}, ...offen(e).map(m => el('li', {}, `${m.text} (${datum(m.erfasst_am)}) `,
       ...(chef ? [knopf('Behoben', () => aktion(() => api.aufrufen('uvv_behoben', { p_mangel: m.id })), 'klein')] : [])))));
-    if (!chef) return k;
-    const text = el('input', { type: 'text', maxlength: 500, placeholder: 'Mangel, z. B. Sprosse morsch', 'aria-label': 'Neuer Mangel an ' + e.name });
-    const neu = el('form', { class: 'zeile nowrap' }, text, el('button', { class: 'btn klein', type: 'submit' }, 'Eintragen'));
-    neu.addEventListener('submit', ev => {
-      ev.preventDefault();
-      if (text.value.trim()) aktion(() => api.aufrufen('uvv_mangel', { p_einr: e.id, p_text: text.value.trim() }));
-    });
-    const sperre = e.gesperrt
-      ? knopf('Wieder freigeben', () => { if (confirm(`„${e.name}“ wieder freigeben? Sie kann dann belegt werden.`)) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: false })); }, 'klein')
-      : knopf('Sperren', () => {
-        const grund = prompt(`„${e.name}“ sperren. Künftige Belegungen werden aufgehoben.\nGrund:`, offen(e).map(m => m.text).join(', '));
-        if (grund !== null) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: true, p_grund: grund }), `„${e.name}“ ist gesperrt.`);
-      }, 'klein warn');
-    k.append(neu, el('div', { class: 'acts' }, sperre));
-    return k;
-  }
-
-  function pruefung(b) {
-    const p = letzte(b.id), faellig = !p || plusJahr(p.geprueft_am) <= new Date(heute() + 'T12:00:00');
-    const k = el('div', { class: 'tool' }, el('h3', {}, 'Jährliche Prüfung'),
-      el('p', { class: faellig ? 'meldung' : 'leer' }, p
-        ? `Zuletzt ${datum(p.geprueft_am)} (${p.pruefer_name}) · ${faellig ? 'jetzt fällig' : 'nächste bis ' + plusJahr(p.geprueft_am).toLocaleDateString('de-DE')}`
-        : 'Noch nicht bestätigt – bitte prüfen.'));
-    if (darf(b.id)) {
-      const tag = el('input', { type: 'date', value: heute(), max: heute(), required: '', 'aria-label': 'Prüfdatum' });
-      const ok = el('input', { type: 'checkbox', required: '' });
-      const bem = el('input', { type: 'text', maxlength: 500, placeholder: 'Bemerkung (optional)', 'aria-label': 'Bemerkung' });
-      const form = el('form', {}, el('label', { class: 'feld' }, 'Geprüft am', tag), el('label', { class: 'chk' }, ok, ERKLAERUNG),
-        el('div', { class: 'zeile nowrap' }, bem, el('button', { class: 'btn pri', type: 'submit' }, 'Bestätigen')));
-      form.addEventListener('submit', ev => {
-        ev.preventDefault();
-        aktion(() => api.aufrufen('uvv_bestaetigen', { p_revier: S.revierId, p_bogen: b.id, p_datum: tag.value, p_bemerkung: bem.value.trim() || null }),
-          'Prüfung dokumentiert.');
-      });
-      k.append(form);
+    if (chef) {
+      const geprueft = knopf('👍 Geprüft', () => {
+        if (confirm(`„${e.name}“ heute als geprüft dokumentieren? (${offen(e).length || e.gesperrt ? zustand(e) : 'in Ordnung'})`)) {
+          aktion(() => api.aufrufen('uvv_pruefen', { p_einr: e.id }), `„${e.name}“: Prüfung gespeichert.`);
+        }
+      }, 'pri klein');
+      const mangel = knopf('Mangel', () => {
+        const text = (prompt(`Mangel an „${e.name}“:`) || '').trim().slice(0, 500);
+        if (text) aktion(() => api.aufrufen('uvv_mangel', { p_einr: e.id, p_text: text }));
+      }, 'klein');
+      const sperre = e.gesperrt
+        ? knopf('Freigeben', () => { if (confirm(`„${e.name}“ wieder freigeben? Sie kann dann belegt werden.`)) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: false })); }, 'klein')
+        : knopf('Sperren', () => {
+          const grund = prompt(`„${e.name}“ sperren. Künftige Belegungen werden aufgehoben.\nGrund:`, offen(e).map(m => m.text).join(', '));
+          if (grund !== null) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: true, p_grund: grund }), `„${e.name}“ ist gesperrt.`);
+        }, 'klein warn');
+      k.append(el('div', { class: 'acts' }, geprueft, mangel, sperre));
     }
-    const alle = U.pruefungen.filter(x => x.bogen_id === b.id);
-    if (alle.length) k.append(el('details', {}, el('summary', {}, `Protokolle (${alle.length})`),
-      ...alle.map(x => el('div', { class: 'zeile' }, el('span', {}, `${datum(x.geprueft_am)} · ${x.pruefer_name}`), knopf('Drucken', () => drucke([blattProtokoll(x)]), 'klein')))));
+    if (checks(e).length) k.append(el('details', {}, el('summary', {}, `Verlauf (${checks(e).length})`),
+      ...checks(e).map(c => el('p', { class: 'leer' }, `${datum(c.geprueft_am)} · ${ERGEBNIS[c.ergebnis]} · ${c.pruefer_name}${c.bemerkung ? ' · ' + c.bemerkung : ''}`))));
     return k;
   }
 
   function zeichne(ziel) {
-    // Offene Eingaben nicht durch erneutes Zeichnen verlieren
-    if (ziel.contains(document.activeElement) && document.activeElement.matches('input[type=text]') && document.activeElement.value) return;
     ziel.replaceChildren();
     const boegen = sichtbareBoegen();
-    const kopf = el('div', { class: 'zeile' }, el('h2', {}, 'UVV – Ansitzeinrichtungen'));
+    const info = knopf('ⓘ', anleitung, 'klein icon');
+    info.title = 'So wird geprüft'; info.setAttribute('aria-label', 'So wird geprüft');
+    const kopf = el('div', { class: 'zeile' }, el('h2', {}, 'UVV'), info);
     if (adminModus() && S.boegen.length > 1) {
       const sel = el('select', { 'aria-label': 'Revierbogen' }, el('option', { value: 0 }, 'Alle Bögen'),
         ...S.boegen.map(b => el('option', { value: b.id }, 'Revierbogen ' + b.name)));
@@ -137,9 +148,12 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     if (U.meldung) ziel.append(el('p', { class: 'meldung', role: 'status' }, U.meldung));
     if (!boegen.length) ziel.append(el('p', { class: 'leer' }, 'Du gehörst in der Jagd noch zu keinem Revierbogen.'));
     for (const b of boegen) {
-      const orte = ansitze(b.id);
-      ziel.append(el('h3', {}, `Revierbogen ${b.name}`), pruefung(b),
-        orte.length ? el('div', { class: 'msgs' }, ...orte.map(einrichtung)) : el('p', { class: 'leer' }, 'Noch keine Ansitzeinrichtungen angelegt.'));
+      const orte = ansitze(b.id), faellig = orte.filter(istFaellig).length;
+      const jahre = [...new Set(U.checks.filter(p => p.bogen_id === b.id).map(p => p.geprueft_am.slice(0, 4)))];
+      ziel.append(el('h3', {}, `Revierbogen ${b.name}`));
+      if (orte.length) ziel.append(el('div', { class: 'zeile' }, el('span', { class: 'leer' }, faellig ? `${faellig} von ${orte.length} zu prüfen` : `${orte.length} Einrichtungen, nichts fällig`),
+        ...(adminModus() || darf(b.id) ? jahre.map(j => knopf(`Protokoll ${j}`, () => drucke([blattJahr(b, j)]), 'klein')) : [])));
+      ziel.append(orte.length ? el('div', { class: 'msgs' }, ...orte.map(einrichtung)) : el('p', { class: 'leer' }, 'Noch keine Ansitzeinrichtungen angelegt.'));
     }
   }
 
@@ -151,7 +165,7 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     const dlg = el('dialog', { class: 'feedback', 'aria-labelledby': 'uvvtitel' });
     const zu = () => { dlg.close(); dlg.remove(); };
     dlg.append(el('h3', { id: 'uvvtitel' }, 'Reviereinrichtungen auf UVV prüfen'),
-      ...faellig.map(f => el('p', {}, `Revierbogen ${bogenName(f.bogen_id)}: ${f.zuletzt ? 'zuletzt geprüft am ' + datum(f.zuletzt) : 'noch keine Prüfung dokumentiert'}.`)),
+      ...faellig.map(f => el('p', {}, `Revierbogen ${bogenName(f.bogen_id)}: ${f.anzahl} ${f.anzahl === 1 ? 'Einrichtung ist' : 'Einrichtungen sind'} zu prüfen.`)),
       el('div', { class: 'acts' }, knopf('Jetzt prüfen', () => { zu(); oeffnen(); }, 'pri'), knopf('Später', zu)));
     document.body.append(dlg);
     dlg.showModal();

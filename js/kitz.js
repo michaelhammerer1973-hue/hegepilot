@@ -107,6 +107,12 @@ export function erzeugeKitz(c) {
 
   /* ---------- Kitzbox-Standorte ---------- */
   const orteAuf = f => { const p = K.plan.get(f.id); return (p && K.orte.get(p.id)) || []; };
+  // Nummer der Kitzbox: je Tag und Revierbogen durchgezählt, in der Reihenfolge, wie sie gesetzt wurden
+  function kitzboxNr(f, o) {
+    const alle = S.feldstuecke.filter(x => x.bogen_id === f.bogen_id).flatMap(orteAuf)
+      .sort((a, b) => a.erstellt_am.localeCompare(b.erstellt_am) || a.id - b.id);
+    return alle.findIndex(x => x.id === o.id) + 1;
+  }
   // Kitz aus der Box freigelassen: die Stecknadel bleibt, ihr Kopf wird grün. Am Stand der Fläche ändert sich nichts.
   const freilassen = (o, frei) => {
     if (frei && !confirm('Kitz aus dieser Box freigelassen? Die Stecknadel wird dann für alle grün.')) return;
@@ -150,8 +156,8 @@ export function erzeugeKitz(c) {
   }
   function ortKasten(p, f, plan) {
     const liste = K.orte.get(plan.id) || [];
-    liste.forEach((o, i) => {
-      const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, el('b', {}, `📍 Kitzbox ${i + 1}`), ` ${o.name}, ${uhr(o.erstellt_am)} Uhr`), ...ortLinks(f, o));
+    liste.forEach(o => {
+      const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, el('b', {}, `📍 Kitzbox ${kitzboxNr(f, o)}`), ` ${o.name}, ${uhr(o.erstellt_am)} Uhr`), ...ortLinks(f, o));
       if (darfTeams(f) || o.gespeichert_von === api.meineId()) {
         const weg = knopf('✕', () => { if (confirm('Diesen Standort löschen?')) aktion(() => api.loeschen('kitz_standorte', `id=eq.${o.id}`)); }, 'klein icon');
         weg.setAttribute('aria-label', 'Standort löschen'); acts.append(weg);
@@ -208,9 +214,9 @@ export function erzeugeKitz(c) {
       const icon = L.divIcon({ className: 'kitzicon', iconSize: [34, 34], iconAnchor: [17, 17], html: 'K' });
       L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
     }
-    orteAuf(f).forEach((o, i) => {
+    orteAuf(f).forEach(o => {
       const icon = L.divIcon({ className: 'kboxicon', iconSize: [34, 40], iconAnchor: [17, 38], html: nadel(o.freigelassen_am) });
-      const titel = `Kitzbox ${i + 1}`;
+      const titel = `Kitzbox ${kitzboxNr(f, o)}`;
       const unten = window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20;
       L.marker([o.lat, o.lng], { icon, title: titel })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, titel), el('span', {}, `${o.name}, ${uhr(o.erstellt_am)} Uhr`), el('div', { class: 'acts' }, ...ortLinks(f, o))),

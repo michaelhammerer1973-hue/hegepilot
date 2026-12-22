@@ -346,3 +346,5 @@ body.uvvansicht .inhalt{display:none}
 }
 .uvv .chk{align-items:flex-start;font-weight:400}.uvv .chk input{flex:none}
 .ortpopup .acts:has(>span){flex-direction:column;align-items:stretch}
+.uvvinfo{max-height:85dvh;overflow:auto}.uvvinfo ol{margin:0;padding-left:20px}.uvvinfo li{margin:6px 0}
+.uvv .acts{flex-wrap:nowrap}.uvv .acts .btn{flex:1;justify-content:center;white-space:nowrap}
