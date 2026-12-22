@@ -348,3 +348,9 @@ body.uvvansicht .inhalt{display:none}
 .ortpopup .acts:has(>span){flex-direction:column;align-items:stretch}
 .uvvinfo{max-height:85dvh;overflow:auto}.uvvinfo ol{margin:0;padding-left:20px}.uvvinfo li{margin:6px 0}
 .uvv .acts{flex-wrap:nowrap}.uvv .acts .btn{flex:1;justify-content:center;white-space:nowrap}
+@media(max-width:880px){
+  .blatt .panel .griff{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;font:600 14px/1 system-ui,sans-serif;color:var(--ink)}
+  .blatt .panel .griff::after{content:"▼ Schließen";width:auto;height:auto;background:none;margin:0}
+  .blatt .panel.zu .griff::after{content:"▲ Menü öffnen"}
+  .blatt .panel.zu{cursor:pointer}
+}

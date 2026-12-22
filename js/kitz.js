@@ -269,11 +269,6 @@ export function erzeugeKitz(c) {
         ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
         : 'Noch keine Fläche geplant'));
     if (K.setzOrt) leiste.append(knopf('Abbrechen', () => { K.setzOrt = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
-    else if (darfPlanen() && S.feldstuecke.length) {
-      const modus = knopf(K.modus ? 'Fertig' : 'Planen', () => { K.modus = !K.modus; K.sel = null; K.zu = true; c.neuZeichnen(); }, K.modus ? 'pri' : '');
-      modus.setAttribute('aria-pressed', String(K.modus));
-      leiste.append(modus);
-    }
     // Handy: direkter Weg zu den Nachrichten und der Flächenkarte unter der Karte
     if (geplant.length && !K.modus && !K.setzOrt) {
       leiste.append(knopf('WhatsApp ↓', () => document.querySelector('#kitzbereich').scrollIntoView({ behavior: 'smooth' }), 'nurhandy'));
@@ -367,42 +362,43 @@ export function erzeugeKitz(c) {
     }
     if (plan && imBogen(f)) absuche(p, f, plan, kitze);
     p.append(kopf, kurzinfo);
-    // Schnellweg: alle weiteren Flächen dieses Landwirts auf einmal einplanen
-    const weitere = S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id && x.id !== f.id && !x.gesperrt && !K.plan.has(x.id));
-    if (darfPlanen() && landwirt && weitere.length) {
-      const b = knopf(`Alle ${weitere.length} weiteren von ${landwirt.name.split(',')[0]} einplanen`, () => aktion(async () => {
-        for (const x of weitere) { try { await einplanen(x); } catch (e) { if (e.offline) throw e; } }
-      }));
-      b.classList.add('breit'); p.append(el('div', { class: 'acts zwei' }, b));
-    }
+    if (darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1) p.append(alleKnoepfe(f.landwirt_id));
     // Alles Weitere erst nach dem Aufklappen
     if (istPlaner() || c.flaechen.darf(f) || (darfPlanen() && S.feldstuecke.length)) {
       const mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Weitere Funktionen'));
-      if (istPlaner()) sperre(mehr, f);
+      if (istPlaner() || c.flaechen.darf(f)) sperre(mehr, f);
       if (c.flaechen.darf(f)) {
         const acts = el('div', { class: 'acts zwei' });
         if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f)));
-        acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; })));
-        mehr.append(acts);
+        // Entfernen nur bei selbst gezeichneten Flächen (iBALIS-Flächen gehören zum Betrieb und werden nur gelöst)
+        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; })));
+        if (acts.children.length) mehr.append(acts);
         const wechsel = c.flaechen.landwirtWahl(f.landwirt_id);
         mehr.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
           knopf('Fläche übertragen', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }))));
       }
-      if (darfPlanen() && S.feldstuecke.length) planen(mehr);
+      if (darfPlanen() && S.feldstuecke.length) planen(mehr, true);
       p.append(mehr); K.mehrDa = true;
     }
   }
 
-  // Dauerhaft sperren (Acker, Programme mit Mahd erst nach Juni ...) und wieder aufheben
+  // Dauerhaft sperren (Acker, Programme mit Mahd erst nach Juni ...) und vom Bewirtschafter lösen
   function sperre(p, f) {
     const setzen = (an, grund) => aktion(async () => {
       await api.aufrufen('flaeche_sperren', { p_feldstueck: f.id, p_gesperrt: an, p_grund: grund || null });
       await c.ladeRevier();
     });
-    if (f.gesperrt) { p.append(el('div', { class: 'acts' }, knopf('Sperre aufheben', () => setzen(false), 'pri'))); return; }
-    const grund = el('input', { type: 'text', maxlength: 80, placeholder: 'z. B. Acker oder Mahd erst nach Juni' });
-    p.append(el('div', { class: 'tool' }, el('label', { class: 'feld' }, 'Dauerhaft für die Mahd sperren', grund),
-      knopf('Fläche sperren', () => setzen(true, grund.value))));
+    const grund = istPlaner() && !f.gesperrt ? el('input', { type: 'text', maxlength: 80, placeholder: 'z. B. Acker oder Mahd erst nach Juni' }) : null;
+    const landwirt = c.flaechen.darf(f) && S.landwirte.find(l => l.id === f.landwirt_id);
+    const reihe = el('div', { class: 'acts' });
+    if (istPlaner()) reihe.append(f.gesperrt ? knopf('Sperre aufheben', () => setzen(false), 'pri') : knopf('Fläche sperren', () => setzen(true, grund.value)));
+    if (landwirt) reihe.append(knopf('Fläche lösen', () => {
+      if (!confirm(`Fs. ${f.nummer} ${f.name} von ${landwirt.name} lösen? Die Fläche bleibt im Revier.`)) return;
+      aktion(async () => { await c.flaechen.zuordnen([f], null); K.meldung = 'Vom Bewirtschafter gelöst.'; });
+    }));
+    if (!reihe.children.length) return;
+    p.append(el('div', { class: 'tool' }, ...(grund ? [el('label', { class: 'feld' }, 'Dauerhaft für die Mahd sperren', grund)] : []), reihe,
+      ...(landwirt ? [el('span', { class: 'leer' }, 'Lösen: vom Bewirtschafter trennen.')] : [])));
   }
 
   function absuche(p, f, plan, kitze) {
@@ -435,7 +431,19 @@ export function erzeugeKitz(c) {
     if (seine.length) c.karte().fitBounds(L.featureGroup(seine.map(f => L.geoJSON(f.geometrie))).getBounds(), { padding: [50, 50], maxZoom: 16 });
   }
 
-  function planen(p) {
+  // Alle Flächen eines Landwirts für den Mähtag einplanen oder herausnehmen (gesperrte bleiben außen vor)
+  function alleKnoepfe(landwirtId) {
+    const alle = an => aktion(async () => {
+      const liste = S.feldstuecke.filter(f => f.landwirt_id === landwirtId && !f.gesperrt && K.plan.has(f.id) !== an);
+      let fehler = 0;
+      for (const f of liste) { try { await (an ? einplanen(f) : ausplanen(f)); } catch (e) { if (e.offline) throw e; fehler++; } }
+      if (fehler) throw new Error(`${fehler} Fläche(n) konnten nicht geändert werden (z. B. im anderen Bogen schon abgesucht).`);
+    });
+    return el('div', { class: 'acts zwei' }, knopf('Alle einplanen', () => alle(true)), knopf('Alle herausnehmen', () => alle(false)));
+  }
+
+  // nurSuche: bei einer gewählten Fläche stehen die Knöpfe „Alle …“ schon oben
+  function planen(p, nurSuche) {
     const tool = el('div', { class: 'tool' });
 
     const mitFlaechen = S.landwirte.filter(l => S.feldstuecke.some(f => f.landwirt_id === l.id));
@@ -459,16 +467,10 @@ export function erzeugeKitz(c) {
         }
       };
       suche.addEventListener('input', zeige);
-      const alle = an => aktion(async () => {
-        const liste = S.feldstuecke.filter(f => f.landwirt_id === K.landwirt && !f.gesperrt && K.plan.has(f.id) !== an);
-        let fehler = 0;
-        for (const f of liste) { try { await (an ? einplanen(f) : ausplanen(f)); } catch (e) { if (e.offline) throw e; fehler++; } }
-        if (fehler) throw new Error(`${fehler} Fläche(n) konnten nicht geändert werden (z. B. im anderen Bogen schon abgesucht).`);
-      });
       const anzahl = S.feldstuecke.filter(f => f.landwirt_id === gewaehlt.id && !f.gesperrt).length;
       tool.append(suche, treffer, el('p', { class: 'kurzinfo' }, `${gewaehlt.name} · ${anzahl} Fläche${anzahl === 1 ? '' : 'n'}`),
-        el('div', { class: 'acts zwei' }, knopf('Alle einplanen', () => alle(true)), knopf('Alle herausnehmen', () => alle(false))));
-      if (K.zeige !== gewaehlt.id) tool.append(el('div', { class: 'acts' }, knopf('Auf der Karte zeigen', () => markiere(gewaehlt.id))));
+        );
+      if (!nurSuche) tool.append(alleKnoepfe(gewaehlt.id));
     }
     p.append(tool);
   }

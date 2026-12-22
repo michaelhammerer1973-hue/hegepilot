@@ -233,12 +233,20 @@ function zeichnePanel() {
   if (chef && S.boegen.length) {
     const neu = el('button', { class: 'btn', type: 'button' }, '✏ Fläche einzeichnen');
     neu.addEventListener('click', () => flaechen.neu());
-    p.append(el('div', { class: 'tool' }, neu), importFeld());
+    // Beides unter „Weitere Funktionen“; das Feld bleibt beim Neuzeichnen offen
+    let mehr = p.querySelector('details.mehr');
+    if (!mehr) {
+      mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Weitere Funktionen'));
+      mehr.open = mehrOffen;
+      mehr.addEventListener('toggle', () => { mehrOffen = mehr.open; });
+      p.append(mehr);
+    }
+    mehr.append(el('div', { class: 'tool' }, neu), importFeld());
   } else if (!chef && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts „Revieradmin“ einschalten.'));
 }
 
 // Das Import-Feld bleibt beim Neuzeichnen erhalten (gewählte Datei, Meldung)
-let importElement = null, importRevier = null;
+let importElement = null, importRevier = null, mehrOffen = false;
 function importFeld() {
   if (importRevier !== S.revierId) {
     importRevier = S.revierId;
@@ -387,12 +395,24 @@ $('#panel').addEventListener('touchmove', ev => {
   const p = ev.currentTarget;
   if (wischY === null || getComputedStyle(p).position !== 'fixed') return;
   const y = ev.touches[0].clientY, weg = wischY - y;
+  // Zugeklapptes Fenster: Hochwischen öffnet es, gescrollt wird erst im geöffneten
+  if (p.classList.contains('zu')) {
+    if (ev.cancelable) ev.preventDefault();
+    if (weg > 12) { wischY = null; p.querySelector('.griff')?.click(); }
+    return;
+  }
   wischY = y;
   const amEnde = weg > 0 ? p.scrollTop + p.clientHeight >= p.scrollHeight - 1 : p.scrollTop <= 0;
   if (!amEnde) return;
   if (ev.cancelable) ev.preventDefault();
   $('#rollbereich').scrollTop += weg;
 }, { passive: false });
+
+// Zugeklappt öffnet ein Tipp irgendwo auf das Fenster (außer auf einen Knopf oder ein Feld)
+$('#panel').addEventListener('click', ev => {
+  const p = ev.currentTarget;
+  if (p.classList.contains('zu') && !ev.target.closest('button,input,select,a,label,summary')) p.querySelector('.griff')?.click();
+});
 
 /* ---------- Start ---------- */
 async function start() {
