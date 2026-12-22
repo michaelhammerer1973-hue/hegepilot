@@ -226,13 +226,6 @@ export function erzeugeJagd(c) {
   }
 
   /* ---------- Legende ---------- */
-  function legende(l) {
-    l.classList.add('jagd');
-    l.append(
-      el('span', {}, el('i', { class: 'sw ansitz' }), 'Ansitz'),
-      el('span', {}, el('i', { class: 'sw rund' }), 'Sonstiges'));
-  }
-
   /* ---------- Seitenleiste ---------- */
   const feld = (text, steuerung) => el('label', { class: 'feld' }, text, steuerung);
   const auswahl = (id, werte, aktuell) => {
@@ -753,5 +746,5 @@ export function erzeugeJagd(c) {
     }
   }
 
-  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, legende };
+  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen };
 }

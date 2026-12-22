@@ -33,8 +33,8 @@ export function leiste(ziel, ort) {
   if (!ziel || !ort || !globalThis.Astronomy) return;
   const jetzt = new Date(), heute = astro.datumText(jetzt), s = astro.sonne(ort, heute), m = astro.mond(jetzt);
   const b = el('button', { type: 'button', class: 'juhr-leiste', 'aria-label': 'Jagduhr öffnen' },
-    el('span', {}, '☀↑ ' + astro.uhrzeit(s.auf)), el('span', {}, '☀↓ ' + astro.uhrzeit(s.unter)),
-    el('span', { class: 'juhr-mond' }, mondBild(m, 16), prozent(m)), el('span', { class: 'leer' }, '›'));
+    el('b', {}, 'Jagduhr'), el('span', {}, '☀↑ ' + astro.uhrzeit(s.auf)), el('span', {}, '☀↓ ' + astro.uhrzeit(s.unter)),
+    el('span', { class: 'juhr-mond' }, mondBild(m, 16), prozent(m)), el('span', { class: 'juhr-pfeil' }, '›'));
   b.addEventListener('click', () => oeffnen(ort));
   ziel.hidden = false;
   ziel.replaceChildren(b);

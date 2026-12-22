@@ -200,7 +200,10 @@ function zeichneKarte() {
 }
 
 function zeichneLegende() {
-  const l = $('#legende'); l.replaceChildren(); l.classList.remove('jagd');
+  const l = $('#legende'); l.replaceChildren();
+  // In der Jagd erklären die Schalter auf der Karte schon alles, die Legende entfällt
+  l.hidden = S.ansicht === 'jagd';
+  if (l.hidden) return;
   const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
   // Eine Spalte je Bogen: links Westen, rechts Osten; unter dem Bogen seine Teams
   const bogenzeile = el('div', { class: 'bogenzeile' });
@@ -211,8 +214,7 @@ function zeichneLegende() {
     if (S.ansicht === 'kitz') for (const t of teamsVon(b.id)) { const z = punkt(t.farbe, t.name); z.classList.add('teamname'); spalte.append(z); }
     (S.ansicht === 'jagd' ? bogenzeile : l).append(spalte);
   }
-  if (S.ansicht === 'jagd') { l.append(bogenzeile); jagd.legende(l); }
-  else kitz.legende(l);
+  kitz.legende(l);
 }
 
 function zeichnePanel() {
