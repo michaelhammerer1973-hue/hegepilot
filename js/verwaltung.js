@@ -1,6 +1,7 @@
 // Verwaltungsseite der Gesamt-App: nur für den Betreiber. Reviere anlegen und ihre Admins einladen.
 // Revierdaten sind hier nicht sichtbar.
 import * as api from './api.js';
+import './darstellung.js';
 import { linkKasten } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 

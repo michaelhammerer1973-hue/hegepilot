@@ -2,6 +2,7 @@
 // Die Datenbank liefert nichts anderes und prüft jede Meldung.
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
+import './darstellung.js';
 import { ortLink } from './kitz.js';
 
 const $ = s => document.querySelector(s);

@@ -2,6 +2,7 @@
 import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
+import { darstellungWahl } from './darstellung.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
@@ -140,6 +141,9 @@ function zeichneKopf() {
   document.body.classList.toggle('uvvansicht', S.ansicht === 'uvv');
   document.body.classList.toggle('jzansicht', S.ansicht === 'jagdzeiten');
   document.body.classList.toggle('blatt', S.reviere.length > 0);
+  const kitzan = S.ansicht === 'kitz' && S.reviere.length > 0;
+  document.body.classList.toggle('kitzansicht', kitzan);
+  if (!kitzan) document.body.classList.remove('bericht');
   // Revierwechsel steht unter „Revier verwalten“; wer das nicht darf und in zwei Revieren ist, wählt hier im Benutzermenü
   const r = S.reviere.length > 1 && !(adminModus() || bogenAdminVon());
   $('#revierwahl').hidden = !r;
@@ -265,10 +269,20 @@ function zeichneLegende() {
   kitz.legende(l);
 }
 
+// Am Handy steht die Legende auf der Nachrichtenseite, damit die Karte den ganzen Platz hat
+function zeichneBericht() {
+  const ziel = $('#kitzbereich');
+  bericht.zeichne(ziel);
+  const l = $('#legende').cloneNode(true); l.removeAttribute('id'); l.classList.add('im-bericht');
+  ziel.append(l);
+}
+
 function zeichnePanel() {
   if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz', 'feld'); return zeichner.zeichnePanel(z); }
   if (S.ansicht === 'jagd' && S.reviere.length) return jagd.zeichnePanel();
-  const p = $('#panel'); p.replaceChildren(); p.classList.remove('zu', 'setz', 'feld');
+  const p = $('#panel'), gescrollt = p.scrollTop;
+  p.replaceChildren(); p.classList.remove('zu', 'setz', 'feld');
+  queueMicrotask(() => { p.scrollTop = gescrollt; });
   const rollen = rollenText();
   if (!S.reviere.length) {
     p.append(el('p', { class: 'leer' }, 'Dein Konto gehört noch zu keinem Revier. Bitte den Admin des Reviers, dich zuzuordnen.'));
@@ -317,9 +331,9 @@ function zeichneListen() {
   const k = S.ansicht === 'kitz' && !!revier() && S.feldstuecke.length > 0;
   $('#kitzbereich').hidden = !k;
   if (k) {
-    bericht.zeichne($('#kitzbereich'));
+    zeichneBericht();
     // Planer-Nummern kommen einmalig nach, dann die Nachrichten neu aufbauen
-    bericht.ladeKontakte().then(neu => { if (neu && S.ansicht === 'kitz') bericht.zeichne($('#kitzbereich')); });
+    bericht.ladeKontakte().then(neu => { if (neu && S.ansicht === 'kitz') zeichneBericht(); });
   }
 }
 
@@ -466,14 +480,31 @@ $('#panel').addEventListener('touchmove', ev => {
   const amEnde = weg > 0 ? p.scrollTop + p.clientHeight >= p.scrollHeight - 1 : p.scrollTop <= 0;
   if (!amEnde) return;
   if (ev.cancelable) ev.preventDefault();
-  $('#rollbereich').scrollTop += weg;
+  // In der Kitzsuche bleibt die Karte dahinter stehen
+  if (!document.body.classList.contains('kitzansicht')) $('#rollbereich').scrollTop += weg;
 }, { passive: false });
+
+// „Weitere Funktionen“ klappt unterhalb auf: am Handy gleich dorthin scrollen, sonst sieht es aus, als passiere nichts
+$('#panel').addEventListener('click', ev => {
+  const s = ev.target.closest('details.mehr > summary'), p = ev.currentTarget;
+  if (!s || s.parentElement.open || getComputedStyle(p).position !== 'fixed') return;
+  setTimeout(() => { p.scrollTop += s.getBoundingClientRect().top - p.getBoundingClientRect().top - 48; }, 50);
+});
+
+// Handy, Kitzsuche: Karte und Zoom-Angaben enden über dem zugeklappten Fenster
+new ResizeObserver(() => {
+  const p = $('#panel');
+  if (p.classList.contains('zu') && p.offsetHeight) document.documentElement.style.setProperty('--blatt', p.offsetHeight + 'px');
+}).observe($('#panel'));
+new ResizeObserver(() => { if (karte) karte.invalidateSize(); }).observe($('#karte'));
 
 // Zugeklappt öffnet ein Tipp irgendwo auf das Fenster (außer auf einen Knopf oder ein Feld)
 $('#panel').addEventListener('click', ev => {
   const p = ev.currentTarget;
   if (p.classList.contains('zu') && !ev.target.closest('button,input,select,a,label,summary')) p.querySelector('.griff')?.click();
 });
+
+darstellungWahl($('#darstellung'));
 
 /* ---------- Start ---------- */
 async function start() {

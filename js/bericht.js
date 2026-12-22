@@ -39,6 +39,9 @@ export function erzeugeBericht(c) {
 
   function zeichne(ziel) {
     ziel.replaceChildren();
+    const zurueck = el('button', { class: 'btn pri nurhandy zurkarte', type: 'button' }, '‹ Zur Karte');
+    zurueck.addEventListener('click', () => document.body.classList.remove('bericht'));
+    ziel.append(zurueck);
     const plan = kitz.plan();
     const geplant = S.feldstuecke.filter(f => plan.has(f.id))
       .sort((a, b) => a.nummer.localeCompare(b.nummer, 'de', { numeric: true }));

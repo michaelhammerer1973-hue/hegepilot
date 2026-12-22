@@ -269,9 +269,9 @@ export function erzeugeKitz(c) {
         ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
         : 'Noch keine Fläche geplant'));
     if (K.setzOrt) leiste.append(knopf('Abbrechen', () => { K.setzOrt = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
-    // Handy: direkter Weg zu den Nachrichten und der Flächenkarte unter der Karte
-    if (geplant.length && !K.modus && !K.setzOrt) {
-      leiste.append(knopf('WhatsApp ↓', () => document.querySelector('#kitzbereich').scrollIntoView({ behavior: 'smooth' }), 'nurhandy'));
+    // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
+    if (!K.modus && !K.setzOrt) {
+      leiste.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));
     }
     const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
     if (markiert) {
@@ -366,6 +366,9 @@ export function erzeugeKitz(c) {
     // Alles Weitere erst nach dem Aufklappen
     if (istPlaner() || c.flaechen.darf(f) || (darfPlanen() && S.feldstuecke.length)) {
       const mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Weitere Funktionen'));
+      // Bleibt beim Neuzeichnen offen, solange dieselbe Fläche gewählt ist
+      mehr.open = K.mehrOffen === f.id;
+      mehr.addEventListener('toggle', () => { if (mehr.isConnected) K.mehrOffen = mehr.open ? f.id : null; });
       if (istPlaner() || c.flaechen.darf(f)) sperre(mehr, f);
       if (c.flaechen.darf(f)) {
         const acts = el('div', { class: 'acts zwei' });

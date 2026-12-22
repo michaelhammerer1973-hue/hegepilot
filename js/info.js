@@ -5,7 +5,7 @@ const BEREICHE = [
     ['Landwirt', 'Über die Suche wählen: seine Flächen werden pink, ein Tipp plant sie ein.'],
     ['Suche', 'Team übernimmt, „abgesucht“ (schraffiert) oder Kitzfund (rotes K).'],
     ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, der Stecknadelkopf wird grün.'],
-    ['Landwirt benachrichtigen', 'Nachricht und Flächenkarte stehen unter der Karte.'],
+    ['Landwirt benachrichtigen', 'Nachricht und Flächenkarte: am Handy unter „Nachrichten“, sonst unter der Karte.'],
     ['Drohne', 'Symbol mit dem Pfeil oben rechts auf der Karte: Flächen als KML-Dateien (Admin Revierbogen).'],
   ]],
   ['jagd', 'Jagd', [

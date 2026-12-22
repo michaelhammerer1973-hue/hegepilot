@@ -463,3 +463,19 @@ body.jzansicht .inhalt{display:none}
 .feedback .btn.breit{width:100%;justify-content:center;margin:4px 0}
 .feedback .btn.breit:disabled{opacity:.45}
 .login .btn.textknopf{background:none;border:0;text-decoration:underline;justify-content:center;font-weight:400}
+.legende.im-bericht{display:none}
+/* Handy, Kitzsuche: die Karte füllt fest den Platz unter der Kopfzeile. Tagesübersicht und Nachrichten sind eine eigene Seite. */
+@media(max-width:880px){
+  body.kitzansicht:not(.bericht) #rollbereich{overflow:hidden;display:flex;flex-direction:column}
+  body.kitzansicht:not(.bericht) #kitzbereich{display:none}
+  body.kitzansicht.bericht .inhalt{display:none}
+  body.kitzansicht .inhalt{flex:1;min-height:0;width:100%;padding:0;gap:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  body.kitzansicht .kartenbox{margin:0;border:0;height:100%;min-height:0}
+  body.kitzansicht #karte{height:100%;min-height:0}
+  body.kitzansicht .kartenbox .legende{display:none}
+  body.kitzansicht .leaflet-bottom{bottom:var(--blatt,110px)}
+  .legende.im-bericht{display:grid;margin-top:18px}
+  .zurkarte{position:sticky;top:6px;z-index:5;margin-bottom:10px;box-shadow:0 2px 8px #0006}
+}
+/* Nichts darf über dem Griff des unteren Fensters durchscheinen */
+@media(max-width:880px){.blatt:not([data-jr]) .panel{padding-top:0}}
