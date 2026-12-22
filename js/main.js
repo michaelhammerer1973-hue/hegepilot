@@ -372,6 +372,12 @@ document.body.classList.add('karte-sichtbar');
 new IntersectionObserver(es => document.body.classList.toggle('karte-sichtbar', es[0].isIntersecting), { threshold: 0.3 })
   .observe(document.querySelector('.kartenbox'));
 
+// Handy: Wischen auf dem unteren Fenster, das nichts zu scrollen hat, soll nicht die Seite dahinter bewegen
+$('#panel').addEventListener('touchmove', ev => {
+  const p = ev.currentTarget;
+  if (getComputedStyle(p).position === 'fixed' && p.scrollHeight <= p.clientHeight) ev.preventDefault();
+}, { passive: false });
+
 /* ---------- Start ---------- */
 async function start() {
   try {

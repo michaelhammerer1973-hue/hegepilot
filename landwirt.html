@@ -8,9 +8,10 @@
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=27">
+<link rel="stylesheet" href="css/app.css?v=28">
 </head>
 <body>
+<div id="app">
 <header>
   <div class="kopf">
     <img class="kopflogo" src="icons/logo-kopf.png?v=4" width="911" height="192" alt="HegePilot – Kitzrettung &amp; Revier">
@@ -37,14 +38,17 @@
   </div>
 </header>
 
+<div id="rollbereich">
 <div id="hinweis" class="hinweis" role="status" hidden></div>
 
 <div class="inhalt">
   <div class="kartenbox"><div id="karte" aria-label="Karte meiner Flächen"></div></div>
   <aside class="panel" id="panel"><p class="leer">Lädt …</p></aside>
 </div>
+</div>
+</div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script type="module" src="js/landwirt.js?v=27"></script>
+<script type="module" src="js/landwirt.js?v=28"></script>
 </body>
 </html>

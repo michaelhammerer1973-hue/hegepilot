@@ -619,7 +619,7 @@ export function erzeugeJagd(c) {
     mine.append(meine.length ? tabelle(abschussKopf(false), meine.map(a => abschussZeile(a, false, (x, antrag) => {
       if (antrag && antrag.status === 'offen') return [];
       return [knopf('Änderung beantragen', () => {
-        J.formular = { art: 'antrag', abschuss: x, werte: { ...x } }; c.neuZeichnen(); window.scrollTo({ top: 0, behavior: 'smooth' });
+        J.formular = { art: 'antrag', abschuss: x, werte: { ...x } }; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' });
       })];
     }))) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
 
@@ -659,7 +659,7 @@ export function erzeugeJagd(c) {
         el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));
       if (!l.length) plan.append(el('p', { class: 'leer' }, 'Noch keine Abschüsse.'));
       else plan.append(tabelle(abschussKopf(true), l.map(a => abschussZeile(a, true, x => [
-        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; c.neuZeichnen(); window.scrollTo({ top: 0, behavior: 'smooth' }); }),
+        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' }); }),
         knopf('Löschen', () => {
           if (!confirm('Diesen Abschuss wirklich löschen?')) return;
           aktion(async () => { await api.loeschen('abschuesse', `id=eq.${x.id}`); }, 'Abschuss gelöscht.');

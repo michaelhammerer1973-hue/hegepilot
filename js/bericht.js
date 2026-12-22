@@ -76,7 +76,7 @@ export function erzeugeBericht(c) {
         return el('tr', {}, el('td', {}, bez(f)), el('td', {}, landwirt(f) ? landwirt(f).name : '–'), el('td', {}, c.bogenName(f.bogen_id)),
           el('td', {}, zahl(f.ha) + ' ha'), el('td', {}, team ? team.name : '–'), el('td', {}, status(f)));
       });
-      ziel.append(el('div', { class: 'scroll' }, el('table', { class: 'stack' },
+      ziel.append(el('div', { class: 'scroll flaechenliste' }, el('table', { class: 'stack' },
         el('thead', {}, el('tr', {}, ...['Feldstück', 'Landwirt', 'Bogen', 'Größe', 'Team', 'Status'].map(t => el('th', {}, t)))),
         el('tbody', {}, ...zeilen))));
     }

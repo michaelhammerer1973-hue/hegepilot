@@ -309,3 +309,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 header{position:sticky;top:0;z-index:1300}
 html,body{overscroll-behavior-y:none}
 .lwfeld{scroll-margin-top:140px}
+/* Nur der Bereich unter der Kopfzeile scrollt, die Seite selbst nie: so kann die Kopfzeile nicht wegwandern */
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#app>header{flex:none}
+#rollbereich{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* Am Handy keine Liste aller geplanten Flächen, die Karte zeigt das schon */
+@media(max-width:880px){.flaechenliste{display:none}}
