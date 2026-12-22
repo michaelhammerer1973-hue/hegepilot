@@ -52,7 +52,7 @@ export function erzeugeJagd(c) {
   const { S, el } = c;
   const J = {
     einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], beob: [], sel: null, formular: null,
-    slot: new Date().getHours() < 12 ? 'morgen' : 'abend',
+    slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
     filter: filterLaden(), zu: false, pflege: false, neu: false, platzieren: false, loeschFrage: null, neuKat: 'ansitz', neuTyp: 'Hochsitz', neuName: '', meldung: '', ebene: null, aktiv: false,
   };
 
@@ -214,6 +214,8 @@ export function erzeugeJagd(c) {
     J.aktiv = false; J.pflege = false; J.neu = false; J.platzieren = false; J.loeschFrage = null;
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
+    if (J.schalter) { J.schalter.remove(); J.schalter = null; }
+    J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#jreiter').hidden = true;
     if (J.ebene) J.ebene.remove();
   }
 
@@ -357,41 +359,70 @@ export function erzeugeJagd(c) {
       knopf('›', () => c.datumSetzen(tagPlus(S.datum, 1)), 'klein icon'));
   }
 
-  function werkzeugleiste(p) {
-    const fb = (schluessel, text) => {
-      const b = knopf(text, () => {
+  // Kleine Schalter direkt auf der Karte: was wird gezeigt, und (Planer) bearbeiten oder anlegen
+  function kartenSchalter() {
+    if (!J.schalter) {
+      J.schalter = L.control({ position: 'topright' });
+      J.schalter.onAdd = () => {
+        const d = L.DomUtil.create('div', 'kschalter');
+        L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+        return d;
+      };
+      J.schalter.addTo(c.karte());
+    }
+    const d = J.schalter.getContainer(); d.replaceChildren();
+    const fb = (schluessel, text, klasse) => {
+      const b = knopf('', () => {
         J.filter[schluessel] = !J.filter[schluessel];
         try { localStorage.setItem(FILTER_KEY, JSON.stringify(J.filter)); } catch { /* egal */ }
         c.neuZeichnen();
-      }, 'klein ' + (J.filter[schluessel] ? 'pri' : ''));
+      }, 'klein');
+      b.append(el('i', { class: 'sw ' + klasse }), text);
       b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
     };
-    const z = el('div', { class: 'zeile leiste' }, el('span', { class: 'leer' }, 'Karte:'), fb('ansitz', 'Ansitz'), fb('sonst', 'Sonstiges'));
+    d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'));
     if (istPlaner()) {
       const ic = (zeichen, tipp, klick) => { const b = knopf(zeichen, klick, 'klein icon'); b.title = tipp; b.setAttribute('aria-label', tipp); return b; };
-      z.append(el('span', { class: 'abstand' }),
-        ic('✎', 'Einrichtungen bearbeiten oder löschen', () => { J.pflege = true; J.neu = false; J.zu = false; J.meldung = ''; J.sel = null; c.neuZeichnen(); }),
-        ic('＋', 'Neue Einrichtung anlegen', () => { J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; c.neuZeichnen(); }));
+      d.append(el('div', { class: 'kpflege' },
+        ic('✎', 'Einrichtungen bearbeiten oder löschen', () => { J.pflege = true; J.neu = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }),
+        ic('＋', 'Neue Einrichtung anlegen', () => { J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); })));
     }
-    p.append(z);
+  }
+
+  // Umschalter unter der Kopfzeile: immer nur ein Bereich, damit nichts hinter der Karte versteckt ist
+  function reiter() {
+    const liste = [['karte', 'Karte'], ['belegung', 'Belegung'], ['meine', 'Meine']];
+    if (istPlaner()) liste.push(['strecke', 'Strecke']);
+    if (!liste.some(([k]) => k === J.reiter)) J.reiter = 'karte';
+    const nav = document.querySelector('#jreiter'); nav.hidden = false;
+    nav.replaceChildren(...liste.map(([k, text]) => {
+      const offen = k === 'strecke' ? J.antr.filter(x => x.status === 'offen').length : 0;
+      const b = knopf(offen ? `${text} (${offen})` : text, () => {
+        J.reiter = k; J.meldung = ''; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTop = 0;
+      });
+      b.setAttribute('aria-pressed', String(J.reiter === k));
+      return b;
+    }));
+    document.body.dataset.jr = J.reiter;
+    for (const teil of document.querySelectorAll('#jagdbereich [data-reiter]')) teil.hidden = teil.dataset.reiter !== J.reiter;
   }
 
   function zeichnePanel() {
     const p = document.querySelector('#panel'); p.replaceChildren();
     document.querySelector('.kartenbox').classList.toggle('setzen', J.platzieren);
     p.classList.toggle('zu', J.zu); p.classList.toggle('setz', J.platzieren);
-    // Handy: Griff zum Ein- und Ausklappen des unteren Fensters (am Tablet ausgeblendet)
-    const griff = el('button', { class: 'griff', type: 'button', 'aria-label': J.zu ? 'Fenster aufklappen' : 'Fenster zuklappen', 'aria-expanded': String(!J.zu) });
-    griff.addEventListener('click', () => { J.zu = !J.zu; c.neuZeichnen(); });
-    p.append(griff);
+    reiter(); kartenSchalter();
     const modus = istPlaner() && !J.formular && (J.neu || J.pflege);
-    if (!modus) werkzeugleiste(p);
     if (J.meldung) p.append(el('p', { class: 'meldung' }, J.meldung));
     if (modus) { J.neu ? neuPanel(p) : pflegePanel(p); return; }
     if (J.formular) { formular(p); return; }
 
     const e = J.einr.find(x => x.id === J.sel && !x.geloescht);
-    if (!e) return;
+    if (!e) {
+      // Am Handy bleibt das untere Fenster dann ganz weg, am PC steht ein kurzer Hinweis daneben
+      if (!J.meldung) p.append(el('p', { class: 'leer nurpc' }, 'Tippe auf eine Einrichtung in der Karte.'));
+      return;
+    }
     const t = art(e.typ);
     const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'klein icon');
     zu.title = 'Schließen'; zu.setAttribute('aria-label', 'Einrichtung schließen');
@@ -539,7 +570,7 @@ export function erzeugeJagd(c) {
   /* ---------- Listen unter der Karte ---------- */
   const tabelle = (kopf, zeilen) => {
     const t = el('table', { class: 'stack' }, el('thead', {}, el('tr', {}, ...kopf.map(k => el('th', {}, k)))));
-    const tb = el('tbody'); for (const z of zeilen) tb.append(z); t.append(tb);
+    const tb = el('tbody'); for (const z of zeilen) { [...z.children].forEach((td, i) => { if (kopf[i]) td.dataset.l = kopf[i]; }); tb.append(z); } t.append(tb);
     return el('div', { class: 'scroll' }, t);
   };
   const zeile = (...zellen) => el('tr', {}, ...zellen.map((z, i) => (z instanceof Node) ? el('td', {}, z) : el('td', {}, String(z))));
@@ -587,6 +618,8 @@ export function erzeugeJagd(c) {
   }
 
   function zeichneListen() {
+    reiter();
+    const m = document.querySelector('#jmeldung'); m.textContent = J.meldung; m.hidden = !J.meldung || J.reiter === 'karte';
     document.querySelector('#jbelhead').textContent = 'Belegung';
     const bel = document.querySelector('#jbel'); bel.replaceChildren();
     const orte = sichtbar().filter(e => art(e.typ).belegbar)
@@ -594,16 +627,17 @@ export function erzeugeJagd(c) {
     const dat = el('input', { type: 'date', value: S.datum, 'aria-label': 'Jagdtag' });
     dat.addEventListener('change', () => dat.value && c.datumSetzen(dat.value));
     bel.append(el('div', { class: 'zeile datumzeile' },
-      knopf('‹', () => c.datumSetzen(tagPlus(S.datum, -1)), 'klein icon'), el('b', {}, datumKurz(S.datum)),
-      knopf('›', () => c.datumSetzen(tagPlus(S.datum, 1)), 'klein icon'), dat,
-      el('span', { class: 'leer' }, 'Zum Belegen oder Aufheben einfach ins Feld klicken.')));
+      knopf('‹', () => c.datumSetzen(tagPlus(S.datum, -1)), 'klein icon'), dat,
+      knopf('›', () => c.datumSetzen(tagPlus(S.datum, 1)), 'klein icon'),
+      el('span', { class: 'leer' }, 'Feld antippen: belegen oder aufheben.')));
     // Ein Feld pro Ansitz: anklicken = belegen, nochmal anklicken = aufheben
     const feldFuer = (e, slot) => {
       const b = belegung(e, slot), klasse = 'slot ' + (e.gesperrt ? 'belegt' : !b ? 'frei' : b.von_mir ? 'ich' : 'belegt');
-      if (!belegbar(e)) return el('span', { class: klasse + ' still' }, belegtText(e, slot));
+      const text = `${ANSITZ[slot]}: ${belegtText(e, slot)}`;
+      if (!belegbar(e)) return el('span', { class: klasse + ' still' }, text);
       const darf = !b || b.von_mir || pflegen(e);
       const k = el('button', { class: klasse, type: 'button',
-        title: !b ? 'Anklicken zum Belegen' : b.von_mir ? 'Anklicken zum Aufheben' : darf ? 'Fremde Belegung aufheben (Planer)' : 'Belegt' }, belegtText(e, slot));
+        title: !b ? 'Anklicken zum Belegen' : b.von_mir ? 'Anklicken zum Aufheben' : darf ? 'Fremde Belegung aufheben (Planer)' : 'Belegt' }, text);
       if (!darf) k.disabled = true;
       k.addEventListener('click', () => {
         if (!b) return belege(e, slot);
@@ -612,8 +646,9 @@ export function erzeugeJagd(c) {
       });
       return k;
     };
-    bel.append(orte.length ? tabelle(['Einrichtung', 'Bogen', 'Morgen', 'Abend'], orte.map(e =>
-      zeile(`${e.typ} ${e.name}`, c.bogenName(e.bogen_id), feldFuer(e, 'morgen'), feldFuer(e, 'abend'))))
+    bel.append(orte.length ? el('div', { class: 'msgs' }, ...orte.map(e => el('div', { class: 'msg beleg' },
+      el('b', {}, `${e.typ} ${e.name}`, ...(istAdmin() ? [el('span', { class: 'leer' }, ` · ${c.bogenName(e.bogen_id)}`)] : [])),
+      el('div', { class: 'acts zwei' }, feldFuer(e, 'morgen'), feldFuer(e, 'abend')))))
       : el('p', { class: 'leer' }, 'Noch keine Ansitzeinrichtungen angelegt.'));
 
     const meine = J.abs.filter(a => a.erleger_id === api.meineId());
@@ -621,7 +656,7 @@ export function erzeugeJagd(c) {
     mine.append(meine.length ? tabelle(abschussKopf(false), meine.map(a => abschussZeile(a, false, (x, antrag) => {
       if (antrag && antrag.status === 'offen') return [];
       return [knopf('Änderung beantragen', () => {
-        J.formular = { art: 'antrag', abschuss: x, werte: { ...x } }; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' });
+        J.formular = { art: 'antrag', abschuss: x, werte: { ...x } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' });
       })];
     }))) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
 
@@ -661,7 +696,7 @@ export function erzeugeJagd(c) {
         el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));
       if (!l.length) plan.append(el('p', { class: 'leer' }, 'Noch keine Abschüsse.'));
       else plan.append(tabelle(abschussKopf(true), l.map(a => abschussZeile(a, true, x => [
-        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' }); }),
+        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' }); }),
         knopf('Löschen', () => {
           if (!confirm('Diesen Abschuss wirklich löschen?')) return;
           aktion(async () => { await api.loeschen('abschuesse', `id=eq.${x.id}`); }, 'Abschuss gelöscht.');

@@ -1,7 +1,6 @@
 // Kitzsuche unter der Karte: Tagesübersicht und WhatsApp-Nachrichten (nur wa.me-Links, gesendet wird von Hand).
 // Jeder sieht hier nur seinen eigenen Bogen, der Admin alles.
 import * as api from './api.js';
-import { ortLink } from './kitz.js';
 import { karteZeigen } from './flaechenkarte.js';
 
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
@@ -92,20 +91,18 @@ export function erzeugeBericht(c) {
       const zeilen = [`Hallo ${l.name}, Stand Kitzsuche ${datumText(S.datum)}${admin() ? '' : ' (Revierbogen ' + c.bogenName(meinBogen) + ')'}:`];
       // Reihenfolge: erst die Kitz-Flächen (Vorrang beim Mähen), dann mähbar, zuletzt noch nicht abgesucht
       if (kitzFlaechen.length) zeilen.push([`🦌 Kitz gefunden – bitte zuerst mähen und kurz melden, damit wir das Kitz wieder freilassen können:`,
-        ...kitzFlaechen.map(f => [bez(f), ...kitz.orteAuf(f).map(o => `📍 Kitzbox: ${ortLink(o)}`)].join('\n'))].join('\n'));
+        ...kitzFlaechen.map(bez)].join('\n'));
       if (fertig.length) zeilen.push(`✅ Abgesucht, mähbar: ${fertig.map(bez).join(', ')}`);
       if (offen.length) zeilen.push(`⛔ Noch nicht abgesucht, bitte noch nicht mähen: ${offen.map(bez).join(', ')}`);
       const karte = nachricht(`An ${l.name}${l.handy ? '' : ' (keine Nummer, Kontakt in WhatsApp wählen)'}`, l.handy, zeilen.join('\n\n'));
       if (offen.length) karte.insertBefore(el('p', { class: 'leer' }, `Noch ${offen.length} von ${seine.length} Flächen offen.`), karte.querySelector('.acts'));
-      if (kitzFlaechen.length) {
-        const bild = el('button', { class: 'btn', type: 'button' }, '🗺 Flächenkarte');
-        bild.addEventListener('click', () => karteZeigen(el, {
-          titel: `Kitzsuche ${datumText(S.datum)}`, unter: l.name,
-          flaechen: seine.map(f => ({ f, art: kitz.kitzeAuf(f) ? 'kitz' : plan.get(f.id).abgesucht_am ? 'fertig' : 'offen' })),
-          orte: kitzFlaechen.flatMap(f => kitz.orteAuf(f)),
-        }, `flaechenkarte-${S.datum}.jpg`));
-        karte.querySelector('.acts').append(bild);
-      }
+      const bild = el('button', { class: 'btn', type: 'button' }, '🗺 Flächenkarte');
+      bild.addEventListener('click', () => karteZeigen(el, {
+        titel: `Kitzsuche ${datumText(S.datum)}`, unter: l.name,
+        flaechen: seine.map(f => ({ f, art: kitz.kitzeAuf(f) ? 'kitz' : plan.get(f.id).abgesucht_am ? 'fertig' : 'offen' })),
+        orte: kitzFlaechen.flatMap(f => kitz.orteAuf(f)),
+      }, `flaechenkarte-${S.datum}.jpg`));
+      karte.querySelector('.acts').append(bild);
       karten.push(karte);
     }
     // An den Planer des anderen Bogens: dort sind Flächen eingeplant

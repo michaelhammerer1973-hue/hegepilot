@@ -49,16 +49,16 @@ export async function zeichneFlaechenkarte({ titel, unter, flaechen, orte }) {
     for (const teil of teile) for (const ring of teil) { ring.forEach(([a, b], i) => { const p = px(merc(a, b)); if (i) g.lineTo(...p); else g.moveTo(...p); }); g.closePath(); }
     g.fillStyle = FARBEN[art]; g.globalAlpha = art === 'kitz' ? 0.45 : art === 'fertig' ? 0.3 : 0.15; g.fill('evenodd');
     g.globalAlpha = 1; g.strokeStyle = FARBEN[art]; g.lineWidth = art === 'kitz' ? 8 : 4; g.setLineDash(art === 'offen' ? [14, 10] : []); g.stroke(); g.setLineDash([]);
+    if (art !== 'kitz') continue;
     const alle = teile[0][0].map(([a, b]) => px(merc(a, b)));
     const cx = (Math.min(...alle.map(p => p[0])) + Math.max(...alle.map(p => p[0]))) / 2;
     const cy = (Math.min(...alle.map(p => p[1])) + Math.max(...alle.map(p => p[1]))) / 2;
     g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 7; g.strokeStyle = '#000b'; g.fillStyle = '#fff';
-    const text = `${art === 'kitz' ? 'KITZ · ' : ''}Fs. ${f.nummer}`;
-    // Beschriftung auch bei angeschnittenen Flächen ganz im Bild halten
-    const halb = g.measureText(text).width / 2 + 10;
+    // Nur „KITZ“, keine Feldstücksnummern; auch bei angeschnittenen Flächen ganz im Bild halten
+    const halb = g.measureText('KITZ').width / 2 + 10;
     const tx = Math.min(Math.max(cx, halb), B - halb), ty = Math.min(Math.max(cy, KOPF + 26), H - FUSS - 26);
-    g.strokeText(text, tx, ty); g.fillText(text, tx, ty);
+    g.strokeText('KITZ', tx, ty); g.fillText('KITZ', tx, ty);
   }
   g.font = '56px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
   for (const o of orte) g.fillText('📍', ...px(merc(o.lng, o.lat)));
