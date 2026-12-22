@@ -1,4 +1,5 @@
 // HegePilot – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
+import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import { kartenwahl } from './karten.js';
@@ -181,6 +182,41 @@ function reviermitte() {
   return g.isValid() ? g.getCenter() : null;
 }
 
+// Export der Flächen für die Drohne: Symbol oben rechts (unten verdeckt es am Handy das untere Fenster), nur Admin Revierbogen und Revieradmin
+let exportKnopf = null;
+function zeichneExportKnopf() {
+  const zeigen = S.ansicht === 'kitz' && S.feldstuecke.length > 0 && !!(adminModus() || bogenAdminVon());
+  if (!zeigen) { if (exportKnopf) { exportKnopf.remove(); exportKnopf = null; } return; }
+  if (exportKnopf) return;
+  exportKnopf = L.control({ position: 'topright' });
+  exportKnopf.onAdd = () => {
+    const box = L.DomUtil.create('div', 'kexport');
+    L.DomEvent.disableClickPropagation(box);
+    const b = el('button', { class: 'btn', type: 'button', title: 'Flächen für die Drohne exportieren', 'aria-label': 'Flächen für die Drohne exportieren' });
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>';
+    b.addEventListener('click', exportieren);
+    box.append(b);
+    return box;
+  };
+  exportKnopf.addTo(karte);
+}
+function exportieren() {
+  // Der Admin Revierbogen bekommt nur seinen Bogen, der Revieradmin das ganze Revier
+  const bogen = adminModus() ? null : bogenAdminVon();
+  const meine = S.feldstuecke.filter(f => !bogen || f.bogen_id === bogen);
+  const wahl = meine.find(f => f.id === kitz.gewaehlt());
+  const tag = new Date(S.datum + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  oeffneExport(el, {
+    datum: S.datum,
+    landwirtName: id => (S.landwirte.find(l => l.id === id) || {}).name || '',
+    gruppen: [
+      ...(wahl ? [{ titel: 'Nur die angetippte Fläche', kurz: wahl.name || 'Flaeche', flaechen: [wahl] }] : []),
+      { titel: `Geplante am ${tag}`, kurz: 'Plan', flaechen: meine.filter(f => kitz.plan().has(f.id)) },
+      { titel: bogen ? `Alle im Revierbogen ${bogenName(bogen)}` : 'Alle im Revier', kurz: bogen ? bogenName(bogen) : 'Revier', flaechen: meine },
+    ],
+  });
+}
+
 function zeichneKarte() {
   if (!karte) {
     karte = L.map('karte', { zoomControl: true, maxZoom: 20 }).setView([48.1, 10.16], 13);
@@ -192,6 +228,7 @@ function zeichneKarte() {
   }
   if (kartenEbenen) kartenEbenen.remove();
   kartenEbenen = L.featureGroup().addTo(karte);
+  zeichneExportKnopf();
   for (const b of boegenGeordnet()) {
     const layer = L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 4, fillOpacity: 0.03 } });
     // In der Jagd-Ansicht stehen die Bogennamen nur in der Legende, sonst verdecken sie die Einrichtungen

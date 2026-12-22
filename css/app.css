@@ -459,3 +459,6 @@ body.jzansicht .inhalt{display:none}
 .jz-wann{font-weight:700;margin:8px 0 2px}
 .juhr-kopf .zu-x:focus{outline:3px solid var(--gelb);outline-offset:2px}
 @media (max-width:700px){.leaflet-bottom.leaflet-left .kwahl{margin-bottom:42px}}
+.kexport .btn{background:var(--card);color:var(--ink);min-width:44px;min-height:44px;justify-content:center;box-shadow:0 1px 5px #0006}
+.feedback .btn.breit{width:100%;justify-content:center;margin:4px 0}
+.feedback .btn.breit:disabled{opacity:.45}

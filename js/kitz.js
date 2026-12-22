@@ -475,5 +475,5 @@ export function erzeugeKitz(c) {
     p.append(tool);
   }
 
-  return { laden, kitzeAuf, orteAuf, plan: () => K.plan, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.gemeldet = []; K.zeige = null; } };
+  return { laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.gemeldet = []; K.zeige = null; } };
 }
