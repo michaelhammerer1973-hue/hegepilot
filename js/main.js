@@ -7,6 +7,7 @@ import { erzeugeBericht } from './bericht.js';
 import { erzeugeFeedback } from './feedback.js';
 import { erzeugeStatistik } from './statistik.js';
 import { erzeugeKasse } from './kasse.js';
+import { erzeugeUvv } from './uvv.js';
 import { erzeugeZeichner } from './zeichnen.js';
 import { erzeugeFlaechen } from './flaechen.js';
 import { erzeugeVerwaltung } from './verwalten.js';
@@ -113,7 +114,8 @@ async function ladeRevier() {
 /* ---------- Anzeige ---------- */
 function verfuegbareAnsichten() {
   const admin = adminModus();
-  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'), kasse: admin || S.rollen.some(r => r.revier_id === S.revierId) };
+  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'), kasse: admin || S.rollen.some(r => r.revier_id === S.revierId),
+    uvv: admin || !!meineRolle('jagd') || !!bogenAdminVon() };
 }
 
 function rollenText() {
@@ -129,6 +131,7 @@ function rollenText() {
 function zeichneKopf() {
   document.body.classList.toggle('am', adminModus());
   document.body.classList.toggle('kassenansicht', S.ansicht === 'kasse');
+  document.body.classList.toggle('uvvansicht', S.ansicht === 'uvv');
   document.body.classList.toggle('blatt', S.reviere.length > 0);
   // Revierwechsel steht unter „Revier verwalten“; wer das nicht darf und in zwei Revieren ist, wählt hier im Benutzermenü
   const r = S.reviere.length > 1 && !(adminModus() || bogenAdminVon());
@@ -247,6 +250,8 @@ function importFeld() {
 function zeichneListen() {
   $('#kassebereich').hidden = S.ansicht !== 'kasse';
   if (S.ansicht === 'kasse') kasse.zeichne($('#kassebereich'));
+  $('#uvvbereich').hidden = S.ansicht !== 'uvv';
+  if (S.ansicht === 'uvv') uvv.zeichne($('#uvvbereich'));
   const j = S.ansicht === 'jagd' && S.reviere.length > 0;
   $('#jagdbereich').hidden = !j;
   if (j) jagd.zeichneListen();
@@ -261,7 +266,7 @@ function zeichneListen() {
 
 function zeichneAlles() {
   zeichneKopf();
-  if (S.ansicht !== 'kasse') { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
+  if (S.ansicht !== 'kasse' && S.ansicht !== 'uvv') { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
   zeichneListen();
 }
 
@@ -274,6 +279,7 @@ async function wechsleAnsicht(neu) {
   try { localStorage.setItem('hegewerk.ansicht', neu); } catch { /* egal */ }
   if (neu === 'jagd') { await jagd.laden(); if (karte) jagd.aktivieren(); }
   else if (neu === 'kasse') await kasse.laden();
+  else if (neu === 'uvv') await uvv.laden();
   else await kitz.laden();
   zeichneAlles();
 }
@@ -357,7 +363,8 @@ const kitz = erzeugeKitz({
 const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
 const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
-const ansichtLaden = () => (S.ansicht === 'jagd' ? jagd : S.ansicht === 'kasse' ? kasse : kitz).laden();
+const ansichtLaden = () => ({ jagd, kasse, uvv }[S.ansicht] || kitz).laden();
+const uvv = erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
 const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
@@ -402,8 +409,9 @@ async function start() {
   $('#anmeldung').hidden = true; $('#app').hidden = false;
   passeKarteAn = true;
   zeichneAlles();
-  if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else if (S.ansicht === 'kasse') await kasse.laden(); else await kitz.laden();
+  if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await ansichtLaden();
   zeichneAlles();
+  uvv.erinnern(() => wechsleAnsicht('uvv'));
 }
 
 const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldung());

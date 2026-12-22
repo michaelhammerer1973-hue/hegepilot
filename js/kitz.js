@@ -13,7 +13,10 @@ function symbol(pfad) {
   p.setAttribute('d', pfad); svg.append(p);
   return svg;
 }
+const FREI = 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5zM12 15v2';   // offenes Schloss: freilassen
 const MARKE = '#e64980';   // Flächen des gewählten Landwirts
+// Stecknadel der Kitzbox: roter Kopf = Kitz liegt in der Box, grüner Kopf = freigelassen
+const nadel = frei => `<svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><path d="M17 20V38" stroke="#495057" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="12" r="10" fill="${frei ? '#2f9e44' : '#e03131'}" stroke="#fff" stroke-width="2"/></svg>`;
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 // Kartenlink zu einem Kitzbox-Standort: öffnet auf jedem Handy die Karten-App zum Hinfinden
@@ -104,6 +107,11 @@ export function erzeugeKitz(c) {
 
   /* ---------- Kitzbox-Standorte ---------- */
   const orteAuf = f => { const p = K.plan.get(f.id); return (p && K.orte.get(p.id)) || []; };
+  // Kitz aus der Box freigelassen: die Stecknadel bleibt, ihr Kopf wird grün. Am Stand der Fläche ändert sich nichts.
+  const freilassen = (o, frei) => {
+    if (frei && !confirm('Kitz aus dieser Box freigelassen? Die Stecknadel wird dann für alle grün.')) return;
+    aktion(() => api.aufrufen('kitz_freilassen', { p_standort: o.id, p_frei: frei }));
+  };
   function speichereOrt(planId, lat, lng, zusatz = '') {
     K.setzOrt = null; K.zu = false;
     return aktion(async () => {
@@ -132,10 +140,13 @@ export function erzeugeKitz(c) {
     } catch { /* abgebrochen */ }
   }
   function ortLinks(f, o) {
+    if (o.freigelassen_am) return [el('span', {}, `✓ freigelassen ${uhr(o.freigelassen_am)} Uhr · ${o.freigelassen_name || ''}`), knopf('Zurücknehmen', () => freilassen(o, false), 'klein')];
     const hin = el('a', { class: 'btn symbol hin', href: ortLink(o), target: '_blank', rel: 'noopener', 'aria-label': 'Hinfinden', title: 'Hinfinden' }, symbol(HIN));
     const teilen = el('button', { class: 'btn symbol', type: 'button', 'aria-label': 'Teilen', title: 'Teilen' }, symbol(TEILEN));
     teilen.addEventListener('click', () => teileOrt(f, o, teilen));
-    return [hin, teilen];
+    const frei = el('button', { class: 'btn symbol', type: 'button', 'aria-label': 'Kitz freilassen', title: 'Kitz freilassen' }, symbol(FREI));
+    frei.addEventListener('click', () => freilassen(o, true));
+    return [hin, teilen, frei];
   }
   function ortKasten(p, f, plan) {
     const liste = K.orte.get(plan.id) || [];
@@ -198,7 +209,7 @@ export function erzeugeKitz(c) {
       L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
     }
     orteAuf(f).forEach((o, i) => {
-      const icon = L.divIcon({ className: 'kboxicon', iconSize: [34, 40], iconAnchor: [17, 38], html: '📍' });
+      const icon = L.divIcon({ className: 'kboxicon', iconSize: [34, 40], iconAnchor: [17, 38], html: nadel(o.freigelassen_am) });
       const titel = `Kitzbox ${i + 1}`;
       const unten = window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20;
       L.marker([o.lat, o.lng], { icon, title: titel })

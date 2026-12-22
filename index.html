@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HegePilot">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=30">
+<link rel="stylesheet" href="css/app.css?v=31">
 </head>
 <body>
 
@@ -40,6 +40,7 @@
           <button class="tab" data-ansicht="kitz">Kitzsuche</button>
           <button class="tab" data-ansicht="jagd">Jagd</button>
           <button class="tab" data-ansicht="kasse">€ Kasse</button>
+          <button class="tab" data-ansicht="uvv">UVV</button>
         </div>
       </div>
       <img class="kopflogo" src="icons/logo-kopf.png?v=4" width="911" height="192" alt="HegePilot – Kitzrettung &amp; Revier">
@@ -89,6 +90,8 @@
 
   <section id="kassebereich" class="bereich" hidden></section>
 
+  <section id="uvvbereich" class="bereich uvv" hidden></section>
+
   <section id="jagdbereich" class="bereich" hidden>
     <h2 id="jbelhead">Belegung</h2>
     <div id="jbel"></div>
@@ -103,6 +106,6 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script type="module" src="js/main.js?v=30"></script>
+<script type="module" src="js/main.js?v=31"></script>
 </body>
 </html>

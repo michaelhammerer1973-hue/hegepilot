@@ -327,3 +327,22 @@ html,body{overscroll-behavior-y:none}
 .nurhandy{display:none}
 @media(max-width:880px){.nurhandy{display:inline-flex}}
 .btn.symbol{justify-content:center;min-width:56px;text-decoration:none}
+/* UVV */
+body.uvvansicht .inhalt{display:none}
+.uvv .msg.gesperrt{border-color:var(--kitz);border-width:2px}
+.uvv .status{margin:0}
+.uvv ul{margin:0;padding-left:18px}.uvv li{margin:4px 0}
+.uvv .zeile input[type=text]{flex:1;min-width:0}
+.badge.gesperrt,.jm.gesperrt{background:#495057!important;color:#fff}
+.uvv .msgs{margin-bottom:22px}.uvv .tool{max-width:640px;margin-bottom:12px}
+#druck{display:none}
+@media print{
+  body>*:not(#druck){display:none!important}
+  html,body{height:auto;overflow:visible;background:#fff;color:#000}
+  #druck{display:block;font:12px/1.4 system-ui,sans-serif}
+  #druck section{break-after:page}#druck section:last-child{break-after:auto}
+  #druck table{width:100%;border-collapse:collapse}#druck th,#druck td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
+  #druck .unterschrift{margin-top:40px}
+}
+.uvv .chk{align-items:flex-start;font-weight:400}.uvv .chk input{flex:none}
+.ortpopup .acts:has(>span){flex-direction:column;align-items:stretch}

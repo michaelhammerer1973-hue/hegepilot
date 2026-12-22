@@ -67,7 +67,7 @@ export function erzeugeJagd(c) {
   const istAdmin = () => c.adminModus();
   const istPlaner = () => istAdmin() || (rolle() && rolle().rolle === 'planer');
   const eigen = e => istAdmin() || e.bogen_id === meinBogen();
-  const belegbar = e => art(e.typ).belegbar && !e.geloescht && eigen(e) && (istAdmin() || !!rolle());
+  const belegbar = e => art(e.typ).belegbar && !e.geloescht && !e.gesperrt && eigen(e) && (istAdmin() || !!rolle());
   const pflegen = e => istAdmin() || (rolle() && rolle().rolle === 'planer' && e.bogen_id === meinBogen());
   const sichtbar = () => J.einr.filter(e => !e.geloescht);
   // Auf der Karte: nach Ein-/Ausblenden gefiltert (im Pflegemodus immer alles)
@@ -75,6 +75,7 @@ export function erzeugeJagd(c) {
   const einrName = id => (J.einr.find(e => e.id === id) || { name: '(unbekannt)' }).name;
   const belegung = (e, slot) => J.bel.find(b => b.einrichtung_id === e.id && b.ansitz === slot);
   const belegtText = (e, slot) => {
+    if (e.gesperrt) return 'gesperrt';
     const b = belegung(e, slot);
     return !b ? 'frei' : b.von_mir ? 'belegt von dir' : b.name ? 'belegt von ' + b.name : 'belegt';
   };
@@ -119,13 +120,13 @@ export function erzeugeJagd(c) {
     const f1 = b => (!b ? FARBE.frei : b.von_mir ? FARBE.ich : FARBE.belegt);
     const [fm, fa] = [f1(belegung(e, 'morgen')), f1(belegung(e, 'abend'))];
     // linke Hälfte = Morgen, rechte = Abend
-    const farbe = !t.belegbar ? FARBE.futter : fm === fa ? fm : `linear-gradient(90deg, ${fm} 50%, ${fa} 50%)`;
+    const farbe = !t.belegbar ? FARBE.futter : e.gesperrt ? '#495057' : fm === fa ? fm : `linear-gradient(90deg, ${fm} 50%, ${fa} 50%)`;
     const rand = J.sel === e.id ? '#14201a' : '#fff';
     const stil = `background:${farbe};border:${J.sel === e.id ? 4 : 2}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
     const beweglich = J.pflege && pflegen(e);
     const icon = L.divIcon({
       className: 'jicon', iconSize: [44, 44], iconAnchor: [22, 22],
-      html: `<div class="jm ${t.belegbar ? '' : 'rund'}${beweglich ? ' beweglich' : ''}" style="${stil}">${t.kurz}</div><div class="jl">${esc(e.name)}</div>`,
+      html: `<div class="jm ${e.gesperrt ? 'gesperrt ' : ''}${t.belegbar ? '' : 'rund'}${beweglich ? ' beweglich' : ''}" style="${stil}">${e.gesperrt ? '✕' : t.kurz}</div><div class="jl">${esc(e.name)}</div>`,
     });
     const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich });
     m.on('click', () => {
@@ -397,6 +398,7 @@ export function erzeugeJagd(c) {
     p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, e.name),
       el('p', { class: 'status' }, `${e.typ} · Revierbogen ${c.bogenName(e.bogen_id)}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), zu));
     if (!t.belegbar) return;
+    if (e.gesperrt) { p.append(el('p', { class: 'meldung' }, `Gesperrt (UVV) – darf nicht besetzt werden.${e.sperrgrund ? ' ' + e.sperrgrund : ''}`)); return; }
     p.append(datumZeile());
     for (const slot of ['morgen', 'abend']) {
       const b = belegung(e, slot);
@@ -597,7 +599,7 @@ export function erzeugeJagd(c) {
       el('span', { class: 'leer' }, 'Zum Belegen oder Aufheben einfach ins Feld klicken.')));
     // Ein Feld pro Ansitz: anklicken = belegen, nochmal anklicken = aufheben
     const feldFuer = (e, slot) => {
-      const b = belegung(e, slot), klasse = 'slot ' + (!b ? 'frei' : b.von_mir ? 'ich' : 'belegt');
+      const b = belegung(e, slot), klasse = 'slot ' + (e.gesperrt ? 'belegt' : !b ? 'frei' : b.von_mir ? 'ich' : 'belegt');
       if (!belegbar(e)) return el('span', { class: klasse + ' still' }, belegtText(e, slot));
       const darf = !b || b.von_mir || pflegen(e);
       const k = el('button', { class: klasse, type: 'button',
