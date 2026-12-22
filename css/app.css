@@ -305,3 +305,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .marke{display:flex;gap:8px;align-items:center;width:100%;font-weight:600}.marke span{flex:1;min-width:0}
 /* Handy: bei gewählter Fläche nur die Aktionsknöpfe oben, Zusammenfassung und Markierung ausblenden */
 @media(max-width:880px){.panel.feld:not(.zu)>.leiste{display:none}}
+/* Kopfzeile bleibt beim Verschieben immer oben; kein Nachfedern, das sie mit wegzieht */
+header{position:sticky;top:0;z-index:1300}
+html,body{overscroll-behavior-y:none}
+.lwfeld{scroll-margin-top:140px}
