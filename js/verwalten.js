@@ -18,7 +18,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, wechsleRevier, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], meldung: '', link: null, offen: null, landwirt: null, suche: '' };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -39,11 +39,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   const feld = (name, node) => el('label', { class: 'feld' }, name, node);
 
   async function laden() {
-    [V.mitglieder, V.einladungen, V.konten] = await Promise.all([
+    [V.mitglieder, V.einladungen, V.konten, V.archiv] = await Promise.all([
       api.aufrufen('mitglieder', { p_revier: S.revierId }),
       api.abfragen('einladungen', `revier_id=eq.${S.revierId}&eingeloest_am=is.null&revier_admin=is.false&order=erstellt_am.desc`
         + '&select=id,name,bogen_id,kitz_rolle,team_id,jagd_rolle,revier_admin,gueltig_bis,landwirt_id'),
       api.aufrufen('landwirt_konten', { p_revier: S.revierId }),
+      api.aufrufen('archiv_liste', { p_revier: S.revierId }).catch(() => []),
     ]);
   }
   async function aktion(fn, erfolg = '') {
@@ -110,7 +111,14 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
       if (!gesperrt && meineBoegen().length) {
         const auf = knopf(V.offen === p.id ? 'Schließen' : 'Rechte ändern', () => { V.offen = V.offen === p.id ? null : p.id; zeichne(); }, 'klein');
-        karte.append(el('div', { class: 'acts' }, auf));
+        const acts = el('div', { class: 'acts' }, auf);
+        // Sich selbst und Revieradmins kann man nicht archivieren
+        if (p.id !== api.meineId() && !p.revierAdmin) acts.append(knopf('Archivieren und Rechte entziehen', () => {
+          const nur = admin() ? '' : ' in deinem Revierbogen';
+          if (!confirm(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`)) return;
+          aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
+        }, 'klein gefahr'));
+        karte.append(acts);
       }
       if (V.offen === p.id) {
         const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd, team: w.team }; }, [...p.boegen.keys()][0]);
@@ -119,6 +127,22 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       }
       ziel.append(karte);
     }
+    archiv(ziel);
+  }
+
+  function archiv(ziel) {
+    if (!V.archiv.length) return;
+    const d = el('details', { class: 'mehr' }, el('summary', {}, `Archiv (${V.archiv.length})`));
+    d.open = V.archivOffen;
+    d.addEventListener('toggle', () => { V.archivOffen = d.open; });
+    for (const a of V.archiv) {
+      const team = (S.teams.find(t => t.id === a.team_id) || {}).name;
+      d.append(el('div', { class: 'msg' }, el('b', {}, a.name),
+        el('div', {}, `${bogenName(a.bogen_id)}: ${rolleText({ kitz_rolle: a.kitz_rolle, jagd_rolle: a.jagd_rolle, team })}`),
+        el('div', { class: 'leer' }, `Archiviert am ${new Date(a.archiviert_am).toLocaleDateString('de-DE')} von ${a.archiviert_von_name || 'unbekannt'}`),
+        el('div', { class: 'acts' }, knopf('Zurückholen', () => aktion(() => api.aufrufen('mitglied_zurueckholen', { p_revier: S.revierId, p_benutzer: a.benutzer_id, p_bogen: a.bogen_id }), `${a.name} hat wieder die früheren Rechte.`), 'klein'))));
+    }
+    ziel.append(d);
   }
 
   /* ---------- Einladen ---------- */
