@@ -47,7 +47,7 @@ async function refresh() {
     const t = await call('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: session.refresh_token }, auth: false });
     saveSession(fromToken(t));
   } catch (e) {
-    if (!e.offline) saveSession(null);   // Sitzung abgelaufen oder widerrufen
+    if (!e.offline) { saveSession(null); vergissDaten(); }   // Sitzung abgelaufen oder widerrufen
     throw e;
   }
 }
@@ -102,16 +102,50 @@ export async function registrieren(email, passwort) {
 export function abmelden() {
   const tok = session && session.access_token;
   saveSession(null);
+  vergissDaten();
   if (tok) fetch(SUPABASE_URL + '/auth/v1/logout', {
     method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + tok },
   }).catch(() => {});
 }
 
+/* ---------- Zuletzt geladener Stand, für die Zeit ohne Netz ---------- */
+const MERKER = 'hegepilot-daten';
+// Funktionen, die nur lesen; ihre Antworten werden ebenfalls gemerkt
+const NUR_LESEN = ['belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'mitglieder'];
+const kann = () => typeof caches !== 'undefined';
+const vergissDaten = () => { if (kann()) caches.delete(MERKER).catch(() => {}); };
+
+async function gemerkt(schluessel, holen) {
+  const adresse = 'https://merker.invalid/' + encodeURIComponent((session && session.user.id) + ' ' + schluessel);
+  try {
+    const daten = await holen();
+    if (kann()) {
+      // Bewusst ohne Warten: das Merken darf nichts bremsen
+      caches.open(MERKER).then(c => c.put(adresse, new Response(JSON.stringify({ um: Date.now(), daten })))).catch(() => {});
+      window.dispatchEvent(new CustomEvent('hp-netz'));
+    }
+    return daten;
+  } catch (e) {
+    if (!e.offline || !kann()) throw e;
+    const treffer = await caches.open(MERKER).then(c => c.match(adresse)).catch(() => null);
+    if (!treffer) throw e;
+    const { um, daten } = await treffer.json();
+    window.dispatchEvent(new CustomEvent('hp-stand', { detail: um }));
+    return daten;
+  }
+}
+
 // Lesen: abfragen('feldstuecke', 'revier_id=eq.1&select=*&order=nummer')
-export const abfragen = (tabelle, query = '') => authed('GET', `/rest/v1/${tabelle}${query ? '?' + query : ''}`);
+export const abfragen = (tabelle, query = '') => {
+  const pfad = `/rest/v1/${tabelle}${query ? '?' + query : ''}`;
+  return gemerkt(pfad, () => authed('GET', pfad));
+};
 
 // Datenbankfunktion aufrufen (Planen, Absuchen, Belegen ...)
-export const aufrufen = (funktion, parameter = {}) => authed('POST', `/rest/v1/rpc/${funktion}`, parameter);
+export const aufrufen = (funktion, parameter = {}) => {
+  const holen = () => authed('POST', `/rest/v1/rpc/${funktion}`, parameter);
+  return NUR_LESEN.includes(funktion) ? gemerkt(funktion + JSON.stringify(parameter), holen) : holen();
+};
 
 // Schreiben. Antwort ist die Liste der betroffenen Zeilen (leer = nichts geändert, z. B. nicht erlaubt).
 const ZEILEN = { Prefer: 'return=representation' };

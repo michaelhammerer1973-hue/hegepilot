@@ -1,4 +1,5 @@
 // HegePilot – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
+import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
 import { importKasten } from './ibalis.js';
@@ -173,10 +174,7 @@ function zeichneKopf() {
 function zeichneKarte() {
   if (!karte) {
     karte = L.map('karte', { zoomControl: true, maxZoom: 20 }).setView([48.1, 10.16], 13);
-    L.tileLayer.wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20', {
-      layers: 'by_dop20c', format: 'image/jpeg', version: '1.3.0', tileSize: 512, zoomOffset: -1,
-      maxZoom: 20, attribution: 'Luftbild © Bayerische Vermessungsverwaltung (CC BY 4.0)',
-    }).addTo(karte);
+    kartenwahl(karte);
     karte.on('click', ev => {
       if (zeichner.aktiv()) return zeichner.punkt(ev.latlng);
       if (S.ansicht === 'kitz') kitz.kartenklick(ev);
@@ -349,8 +347,16 @@ $('#usrknopf').addEventListener('click', ev => { ev.stopPropagation(); usrToggle
 document.addEventListener('click', ev => { if (!ev.target.closest('.usermenu')) usrToggle(false); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') usrToggle(false); });
 
-window.addEventListener('offline', () => zeigeHinweis('Kein Netz – Kitzsuche-Markierungen werden später übertragen.'));
+// Ohne Netz zeigt die App den zuletzt geladenen Stand; ändern lässt sich dann nichts
+let standHinweis = false;
+window.addEventListener('hp-stand', ev => {
+  standHinweis = true;
+  zeigeHinweis(`Kein Netz – Stand von ${new Date(ev.detail).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr. Ändern geht erst wieder mit Netz.`);
+});
+window.addEventListener('hp-netz', () => { if (standHinweis) { standHinweis = false; zeigeHinweis(''); } });
+window.addEventListener('offline', () => zeigeHinweis('Kein Netz – du siehst den zuletzt geladenen Stand.'));
 window.addEventListener('online', () => zeigeHinweis(''));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 const jagd = erzeugeJagd({
   S, el, karte: () => karte, meineRolle, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,

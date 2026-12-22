@@ -1,5 +1,6 @@
 // Ansicht für Landwirte: nur die eigenen Flächen mit Stand, und Mähtage melden.
 // Die Datenbank liefert nichts anderes und prüft jede Meldung.
+import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import { ortLink } from './kitz.js';
 
@@ -79,10 +80,7 @@ function waehle(id) {
 function zeichneKarte() {
   if (!karte) {
     karte = L.map('karte', { maxZoom: 20 }).setView([48.1, 10.16], 13);
-    L.tileLayer.wms('https://geoservices.bayern.de/od/wms/dop/v1/dop20', {
-      layers: 'by_dop20c', format: 'image/jpeg', version: '1.3.0', tileSize: 512, zoomOffset: -1,
-      maxZoom: 20, attribution: 'Luftbild © Bayerische Vermessungsverwaltung (CC BY 4.0)',
-    }).addTo(karte);
+    kartenwahl(karte);
   }
   if (ebene) ebene.remove();
   ebene = L.featureGroup().addTo(karte);

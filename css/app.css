@@ -68,8 +68,8 @@ header input[type=date]{background:#fff;color:#14201a;border-color:#fff}
 /* Jagd: Karten-Symbole */
 .jicon{background:none;border:none}
 /* sichtbares Zeichen klein, die Tippfläche bleibt 44 px */
-.jm{width:26px;height:26px;margin:9px;border-radius:6px;color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 1px 4px #0006}
-.jm.rund{border-radius:50%;width:24px;height:24px;margin:10px;font-size:11px}
+.jm{width:16px;height:16px;margin:14px 14px 10px;border-radius:3px;color:#fff;font-weight:700;font-size:10px;line-height:1;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 1px 4px #0006}
+.jm.rund{border-radius:50%}
 .jl{position:absolute;left:50%;top:34px;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
 
 /* Seitenleiste und Formulare */
@@ -112,7 +112,7 @@ td .btn{min-height:36px;padding:4px 10px;margin:2px 4px 2px 0}
 .pflegezeile.gewaehlt{background:light-dark(#fff6d6,#3a3418)}
 .pflegezeile input[type=text]{flex:1 1 0;min-width:0;padding:6px 8px;min-height:36px}
 .pflegezeile .frage{flex:1;text-align:right}
-.badge{width:30px;height:30px;border-radius:7px;background:#2f9e44;color:#fff;font-weight:700;font-size:12px;display:inline-grid;place-items:center;flex:none}
+.badge{width:16px;height:16px;border-radius:3px;background:#2f9e44;color:#fff;font-weight:700;font-size:12px;display:inline-grid;place-items:center;flex:none}
 .badge.rund{border-radius:50%;background:#8d6e63}
 .chk.mini{display:inline-flex;align-items:center;gap:3px;font-size:12px;flex:none;margin:0}
 .btn.klein{min-height:36px;padding:4px 10px;font-size:14px;flex:none}
@@ -382,3 +382,9 @@ body[data-jr]:not([data-jr=karte]) .inhalt{display:none}
   #jagdbereich table.stack td[data-l]{display:flex;justify-content:space-between;gap:12px;text-align:right}
   #jagdbereich table.stack td[data-l]::before{content:attr(data-l);color:var(--muted,#6b7a70);text-align:left}
 }
+.kwahl{display:flex;align-items:flex-start;gap:6px}
+.kwahl button{background:var(--card);color:var(--ink);border:0;border-radius:8px;min-width:44px;min-height:44px;box-shadow:0 1px 5px #0006;cursor:pointer;font:inherit;font-size:15px}
+.kwahl-knopf{display:grid;place-items:center}
+.kwahl-liste{display:grid;gap:4px}.kwahl-liste[hidden]{display:none}
+.kwahl-liste button{padding:0 14px;text-align:left}
+.kwahl-liste button[aria-pressed=true]{background:var(--forest);color:#fff;font-weight:700}

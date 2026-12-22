@@ -122,11 +122,11 @@ export function erzeugeJagd(c) {
     // linke Hälfte = Morgen, rechte = Abend
     const farbe = !t.belegbar ? FARBE.futter : e.gesperrt ? '#495057' : fm === fa ? fm : `linear-gradient(90deg, ${fm} 50%, ${fa} 50%)`;
     const rand = J.sel === e.id ? '#14201a' : '#fff';
-    const stil = `background:${farbe};border:${J.sel === e.id ? 4 : 2}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
+    const stil = `background:${farbe};border:${J.sel === e.id ? 3 : 1.5}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
     const beweglich = J.pflege && pflegen(e);
     const icon = L.divIcon({
       className: 'jicon', iconSize: [44, 44], iconAnchor: [22, 22],
-      html: `<div class="jm ${e.gesperrt ? 'gesperrt ' : ''}${t.belegbar ? '' : 'rund'}${beweglich ? ' beweglich' : ''}" style="${stil}">${e.gesperrt ? '✕' : t.kurz}</div><div class="jl">${esc(e.name)}</div>`,
+      html: `<div class="jm ${e.gesperrt ? 'gesperrt ' : ''}${t.belegbar ? '' : 'rund'}${beweglich ? ' beweglich' : ''}" style="${stil}">${e.gesperrt ? '✕' : ''}</div><div class="jl">${esc(e.name)}</div>`,
     });
     const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich });
     m.on('click', () => {
@@ -222,11 +222,9 @@ export function erzeugeJagd(c) {
   /* ---------- Legende ---------- */
   function legende(l) {
     l.classList.add('jagd');
-    const liste = kat => J.arten.filter(a => a.kategorie === kat).map(a => `${a.kurz} ${a.name}`).join(' · ');
     l.append(
-      el('span', {}, el('i', { class: 'sw ansitz' }), el('b', {}, 'Ansitz: '), liste('ansitz')),
-      el('span', {}, el('i', { class: 'sw rund' }), el('b', {}, 'Sonstiges: '), liste('sonstiges')),
-      el('span', {}, el('i', { class: 'sw gestrichelt' }), el('b', {}, 'Nachbareinrichtung')));
+      el('span', {}, el('i', { class: 'sw ansitz' }), 'Ansitz'),
+      el('span', {}, el('i', { class: 'sw rund' }), 'Sonstiges'));
   }
 
   /* ---------- Seitenleiste ---------- */
@@ -471,7 +469,7 @@ export function erzeugeJagd(c) {
     }
     const arten = J.arten.filter(a => a.kategorie === J.neuKat);
     if (!arten.some(a => a.name === J.neuTyp)) J.neuTyp = arten.length ? arten[0].name : '';
-    const wahl = auswahl('jtyp', arten.map(a => [a.name, `${a.kurz} · ${a.name}`]), J.neuTyp);
+    const wahl = auswahl('jtyp', arten.map(a => [a.name, a.name]), J.neuTyp);
     wahl.setAttribute('aria-label', 'Art der Einrichtung');
     wahl.addEventListener('change', () => { J.neuTyp = wahl.value; c.neuZeichnen(); });
     const name = el('input', { type: 'text', placeholder: 'Name (optional)', maxlength: 60, value: J.neuName, 'aria-label': 'Name der neuen Einrichtung' });
@@ -493,18 +491,17 @@ export function erzeugeJagd(c) {
     const d = el('details', { class: 'tool' }, el('summary', {}, 'Arten verwalten (Admin)'));
     for (const a of J.arten.filter(x => x.kategorie === J.neuKat)) {
       d.append(el('div', { class: 'pflegezeile' },
-        el('span', { class: 'badge' + (a.kategorie === 'ansitz' ? '' : ' rund') }, a.kurz), el('span', { style: 'flex:1' }, a.name),
+        el('span', { class: 'badge' + (a.kategorie === 'ansitz' ? '' : ' rund') }, ''), el('span', { style: 'flex:1' }, a.name),
         a.id ? knopf('Entfernen', () => aktion(async () => {
           try { await api.loeschen('einrichtungsarten', `id=eq.${a.id}`); }
           catch (e) { throw e.code === '23503' ? new Error(`„${a.name}“ wird noch verwendet (auch von gelöschten Einrichtungen) und kann nicht entfernt werden.`) : e; }
         }, `Art „${a.name}“ entfernt.`), 'klein') : ''));
     }
     const n = el('input', { type: 'text', placeholder: `Neue Art, z. B. ${J.neuKat === 'ansitz' ? 'Drückjagdbock' : 'Salzlecke'}`, maxlength: 40, 'aria-label': 'Name der neuen Art' });
-    const k = el('input', { type: 'text', placeholder: 'Kürzel', maxlength: 3, style: 'width:70px', 'aria-label': 'Kürzel' });
-    d.append(el('div', { class: 'zeile nowrap', style: 'margin-top:8px' }, n, k,
+    d.append(el('div', { class: 'zeile nowrap', style: 'margin-top:8px' }, n,
       knopf('Hinzufügen', () => {
-        const nm = n.value.trim(), kz = k.value.trim();
-        if (!nm || !kz) { J.meldung = 'Bitte Name und Kürzel angeben.'; return c.neuZeichnen(); }
+        const nm = n.value.trim(), kz = J.neuKat === 'ansitz' ? 'A' : 'S';
+        if (!nm) { J.meldung = 'Bitte einen Namen angeben.'; return c.neuZeichnen(); }
         aktion(async () => {
           try { await api.einfuegen('einrichtungsarten', { revier_id: S.revierId, name: nm, kurz: kz, kategorie: J.neuKat }); }
           catch (e) { throw e.code === '23505' ? new Error(`Die Art „${nm}“ gibt es schon.`) : e; }
@@ -539,7 +536,7 @@ export function erzeugeJagd(c) {
          knopf('Löschen', () => { J.loeschFrage = e.id; c.neuZeichnen(); }, 'klein')];
     if (J.loeschFrage !== e.id) rechts[0].title = 'Auf der Karte zeigen';
     return el('div', { class: 'pflegezeile' + (J.sel === e.id ? ' gewaehlt' : '') },
-      el('span', { class: 'badge' + (t.belegbar ? '' : ' rund'), title: e.typ + ' · Bogen ' + c.bogenName(e.bogen_id) }, t.kurz),
+      el('span', { class: 'badge' + (t.belegbar ? '' : ' rund'), title: e.typ + ' · Bogen ' + c.bogenName(e.bogen_id) }),
       name,
       // Freigeben für den Nachbarbogen gibt es nur bei Ansitzeinrichtungen
       ...(t.belegbar ? [el('label', { class: 'chk mini', title: 'Für den anderen Bogen sichtbar' }, frei, 'Nachbar')] : []),
