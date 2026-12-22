@@ -8,7 +8,7 @@ const BEREICHE = [
     ['Landwirt benachrichtigen', 'Nachricht und Flächenkarte stehen unter der Karte.'],
   ]],
   ['jagd', 'Jagd', [
-    ['Karte', 'Grünes Viereck = Ansitz (rot belegt, orange von dir), brauner Kreis = Sonstiges.'],
+    ['Karte', 'Grüne Nadel mit Hochsitz = Ansitz (rot belegt, orange von dir, grau gesperrt), brauner Kreis = Sonstiges.'],
     ['Antippen', 'Morgen oder Abend belegen, Abschuss melden, Beobachtung notieren.'],
     ['Wind', 'Oben links. Antippen zeigt die nächsten Stunden. Vorhersage, vor Ort prüfen.'],
     ['Jagduhr', 'Knopf über der Karte: Sonne, Mond, Nachtzeit, „Heute frei“.'],

@@ -1,5 +1,6 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
+import { nadel } from './hochsitz.js';
 import { kartenwahlOrt } from './karten.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
@@ -124,13 +125,16 @@ export function erzeugeJagd(c) {
     const f1 = b => (!b ? FARBE.frei : b.von_mir ? FARBE.ich : FARBE.belegt);
     const [fm, fa] = [f1(belegung(e, 'morgen')), f1(belegung(e, 'abend'))];
     // linke Hälfte = Morgen, rechte = Abend
-    const farbe = !t.belegbar ? FARBE.futter : e.gesperrt ? '#495057' : fm === fa ? fm : `linear-gradient(90deg, ${fm} 50%, ${fa} 50%)`;
     const rand = J.sel === e.id ? '#14201a' : '#fff';
-    const stil = `background:${farbe};border:${J.sel === e.id ? 3 : 1.5}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
+    const stil = `background:${FARBE.futter};border:${J.sel === e.id ? 3 : 1.5}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
     const beweglich = J.pflege && pflegen(e);
+    // Ansitz: Nadel mit Hochsitz (Spitze = Standort), Sonstiges: kleiner brauner Kreis
+    const zeichen = t.belegbar
+      ? `<div class="jn${beweglich ? ' beweglich' : ''}">${nadel(e.gesperrt ? '#495057' : fm, e.gesperrt ? '#495057' : fa, { rand, stark: J.sel === e.id, gestrichelt: !eigen(e) })}</div>`
+      : `<div class="jm rund${beweglich ? ' beweglich' : ''}" style="${stil}"></div>`;
     const icon = L.divIcon({
-      className: 'jicon', iconSize: [44, 44], iconAnchor: [22, 22],
-      html: `<div class="jm ${e.gesperrt ? 'gesperrt ' : ''}${t.belegbar ? '' : 'rund'}${beweglich ? ' beweglich' : ''}" style="${stil}">${e.gesperrt ? '✕' : ''}</div><div class="jl">${esc(e.name)}</div>`,
+      className: 'jicon', iconSize: [44, 44], iconAnchor: t.belegbar ? [22, 36] : [22, 22],
+      html: `${zeichen}<div class="jl${t.belegbar ? ' unter' : ''}">${esc(e.name)}</div>`,
     });
     const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich });
     m.on('click', () => {
@@ -155,7 +159,7 @@ export function erzeugeJagd(c) {
     for (const e of liste) {
       if (benutzt.has(e.id)) continue;
       const p = pt(e);
-      const gruppe = liste.filter(o => !benutzt.has(o.id) && pt(o).distanceTo(p) < 20);
+      const gruppe = liste.filter(o => !benutzt.has(o.id) && pt(o).distanceTo(p) < 24);
       gruppe.forEach(o => benutzt.add(o.id));
       if (gruppe.length === 1) { marker(e, [e.lat, e.lng]).addTo(J.ebene); continue; }
       const mx = gruppe.reduce((s, o) => s + pt(o).x, 0) / gruppe.length;
@@ -171,8 +175,11 @@ export function erzeugeJagd(c) {
     }
     // Eine angesehene gelöschte Einrichtung erscheint grau an ihrem Platz
     const weg = J.pflege && J.einr.find(e => e.id === J.wegSel && e.geloescht);
-    if (weg) L.marker([weg.lat, weg.lng], { interactive: false, icon: L.divIcon({ className: 'jicon', iconSize: [44, 44], iconAnchor: [22, 22],
-      html: `<div class="jm geloescht${art(weg.typ).belegbar ? '' : ' rund'}"></div><div class="jl">${esc(weg.name)} (gelöscht)</div>` }) }).addTo(J.ebene);
+    if (weg) {
+      const ansitz = art(weg.typ).belegbar;
+      L.marker([weg.lat, weg.lng], { interactive: false, icon: L.divIcon({ className: 'jicon', iconSize: [44, 44], iconAnchor: ansitz ? [22, 36] : [22, 22],
+        html: `${ansitz ? `<div class="jn">${nadel('#868e96', '#868e96', { rand: '#14201a', gestrichelt: true })}</div>` : '<div class="jm geloescht rund"></div>'}<div class="jl${ansitz ? ' unter' : ''}">${esc(weg.name)} (gelöscht)</div>` }) }).addTo(J.ebene);
+    }
   }
 
   // In welchem Bogen liegt die Stelle, und darf ich dort etwas anlegen? (sonst Meldung und null)
@@ -380,7 +387,9 @@ export function erzeugeJagd(c) {
         try { localStorage.setItem(FILTER_KEY, JSON.stringify(J.filter)); } catch { /* egal */ }
         c.neuZeichnen();
       }, 'klein');
-      b.append(el('i', { class: 'sw ' + klasse }), text);
+      const zeichen = el('i', { class: 'sw ' + klasse });
+      if (klasse === 'ansitz') zeichen.innerHTML = nadel(FARBE.frei, FARBE.frei, { breite: 14 });
+      b.append(zeichen, text);
       b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
     };
     d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'));

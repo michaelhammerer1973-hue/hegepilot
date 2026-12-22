@@ -70,6 +70,11 @@ header input[type=date]{background:#fff;color:#14201a;border-color:#fff}
 /* sichtbares Zeichen klein, die Tippfläche bleibt 44 px */
 .jm{width:16px;height:16px;margin:14px 14px 10px;border-radius:3px;color:#fff;font-weight:700;font-size:10px;line-height:1;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 1px 4px #0006}
 .jm.rund{border-radius:50%}
+.jn{width:24px;height:30px;margin:7px 10px;filter:drop-shadow(0 1px 2px #0008)}
+.jn svg,.sw.ansitz svg{display:block}
+.jn.beweglich{outline:3px dashed var(--gelb);outline-offset:2px;cursor:move}
+.jicon .jl.unter{top:38px}
+.kschalter .sw.ansitz{width:14px;height:18px;background:none;border:0}
 .jl{position:absolute;left:50%;top:34px;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
 
 /* Seitenleiste und Formulare */
