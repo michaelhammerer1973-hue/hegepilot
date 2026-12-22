@@ -10,6 +10,7 @@ import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
 import { importKasten } from './ibalis.js';
 import { erzeugeKitz } from './kitz.js';
+import { einsatzAusLink } from './teams.js';
 import { erzeugeBericht } from './bericht.js';
 import { erzeugeFeedback } from './feedback.js';
 import { erzeugeStatistik } from './statistik.js';
@@ -131,7 +132,7 @@ function rollenText() {
   if (adminModus()) t.push('Revieradmin (alle Rechte im Revier)');
   else if (adminZeile()) t.push('Revieradmin (ausgeschaltet)');
   const k = meineRolle('kitz'), j = meineRolle('jagd');
-  if (k) t.push('Kitzsuche: ' + (k.rolle === 'team' ? teamName(k.team_id) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
+  if (k) t.push('Kitzsuche: ' + (k.rolle === 'team' ? (k.team_id ? teamName(k.team_id) : 'Team-Mitglied ' + bogenName(k.bogen_id)) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
   if (j) t.push('Jagd: ' + (j.bogenadmin ? 'Admin ' : j.rolle === 'planer' ? 'Planer ' : 'Jäger ') + bogenName(j.bogen_id));
   return t;
 }
@@ -241,7 +242,10 @@ function zeichneKarte() {
     if (S.ansicht !== 'jagd' && !isNaN(bogenMitte(b))) layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
     layer.addTo(kartenEbenen);
   }
-  if (S.ansicht === 'kitz') for (const f of S.feldstuecke) kitz.zeichneFeld(f, kartenEbenen);
+  if (S.ansicht === 'kitz') {
+    for (const f of S.feldstuecke) kitz.zeichneFeld(f, kartenEbenen);
+    kitz.zeichneTreffpunkte(kartenEbenen);
+  }
   if (passeKarteAn) {
     const grenzen = kartenEbenen.getBounds();
     if (grenzen.isValid()) karte.fitBounds(grenzen, { padding: [20, 20] });
@@ -521,6 +525,15 @@ async function start() {
   $('#landwirtlink').hidden = !alsLandwirt.length;
   $('#anmeldung').hidden = true; $('#app').hidden = false;
   passeKarteAn = true;
+  // Einladung zum Mähtag aus WhatsApp: Tag, Bogen und Kitzsuche einstellen
+  const einsatz = einsatzAusLink();
+  if (einsatz) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (einsatz.bogen && einsatz.bogen !== jetzigerBogen() && meineBogenIds().includes(einsatz.bogen)) {
+      await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: einsatz.bogen }).then(ladeRevier).catch(e => zeigeHinweis(e.message));
+    }
+    S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne();
+  }
   zeichneAlles();
   if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await ansichtLaden();
   zeichneAlles();
@@ -534,4 +547,4 @@ const mailLink = ausMail();
 if (mailLink) zeigeNeuesPasswort(el, mailLink, starten);
 else if (codeAusLink()) zeigeEinladung(el, codeAusLink(), starten); else starten();
 // Einladungslink, während die App schon offen ist
-window.addEventListener('hashchange', () => { if (codeAusLink() || ausMail()) location.reload(); });
+window.addEventListener('hashchange', () => { if (codeAusLink() || ausMail() || einsatzAusLink()) location.reload(); });

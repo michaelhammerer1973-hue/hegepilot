@@ -488,3 +488,8 @@ body.jzansicht .inhalt{display:none}
 .installtext{flex:1;min-width:0;display:grid;line-height:1.3}.installtext span{font-size:13px;color:var(--muted)}
 .installleiste .btn{flex:none}
 .installzu{flex:none;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}
+.teamkarte{display:grid;gap:6px;border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:8px 10px}
+.treff{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
+.dabei{font-size:14px;color:var(--muted)}
+.teamplan{margin-top:0}.teamplan>*:not(summary){margin-bottom:8px}.teamplan select,.teamplan input{min-height:44px;width:100%}
+.treffmarke{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;box-shadow:0 1px 5px #0008}

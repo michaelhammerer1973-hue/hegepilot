@@ -66,7 +66,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     function fuellen() {
       const id = Number(bogen.value), w = vorbelegt(id);
       chef.checked = w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin';
-      kitz = wahl([['', 'keine'], ['planer', 'Planer'], ...teams(id).map(t => ['team:' + t.id, t.name])], w.kitz === 'team' ? 'team:' + w.team : w.kitz === 'planer' ? 'planer' : '');
+      kitz = wahl([['', 'keine'], ['planer', 'Planer'], ['team', 'Team-Mitglied']], w.kitz === 'team' ? 'team' : w.kitz === 'planer' ? 'planer' : '');
       jagd = wahl([['', 'keine'], ['jaeger', 'Jäger'], ['planer', 'Planer']], w.jagd === 'bogenadmin' ? '' : w.jagd || '');
       rest.replaceChildren(feld('Kitzsuche', kitz), feld('Jagd', jagd));
       rest.hidden = chef.checked;
@@ -80,9 +80,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     return {
       node,
       werte() {
-        const team = kitz.value.startsWith('team:') ? Number(kitz.value.slice(5)) : null;
+        const team = null;
         return { p_bogen: Number(bogen.value),
-          p_kitz: chef.checked ? 'bogenadmin' : team ? 'team' : kitz.value || null, p_team: chef.checked ? null : team,
+          p_kitz: chef.checked ? 'bogenadmin' : kitz.value || null, p_team: team,
           p_jagd: chef.checked ? 'bogenadmin' : jagd.value || null };
       },
     };

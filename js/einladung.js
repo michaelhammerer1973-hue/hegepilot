@@ -1,7 +1,7 @@
 // Einladungen: Link bauen, per WhatsApp verschicken und beim Öffnen einlösen.
 import * as api from './api.js';
 
-const ROLLEN = { planer: 'Planer', team: 'Team', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
+const ROLLEN = { planer: 'Planer', team: 'Team-Mitglied', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
 
 export const einladungsLink = code => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#einladung=${code}`;
 export const codeAusLink = () => (location.hash.match(/^#einladung=([0-9a-f]{32})$/) || [])[1] || null;
@@ -24,7 +24,7 @@ export function rolleText(e) {
   if (e.landwirt || e.landwirt_id) return 'Landwirt: Ansicht der eigenen Flächen';
   const t = [];
   if (e.kitz_rolle === 'bogenadmin' || e.jagd_rolle === 'bogenadmin') return ROLLEN.bogenadmin;
-  if (e.kitz_rolle) t.push('Kitzsuche: ' + (e.kitz_rolle === 'team' ? e.team || 'Team' : ROLLEN[e.kitz_rolle]));
+  if (e.kitz_rolle) t.push('Kitzsuche: ' + (e.kitz_rolle === 'team' ? e.team || 'Team-Mitglied' : ROLLEN[e.kitz_rolle]));
   if (e.jagd_rolle) t.push('Jagd: ' + ROLLEN[e.jagd_rolle]);
   return t.join(' · ');
 }
