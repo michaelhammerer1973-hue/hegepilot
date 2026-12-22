@@ -122,7 +122,8 @@ async function ladeRevier() {
 /* ---------- Anzeige ---------- */
 function verfuegbareAnsichten() {
   const admin = adminModus();
-  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'), kasse: admin || S.rollen.some(r => r.revier_id === S.revierId),
+  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'), // Reine Kitz-Helfer (nur Team-Mitglied) sehen ausschließlich die Kitzsuche
+    kasse: admin || S.rollen.some(r => r.revier_id === S.revierId && !(r.bereich === 'kitz' && r.rolle === 'team')),
     uvv: admin || !!meineRolle('jagd') || !!bogenAdminVon(),
     jagdzeiten: admin || !!meineRolle('jagd') || !!S.benutzer.ist_betreiber };
 }
@@ -453,7 +454,7 @@ const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
 const ansichtLaden = () => ({ jagd, kasse, uvv, jagdzeiten }[S.ansicht] || kitz).laden();
 const uvv = erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
 const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
-$('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, verfuegbareAnsichten(), S.ansicht); });
+$('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, { ...verfuegbareAnsichten(), start: !!(adminZeile() || bogenAdminVon()) }, S.ansicht); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden

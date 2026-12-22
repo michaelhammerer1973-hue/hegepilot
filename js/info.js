@@ -1,5 +1,17 @@
 // „Info“ im Menü: die wichtigsten Funktionen je Bereich in wenigen Zeilen.
 const BEREICHE = [
+  // Nur für alle, die ein Revier einrichten (Revieradmin und Admin Revierbogen)
+  ['start', 'Erste Schritte: Revier einrichten', [
+    ['Vorab', 'Das Revier selbst wird für dich angelegt. Dann oben rechts im Benutzermenü „Revieradmin“ einschalten.'],
+    ['1. Revierbögen', '„Revier verwalten“ → „Bögen“: je Bogen Namen und Farbe anlegen. Alle Bögen zusammen sind das Gesamtrevier.'],
+    ['2. Grenzen', 'Beim Bogen „Grenze zeichnen“ (Ecken auf der Karte antippen) oder eine KML-Datei aus dem BayernAtlas laden.'],
+    ['3. Teams', 'Ebenfalls unter „Bögen“: je Bogen die Teams der Kitzsuche mit Farbe anlegen.'],
+    ['4. Ansitz und Sonstiges', 'Menü „Jagd“ → ＋ auf der Karte: Art wählen, Standort antippen, Namen vergeben. Eigene Arten unter „Arten verwalten“.'],
+    ['5. Flächen', 'Kitzsuche → unteres Fenster → „Weitere Funktionen“: iBALIS-Datei je Landwirt importieren oder Fläche einzeichnen.'],
+    ['6. Mitglieder', '„Revier verwalten“ → „Einladen“: Name, Bogen und Rolle wählen (Jäger, Planer, Team-Mitglied), Link per WhatsApp schicken.'],
+    ['7. Landwirte', '„Revier verwalten“ → „Landwirte“: Handynummer eintragen, auf Wunsch eigenen Zugang einladen.'],
+    ['8. Foto-Pflicht', 'In der Jagd festlegen, für welches Wild beim Abschuss ein Foto nötig ist (Admin Revierbogen).'],
+  ]],
   ['kitz', 'Kitzsuche', [
     ['Mähtag', 'Oben das Datum wählen, dann die Fläche antippen und einplanen.'],
     ['Landwirt', 'Über die Suche wählen: seine Flächen werden pink, ein Tipp plant sie ein.'],
