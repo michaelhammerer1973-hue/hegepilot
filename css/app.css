@@ -483,3 +483,8 @@ body.jzansicht .inhalt{display:none}
 .mond{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .mond[aria-pressed=true]{color:var(--gelb)}
 .mond[aria-pressed=true] svg{fill:currentColor}
+.installleiste{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:2500;max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0007}
+.installleiste img{flex:none;border-radius:10px}
+.installtext{flex:1;min-width:0;display:grid;line-height:1.3}.installtext span{font-size:13px;color:var(--muted)}
+.installleiste .btn{flex:none}
+.installzu{flex:none;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}

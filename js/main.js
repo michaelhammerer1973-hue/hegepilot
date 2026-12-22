@@ -3,6 +3,7 @@ import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
 import { mondKnopf } from './darstellung.js';
+import './installieren.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';

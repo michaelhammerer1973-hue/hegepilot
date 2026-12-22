@@ -3,6 +3,7 @@
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import './darstellung.js';
+import './installieren.js';
 import { ortLink } from './kitz.js';
 
 const $ = s => document.querySelector(s);
