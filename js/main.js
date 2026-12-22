@@ -1,4 +1,5 @@
 // HegePilot – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
+import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
 import * as jagdzeiten from './jagdzeiten.js';
@@ -496,6 +497,9 @@ async function start() {
 }
 
 const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldung());
-if (codeAusLink()) zeigeEinladung(el, codeAusLink(), starten); else starten();
+vergessenKnopf(el);
+const mailLink = ausMail();
+if (mailLink) zeigeNeuesPasswort(el, mailLink, starten);
+else if (codeAusLink()) zeigeEinladung(el, codeAusLink(), starten); else starten();
 // Einladungslink, während die App schon offen ist
-window.addEventListener('hashchange', () => { if (codeAusLink()) location.reload(); });
+window.addEventListener('hashchange', () => { if (codeAusLink() || ausMail()) location.reload(); });

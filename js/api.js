@@ -99,6 +99,33 @@ export async function registrieren(email, passwort) {
   saveSession(fromToken(t));
 }
 
+// Link zum Zurücksetzen per E-Mail; er führt zurück auf diese Seite
+export async function passwortAnfordern(email) {
+  const ziel = location.origin + location.pathname.replace(/[^/]*$/, '');
+  try {
+    await call('POST', '/auth/v1/recover?redirect_to=' + encodeURIComponent(ziel), { body: { email }, auth: false });
+  } catch (e) {
+    if (e.offline) throw e;
+    if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
+    throw new ApiError('Die E-Mail konnte nicht gesendet werden. Bitte sag deinem Admin Bescheid.', e.status);
+  }
+}
+
+// Neues Passwort mit den Angaben aus dem E-Mail-Link; danach ist man angemeldet
+export async function passwortSetzen(link, passwort) {
+  let user;
+  try {
+    user = await call('PUT', '/auth/v1/user', { body: { password: passwort }, auth: false, zusatz: { Authorization: 'Bearer ' + link.access_token } });
+  } catch (e) {
+    if (e.offline) throw e;
+    if (e.status === 401 || e.status === 403) throw new ApiError('Der Link ist abgelaufen. Bitte fordere einen neuen an.', e.status);
+    if (e.status === 422) throw new ApiError('Bitte wähle ein anderes, längeres Passwort.', e.status);
+    throw e;
+  }
+  vergissDaten();
+  saveSession(fromToken({ ...link, user }));
+}
+
 export function abmelden() {
   const tok = session && session.access_token;
   saveSession(null);

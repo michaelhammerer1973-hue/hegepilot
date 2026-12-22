@@ -462,3 +462,4 @@ body.jzansicht .inhalt{display:none}
 .kexport .btn{background:var(--card);color:var(--ink);min-width:44px;min-height:44px;justify-content:center;box-shadow:0 1px 5px #0006}
 .feedback .btn.breit{width:100%;justify-content:center;margin:4px 0}
 .feedback .btn.breit:disabled{opacity:.45}
+.login .btn.textknopf{background:none;border:0;text-decoration:underline;justify-content:center;font-weight:400}
