@@ -276,7 +276,6 @@ dialog.kassenform form{display:grid;gap:8px}
 /* Kitzbox-Standorte */
 .kboxicon{font-size:30px;line-height:40px;text-align:center;background:none;border:0;filter:drop-shadow(0 1px 2px #000a)}
 .ortzeile{align-items:center;margin:4px 0}.ortzeile span{flex:1 1 100%;font-size:15px}
-.ortpopup{display:grid;gap:4px}.ortpopup .acts{margin:4px 0 0}.ortpopup a.btn{color:inherit}
 
 /* Beobachtungen */
 .tool textarea{width:100%;font:16px/1.4 system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;resize:vertical}
@@ -315,3 +314,16 @@ html,body{overscroll-behavior-y:none}
 #rollbereich{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 /* Am Handy keine Liste aller geplanten Flächen, die Karte zeigt das schon */
 @media(max-width:880px){.flaechenliste{display:none}}
+/* Kitzbox: Fenster auf der Karte und Zeile im Bedienfeld, in hell und dunkel gut lesbar */
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--ink)}
+.leaflet-popup-content{margin:14px}
+.ortpopup{display:grid;gap:8px;font-size:15px}
+.ortpopup b{font-size:18px}
+.ortpopup span{color:var(--muted);margin-top:-6px}
+.ortpopup .acts{flex-wrap:nowrap}.ortpopup .btn{justify-content:center;flex:1}
+.leaflet-container .ortpopup a.btn{background:var(--forest);border-color:var(--forest);color:#fff}
+.leaflet-container .leaflet-popup-close-button{color:var(--muted);font-size:22px;width:32px;height:32px}
+.ortzeile>span{flex-basis:100%}
+.nurhandy{display:none}
+@media(max-width:880px){.nurhandy{display:inline-flex}}
+.btn.symbol{justify-content:center;min-width:56px;text-decoration:none}

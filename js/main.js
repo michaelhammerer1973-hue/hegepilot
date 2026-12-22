@@ -372,10 +372,19 @@ document.body.classList.add('karte-sichtbar');
 new IntersectionObserver(es => document.body.classList.toggle('karte-sichtbar', es[0].isIntersecting), { threshold: 0.3 })
   .observe(document.querySelector('.kartenbox'));
 
-// Handy: Wischen auf dem unteren Fenster, das nichts zu scrollen hat, soll nicht die Seite dahinter bewegen
+// Handy: Wischt man auf dem unteren Fenster und dort ist nichts (mehr) zu scrollen, scrollt der Bereich
+// dahinter. So kommt man zu Tagesübersicht und Nachrichten, ohne dass die Kopfzeile mitwandert.
+let wischY = null;
+$('#panel').addEventListener('touchstart', ev => { wischY = ev.touches.length === 1 ? ev.touches[0].clientY : null; }, { passive: true });
 $('#panel').addEventListener('touchmove', ev => {
   const p = ev.currentTarget;
-  if (getComputedStyle(p).position === 'fixed' && p.scrollHeight <= p.clientHeight) ev.preventDefault();
+  if (wischY === null || getComputedStyle(p).position !== 'fixed') return;
+  const y = ev.touches[0].clientY, weg = wischY - y;
+  wischY = y;
+  const amEnde = weg > 0 ? p.scrollTop + p.clientHeight >= p.scrollHeight - 1 : p.scrollTop <= 0;
+  if (!amEnde) return;
+  if (ev.cancelable) ev.preventDefault();
+  $('#rollbereich').scrollTop += weg;
 }, { passive: false });
 
 /* ---------- Start ---------- */

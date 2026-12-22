@@ -4,6 +4,15 @@
 import * as api from './api.js';
 
 const GELB = '#f4c430';
+// Symbole: Wegweiser-Pfeil (hinfinden) und Kasten mit Pfeil nach oben (teilen)
+const HIN = 'M3 11l18-8-8 18-2.5-7.5z';
+const TEILEN = 'M12 15V3M8 7l4-4 4 4M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2';
+function symbol(pfad) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  for (const [a, v] of Object.entries({ width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(a, v);
+  p.setAttribute('d', pfad); svg.append(p);
+  return svg;
+}
 const MARKE = '#e64980';   // Flächen des gewählten Landwirts
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -119,19 +128,19 @@ export function erzeugeKitz(c) {
     const daten = { title: 'Kitzbox', text: `Kitzbox auf Fs. ${f.nummer} ${f.name}`, url: ortLink(o) };
     try {
       if (navigator.share) await navigator.share(daten);
-      else { await navigator.clipboard.writeText(`${daten.text}: ${daten.url}`); taste.textContent = 'Link kopiert ✓'; }
+      else { await navigator.clipboard.writeText(`${daten.text}: ${daten.url}`); taste.textContent = '✓'; taste.title = 'Link kopiert'; }
     } catch { /* abgebrochen */ }
   }
   function ortLinks(f, o) {
-    const hin = el('a', { class: 'btn', href: ortLink(o), target: '_blank', rel: 'noopener' }, 'Hinfinden');
-    const teilen = el('button', { class: 'btn', type: 'button' }, 'Teilen');
+    const hin = el('a', { class: 'btn symbol hin', href: ortLink(o), target: '_blank', rel: 'noopener', 'aria-label': 'Hinfinden', title: 'Hinfinden' }, symbol(HIN));
+    const teilen = el('button', { class: 'btn symbol', type: 'button', 'aria-label': 'Teilen', title: 'Teilen' }, symbol(TEILEN));
     teilen.addEventListener('click', () => teileOrt(f, o, teilen));
     return [hin, teilen];
   }
   function ortKasten(p, f, plan) {
     const liste = K.orte.get(plan.id) || [];
     liste.forEach((o, i) => {
-      const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, `📍 Box ${i + 1} · ${o.name} ${uhr(o.erstellt_am)}`), ...ortLinks(f, o));
+      const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, el('b', {}, `📍 Kitzbox ${i + 1}`), ` ${o.name}, ${uhr(o.erstellt_am)} Uhr`), ...ortLinks(f, o));
       if (darfTeams(f) || o.gespeichert_von === api.meineId()) {
         const weg = knopf('✕', () => { if (confirm('Diesen Standort löschen?')) aktion(() => api.loeschen('kitz_standorte', `id=eq.${o.id}`)); }, 'klein icon');
         weg.setAttribute('aria-label', 'Standort löschen'); acts.append(weg);
@@ -190,9 +199,13 @@ export function erzeugeKitz(c) {
     }
     orteAuf(f).forEach((o, i) => {
       const icon = L.divIcon({ className: 'kboxicon', iconSize: [34, 40], iconAnchor: [17, 38], html: '📍' });
-      const titel = `Kitzbox ${i + 1}, Fs. ${f.nummer} ${f.name}`;
+      const titel = `Kitzbox ${i + 1}`;
+      const unten = window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20;
       L.marker([o.lat, o.lng], { icon, title: titel })
-        .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, titel), el('span', {}, `${o.name}, ${uhr(o.erstellt_am)} Uhr`), el('div', { class: 'acts' }, ...ortLinks(f, o))))
+        .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, titel), el('span', {}, `${o.name}, ${uhr(o.erstellt_am)} Uhr`), el('div', { class: 'acts' }, ...ortLinks(f, o))),
+          { minWidth: 190, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, unten] })
+        // Das untere Fenster einklappen, damit es das Kitzbox-Fenster nicht verdeckt (ohne neu zu zeichnen)
+        .on('popupopen', () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); })
         .addTo(ebene);
     });
   }
@@ -243,6 +256,10 @@ export function erzeugeKitz(c) {
       const modus = knopf(K.modus ? 'Fertig' : 'Planen', () => { K.modus = !K.modus; K.sel = null; K.zu = true; c.neuZeichnen(); }, K.modus ? 'pri' : '');
       modus.setAttribute('aria-pressed', String(K.modus));
       leiste.append(modus);
+    }
+    // Handy: direkter Weg zu den Nachrichten und der Flächenkarte unter der Karte
+    if (geplant.length && !K.modus && !K.setzOrt) {
+      leiste.append(knopf('WhatsApp ↓', () => document.querySelector('#kitzbereich').scrollIntoView({ behavior: 'smooth' }), 'nurhandy'));
     }
     const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
     if (markiert) {
