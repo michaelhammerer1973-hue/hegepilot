@@ -1,5 +1,6 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
+import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 
@@ -53,7 +54,7 @@ export function erzeugeJagd(c) {
   const J = {
     einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
-    filter: filterLaden(), zu: false, pflege: false, neu: false, platzieren: false, loeschFrage: null, neuKat: 'ansitz', neuTyp: 'Hochsitz', neuName: '', meldung: '', ebene: null, aktiv: false,
+    filter: filterLaden(), zu: false, pflege: false, neu: false, platzieren: false, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuKat: 'ansitz', neuTyp: 'Hochsitz', neuName: '', meldung: '', ebene: null, aktiv: false,
   };
 
   const art = typ => {
@@ -72,7 +73,8 @@ export function erzeugeJagd(c) {
   const sichtbar = () => J.einr.filter(e => !e.geloescht);
   // Auf der Karte: nach Ein-/Ausblenden gefiltert (im Pflegemodus immer alles)
   const aufKarte = () => sichtbar().filter(e => J.pflege || J.neu || (art(e.typ).belegbar ? J.filter.ansitz : J.filter.sonst));
-  const einrName = id => (J.einr.find(e => e.id === id) || { name: '(unbekannt)' }).name;
+  // Datensätze endgültig gelöschter Einrichtungen tragen den Namen selbst
+  const einrName = x => (J.einr.find(e => e.id === x.einrichtung_id) || {}).name || x.einrichtung_name || '(entfernt)';
   const belegung = (e, slot) => J.bel.find(b => b.einrichtung_id === e.id && b.ansitz === slot);
   const belegtText = (e, slot) => {
     if (e.gesperrt) return 'gesperrt';
@@ -165,6 +167,10 @@ export function erzeugeJagd(c) {
         marker(o, ziel).addTo(J.ebene);
       });
     }
+    // Eine angesehene gelöschte Einrichtung erscheint grau an ihrem Platz
+    const weg = J.pflege && J.einr.find(e => e.id === J.wegSel && e.geloescht);
+    if (weg) L.marker([weg.lat, weg.lng], { interactive: false, icon: L.divIcon({ className: 'jicon', iconSize: [44, 44], iconAnchor: [22, 22],
+      html: `<div class="jm geloescht${art(weg.typ).belegbar ? '' : ' rund'}"></div><div class="jl">${esc(weg.name)} (gelöscht)</div>` }) }).addTo(J.ebene);
   }
 
   // In welchem Bogen liegt die Stelle, und darf ich dort etwas anlegen? (sonst Meldung und null)
@@ -215,7 +221,7 @@ export function erzeugeJagd(c) {
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
     if (J.schalter) { J.schalter.remove(); J.schalter = null; }
-    J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#jreiter').hidden = true;
+    J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#jreiter').hidden = true; document.querySelector('#juhr').hidden = true;
     if (J.ebene) J.ebene.remove();
   }
 
@@ -269,7 +275,8 @@ export function erzeugeJagd(c) {
     const form = el('form', { class: 'tool', id: 'jform' }, el('h3', {}, titel));
     if (f.art === 'antrag') form.append(el('p', { class: 'leer' }, 'Du kannst die Meldung nicht selbst ändern. Der Planer prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
     form.append(
-      feld('Ansitzeinrichtung', auswahl('f-einr', orte.map(e => [e.id, `${e.typ} ${e.name}`]), w.einrichtung_id)),
+      feld('Ansitzeinrichtung', auswahl('f-einr', [...(f.abschuss && f.abschuss.einrichtung_id == null ? [['', `${einrName(f.abschuss)} (gelöscht)`]] : []),
+        ...orte.map(e => [e.id, `${e.typ} ${e.name}`])], w.einrichtung_id ?? '')),
       feld('Wildart', auswahl('f-wild', WILDARTEN.map(x => [x, x]), w.wildart)),
       feld('Geschlecht', auswahl('f-sex', [['männlich', 'männlich'], ['weiblich', 'weiblich']], w.geschlecht)),
       feld('Alter in Jahren (0 = Kitz, Frischling, Kalb)', el('input', { id: 'f-alter', type: 'number', min: 0, max: 20, step: 1, inputmode: 'numeric', value: w.alter_jahre, required: '' })),
@@ -282,7 +289,7 @@ export function erzeugeJagd(c) {
       const datei = el('input', { id: 'f-foto', type: 'file', accept: 'image/*' });
       const hinweis = el('span', { class: 'leer', id: 'f-fotohinweis' });
       const zeigeHinweis = () => {
-        const pflicht = fotoPflicht(bogenDerEinr(document.querySelector('#f-einr').value), document.querySelector('#f-wild').value, document.querySelector('#f-sex').value);
+        const pflicht = fotoPflicht(bogenDerEinr(document.querySelector('#f-einr').value) || (f.abschuss && f.abschuss.bogen_id), document.querySelector('#f-wild').value, document.querySelector('#f-sex').value);
         hinweis.textContent = pflicht ? 'Pflicht bei diesem Abschuss: ohne Foto lässt sich nicht speichern.' : 'Freiwillig.';
         hinweis.style.color = pflicht ? '#c92a2a' : '';
       };
@@ -304,14 +311,14 @@ export function erzeugeJagd(c) {
     const f = J.formular, v = id => document.querySelector(id).value;
     const kg = parseFloat(String(v('#f-kg')).replace(',', '.'));
     const wert = {
-      einrichtung_id: Number(v('#f-einr')), datum: v('#f-datum'), ansitz: v('#f-slot'), wildart: v('#f-wild'),
+      einrichtung_id: Number(v('#f-einr')) || null, datum: v('#f-datum'), ansitz: v('#f-slot'), wildart: v('#f-wild'),
       geschlecht: v('#f-sex'), alter_jahre: parseInt(v('#f-alter'), 10), gewicht_kg: isNaN(kg) ? null : kg,
     };
     if (isNaN(wert.alter_jahre)) { J.meldung = 'Bitte das Alter angeben.'; return c.neuZeichnen(); }
     const fertig = () => { J.formular = null; };
     const foto = document.querySelector('#f-foto') && document.querySelector('#f-foto').files[0];
     const hatFoto = !!foto || (f.abschuss && f.abschuss.foto_pfad);
-    if (f.art !== 'antrag' && fotoPflicht(bogenDerEinr(wert.einrichtung_id), wert.wildart, wert.geschlecht) && !hatFoto && (f.art === 'neu' || f.abschuss.erleger_id === api.meineId() || !f.abschuss.foto_pfad)) {
+    if (f.art !== 'antrag' && fotoPflicht(bogenDerEinr(wert.einrichtung_id) || (f.abschuss && f.abschuss.bogen_id), wert.wildart, wert.geschlecht) && !hatFoto && (f.art === 'neu' || f.abschuss.erleger_id === api.meineId() || !f.abschuss.foto_pfad)) {
       J.meldung = f.art === 'neu' || f.abschuss.erleger_id === api.meineId()
         ? 'Für diesen Abschuss ist ein Foto Pflicht. Bitte zuerst ein Foto auswählen.'
         : 'Dieser Abschuss braucht ein Foto. Das kann nur der Erleger hochladen.';
@@ -388,6 +395,14 @@ export function erzeugeJagd(c) {
   }
 
   // Umschalter unter der Kopfzeile: immer nur ein Bereich, damit nichts hinter der Karte versteckt ist
+  // Mitte des Reviers: Standort für Sonne und Mond
+  function reviermitte() {
+    let w = 180, o = -180, s = 90, n = -90;
+    const sammle = k => { if (typeof k[0] === 'number') { w = Math.min(w, k[0]); o = Math.max(o, k[0]); s = Math.min(s, k[1]); n = Math.max(n, k[1]); } else k.forEach(sammle); };
+    for (const b of c.S.boegen) { const g = b.geometrie && (b.geometrie.geometry || b.geometrie); if (g && g.coordinates) sammle(g.coordinates); }
+    return n >= s ? { lat: (s + n) / 2, lng: (w + o) / 2 } : null;
+  }
+
   function reiter() {
     const liste = [['karte', 'Karte'], ['belegung', 'Belegung'], ['meine', 'Meine']];
     if (istPlaner()) liste.push(['strecke', 'Strecke']);
@@ -402,6 +417,7 @@ export function erzeugeJagd(c) {
       return b;
     }));
     document.body.dataset.jr = J.reiter;
+    jagduhr.leiste(document.querySelector('#juhr'), reviermitte());
     for (const teil of document.querySelectorAll('#jagdbereich [data-reiter]')) teil.hidden = teil.dataset.reiter !== J.reiter;
   }
 
@@ -450,7 +466,7 @@ export function erzeugeJagd(c) {
 
   /* ---------- ＋ Neue Einrichtung ---------- */
   function beende_setzen() { J.platzieren = false; c.karte().getContainer().style.cursor = ''; }
-  function modusEnde() { J.pflege = false; J.neu = false; J.loeschFrage = null; J.meldung = ''; beende_setzen(); c.neuZeichnen(); }
+  function modusEnde() { J.pflege = false; J.neu = false; J.loeschFrage = null; J.wegSel = null; J.endFrage = null; J.meldung = ''; beende_setzen(); c.neuZeichnen(); }
   const modusKopf = titel => el('div', { class: 'pflegekopf' }, el('b', {}, titel), knopf('Fertig', modusEnde, 'pri klein'));
 
   function neuPanel(p) {
@@ -543,6 +559,34 @@ export function erzeugeJagd(c) {
       ...rechts);
   }
 
+  function wegZeile(e) {
+    const ansehen = () => {
+      J.wegSel = e.id; J.endFrage = null;
+      c.karte().setView([e.lat, e.lng], Math.max(c.karte().getZoom(), 17)); c.neuZeichnen();
+      // Handy: das untere Fenster verdeckt die Karte, daher die Stelle nach oben schieben
+      if (window.matchMedia('(max-width:880px)').matches) c.karte().panBy([0, c.karte().getSize().y * 0.3], { animate: false });
+    };
+    const zeige = knopf('', ansehen, 'link wegname');
+    zeige.title = 'Auf der Karte ansehen';
+    zeige.append(el('b', {}, `${e.typ} ${e.name}`), el('span', { class: 'leer' }, ` · ${c.bogenName(e.bogen_id)}`));
+    const knoepfe = J.endFrage === e.id
+      ? [el('b', { class: 'frage' }, 'Für immer löschen?'),
+         knopf('Ja', () => aktion(async () => {
+           await api.aufrufen('einrichtung_loeschen', { p_einr: e.id });
+           J.endFrage = null; J.wegSel = null;
+         }, `„${e.name}“ endgültig gelöscht.`), 'klein gefahr'),
+         knopf('Nein', () => { J.endFrage = null; c.neuZeichnen(); }, 'klein')]
+      : [knopf('⌖ Ansehen', ansehen, 'klein'),
+         knopf('Reaktivieren', () => aktion(async () => {
+           await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: false });
+           J.wegSel = null;
+         }, `„${e.name}“ ist wieder da.`), 'klein'),
+         knopf('Endgültig löschen', () => { J.endFrage = e.id; c.neuZeichnen(); }, 'klein gefahr')];
+    const z = el('div', { class: 'wegzeile' + (J.wegSel === e.id ? ' gewaehlt' : '') }, zeige, el('div', { class: 'zeile' }, ...knoepfe));
+    if (J.endFrage === e.id) z.append(el('span', { class: 'leer' }, 'Streckenliste und Prüfprotokoll behalten den Namen. Belegungen und offene Mängel werden mit gelöscht.'));
+    return z;
+  }
+
   function pflegePanel(p) {
     p.append(modusKopf('✎ Einrichtungen bearbeiten'));
     const eigene = J.einr.filter(e => !e.geloescht && pflegen(e)).sort((x, y) => x.name.localeCompare(y.name, 'de'));
@@ -555,11 +599,9 @@ export function erzeugeJagd(c) {
     const weg = J.einr.filter(e => e.geloescht && pflegen(e));
     if (weg.length) {
       const d = el('details', { class: 'tool' }, el('summary', {}, `Gelöschte Einrichtungen (${weg.length})`));
-      for (const e of weg) d.append(el('div', { class: 'zeile', style: 'margin-top:8px' },
-        el('span', {}, `${e.typ} ${e.name} (${c.bogenName(e.bogen_id)})`),
-        knopf('Wiederherstellen', () => aktion(async () => {
-          await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: false });
-        }, `„${e.name}“ wiederhergestellt.`))));
+      // Offen bleiben, auch wenn das Fenster neu gezeichnet wird
+      d.open = J.wegOffen; d.addEventListener('toggle', () => { J.wegOffen = d.open; });
+      for (const e of weg) d.append(wegZeile(e));
       p.append(d);
     }
   }
@@ -576,12 +618,12 @@ export function erzeugeJagd(c) {
   function streckeText(bogenId) {
     const l = J.abs.filter(a => a.bogen_id === bogenId).sort((x, y) => (x.datum < y.datum ? -1 : 1));
     return [`Streckenliste Revierbogen ${c.bogenName(bogenId)}`, ...l.map(a =>
-      `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a.einrichtung_id)} – ${wer(a)}`)].join('\n');
+      `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a)} – ${wer(a)}`)].join('\n');
   }
 
   const abschussZeile = (a, mitErleger, aktionen) => {
     const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
-    const werte = [datumKurz(a.datum), ANSITZ[a.ansitz], einrName(a.einrichtung_id), a.wildart, a.geschlecht,
+    const werte = [datumKurz(a.datum), ANSITZ[a.ansitz], einrName(a), a.wildart, a.geschlecht,
       `${a.alter_jahre} J.`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1)];
     if (mitErleger) werte.push(wer(a));
     const letzte = el('span', {});
@@ -661,7 +703,7 @@ export function erzeugeJagd(c) {
     beob.append(J.beob.length ? tabelle(['Datum', 'Ansitz', 'Einrichtung', 'Beobachtung', ''], J.beob.map(b => {
       const weg = knopf('✕', () => { if (confirm('Diese Beobachtung löschen?')) aktion(() => api.loeschen('beobachtungen', `id=eq.${b.id}`), 'Beobachtung gelöscht.'); }, 'klein icon');
       weg.setAttribute('aria-label', 'Beobachtung löschen');
-      return zeile(datumKurz(b.datum), ANSITZ[b.ansitz], einrName(b.einrichtung_id), b.text, weg);
+      return zeile(datumKurz(b.datum), ANSITZ[b.ansitz], einrName(b), b.text, weg);
     })) : el('p', { class: 'leer' }, 'Noch keine Beobachtungen. Tippe auf eine Ansitzeinrichtung und wähle „Beobachtung“.'));
 
     // Planer und Admin: offene Anträge und Streckenliste
@@ -672,9 +714,9 @@ export function erzeugeJagd(c) {
     plan.append(offen.length ? el('div', { class: 'msgs' }, ...offen.map(x => {
       const a = J.abs.find(y => y.id === x.abschuss_id);
       const neu = x.loeschen ? 'Meldung streichen' :
-        `${datumKurz(x.datum)} ${ANSITZ[x.ansitz]}, ${einrName(x.einrichtung_id)}, ${x.wildart}, ${x.geschlecht}, ${x.alter_jahre} J., ${x.gewicht_kg == null ? '–' : zahl(x.gewicht_kg, 1) + ' kg'}`;
+        `${datumKurz(x.datum)} ${ANSITZ[x.ansitz]}, ${einrName(x)}, ${x.wildart}, ${x.geschlecht}, ${x.alter_jahre} J., ${x.gewicht_kg == null ? '–' : zahl(x.gewicht_kg, 1) + ' kg'}`;
       return el('div', { class: 'msg' }, el('h3', {}, `Antrag von ${x.antragsteller_name}`),
-        el('p', { class: 'leer' }, 'Bisher: ' + (a ? `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]}, ${einrName(a.einrichtung_id)}, ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'}` : '–')),
+        el('p', { class: 'leer' }, 'Bisher: ' + (a ? `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]}, ${einrName(a)}, ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'}` : '–')),
         el('p', {}, 'Vorschlag: ' + neu), x.bemerkung ? el('p', { class: 'leer' }, 'Bemerkung: ' + x.bemerkung) : '',
         el('div', { class: 'zeile' },
           knopf('Annehmen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: true }), 'Antrag angenommen.'), 'pri'),
@@ -701,7 +743,7 @@ export function erzeugeJagd(c) {
       ]))));
       plan.append(el('h3', { style: 'margin:16px 0 8px' }, 'Für die Trophäenschau: Rehböcke mit Alter'));
       plan.append(tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
-        zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a.einrichtung_id), wer(a))))
+        zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a), wer(a))))
         : el('p', { class: 'leer' }, 'Keine Rehböcke gemeldet.'));
       const kop = knopf(`Streckenliste ${c.bogenName(id)} kopieren`, async () => {
         try { await navigator.clipboard.writeText(streckeText(id)); kop.textContent = 'Kopiert'; } catch { kop.textContent = 'Kopieren nicht möglich'; }

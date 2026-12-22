@@ -81,7 +81,7 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     kopf: ['Datum', 'Einrichtung', 'Ergebnis', 'Mängel', 'Geprüft von'],
     zeilen: U.checks.filter(p => p.bogen_id === b.id && p.geprueft_am.startsWith(jahr)).reverse().map(p => {
       const e = U.einr.find(x => x.id === p.einrichtung_id);
-      return [datum(p.geprueft_am), e ? `${e.typ} ${e.name}` : '(entfernt)', ERGEBNIS[p.ergebnis], p.bemerkung || '', p.pruefer_name];
+      return [datum(p.geprueft_am), e ? `${e.typ} ${e.name}` : p.einrichtung_name || '(entfernt)', ERGEBNIS[p.ergebnis], p.bemerkung || '', p.pruefer_name];
     }) });
 
   function anleitung() {

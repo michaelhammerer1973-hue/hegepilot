@@ -372,7 +372,7 @@ body[data-jr]:not([data-jr=karte]) .inhalt{display:none}
   .reiter{padding:6px 0}
   body[data-jr] .panel:empty,body[data-jr] .panel:has(>.nurpc:only-child){display:none}
   .blatt[data-jr] .panel{padding-top:14px}
-  .blatt[data-jr] #karte{height:calc(100dvh - 140px)}
+  .blatt[data-jr] #karte{height:calc(100dvh - 180px)}
   .nurpc{display:none}
 }
 .kschalter{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 80px)}
@@ -388,3 +388,19 @@ body[data-jr]:not([data-jr=karte]) .inhalt{display:none}
 .kwahl-liste{display:grid;gap:4px}.kwahl-liste[hidden]{display:none}
 .kwahl-liste button{padding:0 14px;text-align:left}
 .kwahl-liste button[aria-pressed=true]{background:var(--forest);color:#fff;font-weight:700}
+.jm.geloescht{background:#868e96;border:2px dashed #14201a;outline:2px solid #fff}
+.wegzeile{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.wegzeile.gewaehlt{background:color-mix(in srgb,var(--gelb) 18%,transparent)}
+.wegname{background:none;border:0;padding:0;min-height:36px;text-align:left;color:var(--ink);cursor:pointer;font:inherit;justify-content:flex-start}
+.juhr-leiste{display:flex;width:100%;gap:16px;align-items:center;justify-content:center;min-height:40px;border:0;border-bottom:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.juhr-mond{display:inline-flex;align-items:center;gap:5px}
+dialog.juhr{width:min(94vw,440px);max-height:92dvh}
+.juhr-kopf{display:flex;gap:6px;align-items:center}.juhr-kopf input{flex:1;min-width:0;min-height:44px}
+.juhr-kopf .btn.icon{min-width:44px;min-height:44px}
+.juhr-ring{display:block;width:100%;max-width:300px;margin:8px auto;color:var(--ink)}
+.juhr-legende{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:13px;color:var(--muted);margin-bottom:10px}
+.juhr-legende span{display:inline-flex;align-items:center;gap:5px}
+.juhr-monat{margin-top:10px}.juhr-monat summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.juhr-gitter{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:12px}
+.juhr-gitter .juhr-tag{display:grid;justify-items:center;gap:2px;padding:4px 0;min-height:44px;font-size:12px}
+.juhr-gitter .juhr-tag[aria-pressed=true]{outline:2px solid var(--forest2);outline-offset:-2px;font-weight:700}
