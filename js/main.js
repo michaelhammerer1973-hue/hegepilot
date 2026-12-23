@@ -434,7 +434,7 @@ const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, f
 const verwaltung = erzeugeVerwaltung({
   S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, wechsleRevier,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
-  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
+  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await jagd.laden(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
 $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwaltung.oeffnen(); });
 const kitz = erzeugeKitz({

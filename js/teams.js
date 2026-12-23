@@ -8,7 +8,7 @@ export const hinLink = t => `https://www.google.com/maps/dir/?api=1&destination=
 
 // Symbole: Wegweiser-Pfeil (navigieren) und Stecknadel (Treffpunkt setzen)
 export const HIN = 'M3 11l18-8-8 18-2.5-7.5z';
-const NADEL = 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
+export const NADEL = 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
 export function symbol(pfad) {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
   for (const [a, v] of Object.entries({ width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(a, v);

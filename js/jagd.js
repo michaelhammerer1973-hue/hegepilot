@@ -6,8 +6,9 @@ import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
+import { hinLink, symbol, NADEL } from './teams.js';
 
-const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe', 'Biber'];
+export const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe', 'Biber'];
 // Standardarten; je Revier stehen sie in der Datenbank (Admin kann ergänzen). Kategorie „ansitz“ = belegbar.
 const STANDARD_ARTEN = [
   { name: 'Hochsitz', kurz: 'H', kategorie: 'ansitz' }, { name: 'Kanzel', kurz: 'K', kategorie: 'ansitz' },
@@ -90,7 +91,6 @@ export function erzeugeJagd(c) {
   // Foto-Pflicht: der Admin des Bogens legt je Wildart und Geschlecht fest, ob ein Foto nötig ist
   const fotoPflicht = (bogen, wildart, geschlecht) => J.regeln.some(r => r.bogen_id === bogen && r.wildart === wildart && r.geschlecht === geschlecht);
   const bogenDerEinr = id => (J.einr.find(e => e.id === Number(id)) || {}).bogen_id;
-  const darfRegeln = bogen => istAdmin() || (c.bogenAdminVon && c.bogenAdminVon() === bogen);
 
   async function laden() {
     const rev = c.S.revierId;
@@ -454,8 +454,10 @@ export function erzeugeJagd(c) {
     const t = art(e.typ);
     const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'klein icon');
     zu.title = 'Schließen'; zu.setAttribute('aria-label', 'Einrichtung schließen');
+    // Unter dem ✕: Stecknadel führt per Google Maps zur Einrichtung
+    const hin = el('a', { class: 'btn symbol', href: hinLink(e), target: '_blank', rel: 'noopener', 'aria-label': `Zu ${e.name} navigieren`, title: 'Navigieren' }, symbol(NADEL));
     p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, e.name),
-      el('p', { class: 'status' }, `${e.typ} · Revierbogen ${c.bogenName(e.bogen_id)}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), zu));
+      el('p', { class: 'status' }, `${e.typ} · Revierbogen ${c.bogenName(e.bogen_id)}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), el('div', { class: 'kopfknoepfe' }, zu, hin)));
     if (!t.belegbar) return;
     if (e.gesperrt) { p.append(el('p', { class: 'meldung' }, `Gesperrt (UVV) – darf nicht besetzt werden.${e.sperrgrund ? ' ' + e.sperrgrund : ''}`)); return; }
     p.append(datumZeile());
@@ -651,25 +653,6 @@ export function erzeugeJagd(c) {
   };
   const abschussKopf = mitErleger => ['Datum', 'Ansitz', 'Einrichtung', 'Wildart', 'Geschlecht', 'Alter', 'kg', ...(mitErleger ? ['Erleger'] : []), ''];
 
-  // Foto-Pflicht einstellen: Haken je Wildart und Geschlecht, wirkt sofort
-  function regelnKasten(bogen) {
-    const kopf = el('summary', {}, `Foto-Pflicht beim Abschuss, Revierbogen ${c.bogenName(bogen)}`);
-    const k = el('details', { class: 'mehr' }, kopf);
-    k.append(el('p', { class: 'leer' }, 'Bei den angehakten Abschüssen lässt sich die Meldung nur mit Foto speichern. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
-    const zeilen = WILDARTEN.map(w => zeile(w, ...['männlich', 'weiblich'].map(g => {
-      const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${g}` }); h.checked = fotoPflicht(bogen, w, g);
-      h.addEventListener('change', () => aktion(async () => {
-        if (h.checked) await api.einfuegen('foto_regeln', { bogen_id: bogen, revier_id: c.S.revierId, wildart: w, geschlecht: g });
-        else await api.loeschen('foto_regeln', `bogen_id=eq.${bogen}&wildart=eq.${encodeURIComponent(w)}&geschlecht=eq.${encodeURIComponent(g)}`);
-      }, 'Foto-Pflicht gespeichert.'));
-      return h;
-    })));
-    k.append(tabelle(['Wildart', 'männlich', 'weiblich'], zeilen));
-    k.open = J.regelnOffen === bogen;
-    k.addEventListener('toggle', () => { J.regelnOffen = k.open ? bogen : (J.regelnOffen === bogen ? null : J.regelnOffen); });
-    return k;
-  }
-
   function zeichneListen() {
     reiter();
     const m = document.querySelector('#jmeldung'); m.textContent = J.meldung; m.hidden = !J.meldung || J.reiter === 'karte';
@@ -743,7 +726,6 @@ export function erzeugeJagd(c) {
       const nach = {};
       for (const a of l) { const x = nach[a.wildart] || (nach[a.wildart] = { n: 0, m: 0, w: 0 }); x.n++; a.geschlecht === 'männlich' ? x.m++ : x.w++; }
       const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
-      if (darfRegeln(id)) plan.append(regelnKasten(id));
       plan.append(el('h2', { style: 'margin-top:22px' }, 'Streckenliste Revierbogen ' + c.bogenName(id)));
       plan.append(el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
         el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));

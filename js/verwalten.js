@@ -1,8 +1,9 @@
-// „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Revierbögen und Teams.
+// „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Foto-Pflicht, Revierbögen und Teams.
 // Die Datenbank prüft jede Änderung; der Admin Revierbogen sieht nur seinen Bogen.
 import * as api from './api.js';
 import { linkKasten, rolleText } from './einladung.js';
 import { handyNummer } from './flaechen.js';
+import { WILDARTEN } from './jagd.js';
 import { polygon, ecken, hektar } from './zeichnen.js';
 
 // Umrisse aus einer KML-Datei (z. B. aus dem BayernAtlas exportiert)
@@ -18,7 +19,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, wechsleRevier, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -39,12 +40,13 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   const feld = (name, node) => el('label', { class: 'feld' }, name, node);
 
   async function laden() {
-    [V.mitglieder, V.einladungen, V.konten, V.archiv] = await Promise.all([
+    [V.mitglieder, V.einladungen, V.konten, V.archiv, V.regeln] = await Promise.all([
       api.aufrufen('mitglieder', { p_revier: S.revierId }),
       api.abfragen('einladungen', `revier_id=eq.${S.revierId}&eingeloest_am=is.null&revier_admin=is.false&order=erstellt_am.desc`
         + '&select=id,name,bogen_id,kitz_rolle,team_id,jagd_rolle,revier_admin,gueltig_bis,landwirt_id'),
       api.aufrufen('landwirt_konten', { p_revier: S.revierId }),
       api.aufrufen('archiv_liste', { p_revier: S.revierId }).catch(() => []),
+      api.abfragen('foto_regeln', `revier_id=eq.${S.revierId}&select=*`).catch(() => []),
     ]);
   }
   async function aktion(fn, erfolg = '') {
@@ -302,12 +304,30 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       knopf('Anlegen', () => { if (name.value.trim()) aktion(() => api.einfuegen('boegen', { revier_id: S.revierId, name: name.value.trim(), farbe: farbe.value }), 'Revierbogen angelegt. Jetzt die Grenze zeichnen.'); }, 'pri')));
   }
 
+  /* ---------- Foto-Pflicht beim Abschuss ---------- */
+  function fotos(ziel) {
+    ziel.append(el('p', { class: 'leer' }, 'Angehakt = Abschuss lässt sich nur mit Foto speichern. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
+    const boegen = meineBoegen();
+    for (const b of boegen) {
+      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), ...['männlich', 'weiblich'].map(g => {
+        const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${g}` });
+        h.checked = V.regeln.some(r => r.bogen_id === b.id && r.wildart === w && r.geschlecht === g);
+        h.addEventListener('change', () => aktion(async () => {
+          if (h.checked) await api.einfuegen('foto_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, geschlecht: g });
+          else await api.loeschen('foto_regeln', `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}&geschlecht=eq.${encodeURIComponent(g)}`);
+        }, 'Gespeichert.'));
+        return el('label', {}, h);
+      })));
+      ziel.append(el('div', { class: 'msg fotoliste' }, el('div', { class: 'fotozeile' }, el('b', {}, boegen.length > 1 ? b.name : 'Wildart'), el('b', {}, 'männl.'), el('b', {}, 'weibl.')), ...zeilen));
+    }
+  }
+
   function zeichne() {
-    const reiter = [['mitglieder', 'Mitglieder'], ['einladen', 'Einladen'], ['landwirte', 'Landwirte'], ...(admin() ? [['boegen', 'Bögen']] : [])];
+    const reiter = [['mitglieder', 'Mitglieder'], ['einladen', 'Einladen'], ['landwirte', 'Landwirte'], ['fotos', 'Foto-Pflicht'], ...(admin() ? [['boegen', 'Bögen']] : [])];
     if (!reiter.some(r => r[0] === V.reiter)) V.reiter = 'mitglieder';
     const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => { V.reiter = id; V.meldung = ''; zeichne(); }, V.reiter === id ? 'pri klein' : 'klein')));
     const inhalt = el('div', { class: 'vinhalt' });
-    ({ mitglieder, einladen, landwirte, boegen })[V.reiter](inhalt);
+    ({ mitglieder, einladen, landwirte, fotos, boegen })[V.reiter](inhalt);
     const oben = dialog.scrollTop;
     dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), knopf('Schließen', () => dialog.close(), 'klein')), leiste);
     if (S.reviere.length > 1) {

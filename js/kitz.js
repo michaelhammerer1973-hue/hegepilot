@@ -452,7 +452,7 @@ export function erzeugeKitz(c) {
       // Bleibt beim Neuzeichnen offen, solange dieselbe Fläche gewählt ist
       mehr.open = K.mehrOffen === f.id;
       mehr.addEventListener('toggle', () => { if (mehr.isConnected) K.mehrOffen = mehr.open ? f.id : null; });
-      if (istPlaner() || c.flaechen.darf(f)) sperre(mehr, f);
+      if (darfTeams(f) || c.flaechen.darf(f)) sperre(mehr, f);
       if (c.flaechen.darf(f)) {
         const acts = el('div', { class: 'acts zwei' });
         if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f)));
@@ -474,10 +474,10 @@ export function erzeugeKitz(c) {
       await api.aufrufen('flaeche_sperren', { p_feldstueck: f.id, p_gesperrt: an, p_grund: grund || null });
       await c.ladeRevier();
     });
-    const grund = istPlaner() && !f.gesperrt ? el('input', { type: 'text', maxlength: 80, placeholder: 'z. B. Acker oder Mahd erst nach Juni' }) : null;
+    const grund = darfTeams(f) && !f.gesperrt ? el('input', { type: 'text', maxlength: 80, placeholder: 'z. B. Acker oder Mahd erst nach Juni' }) : null;
     const landwirt = c.flaechen.darf(f) && S.landwirte.find(l => l.id === f.landwirt_id);
     const reihe = el('div', { class: 'acts' });
-    if (istPlaner()) reihe.append(f.gesperrt ? knopf('Sperre aufheben', () => setzen(false), 'pri') : knopf('Fläche sperren', () => setzen(true, grund.value)));
+    if (darfTeams(f)) reihe.append(f.gesperrt ? knopf('Sperre aufheben', () => setzen(false), 'pri') : knopf('Fläche sperren', () => setzen(true, grund.value)));
     if (landwirt) reihe.append(knopf('Fläche lösen', () => {
       if (!confirm(`Fs. ${f.nummer} ${f.name} von ${landwirt.name} lösen? Die Fläche bleibt im Revier.`)) return;
       aktion(async () => { await c.flaechen.zuordnen([f], null); K.meldung = 'Vom Bewirtschafter gelöst.'; });
