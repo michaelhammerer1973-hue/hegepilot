@@ -37,11 +37,8 @@ export function erzeugeBericht(c) {
     return el('div', { class: 'msg' }, el('b', {}, titel), el('p', { class: 'text' }, text), el('div', { class: 'acts' }, link, kopieren));
   }
 
-  function zeichne(ziel) {
-    ziel.replaceChildren();
-    const zurueck = el('button', { class: 'btn pri nurhandy zurkarte', type: 'button' }, '‹ Zur Karte');
-    zurueck.addEventListener('click', () => document.body.classList.remove('bericht'));
-    ziel.append(zurueck);
+  // Stand des gewählten Mähtags, nur der eigene Bogen (der Admin sieht alles)
+  function tagesstand() {
     const plan = kitz.plan();
     const geplant = S.feldstuecke.filter(f => plan.has(f.id))
       .sort((a, b) => a.nummer.localeCompare(b.nummer, 'de', { numeric: true }));
@@ -50,10 +47,15 @@ export function erzeugeBericht(c) {
     const landwirt = f => S.landwirte.find(l => l.id === f.landwirt_id);
     const status = f => kitz.kitzeAuf(f) ? `Kitz gefunden (${kitz.kitzeAuf(f)})` : plan.get(f.id).abgesucht_am ? 'abgesucht, mähbar' : 'offen';
     const summe = l => zahl(l.reduce((s, f) => s + Number(f.ha), 0));
+    return { plan, geplant, meinBogen, meine, status, summe, landwirt };
+  }
 
-    ziel.append(el('h2', {}, `Tagesübersicht${admin() ? '' : meinBogen ? ' ' + c.bogenName(meinBogen) : ''} · ${datumText(S.datum)}`));
-    if (!meine.length) ziel.append(el('p', { class: 'leer' }, 'Für diesen Tag ist keine Fläche geplant.'));
-    else {
+  // Tagesübersicht für das untere Menü; ohne geplante Fläche entfällt sie
+  function uebersicht() {
+    const { plan, meinBogen, meine, status, summe, landwirt } = tagesstand();
+    if (!meine.length) return null;
+    const ziel = el('div', { class: 'uebersicht' });
+    {
       const abgesucht = meine.filter(f => plan.get(f.id).abgesucht_am);
       const kpi = (wert, text) => el('div', { class: 'kpi' }, el('b', {}, String(wert)), el('span', {}, text));
       ziel.append(el('div', { class: 'kpis' },
@@ -82,6 +84,15 @@ export function erzeugeBericht(c) {
         el('thead', {}, el('tr', {}, ...['Feldstück', 'Landwirt', 'Bogen', 'Größe', 'Team', 'Status'].map(t => el('th', {}, t)))),
         el('tbody', {}, ...zeilen))));
     }
+    return ziel;
+  }
+
+  function zeichne(ziel) {
+    ziel.replaceChildren();
+    const zurueck = el('button', { class: 'btn pri nurhandy zurkarte', type: 'button' }, '‹ Zur Karte');
+    zurueck.addEventListener('click', () => document.body.classList.remove('bericht'));
+    ziel.append(zurueck);
+    const { plan, geplant, meinBogen, meine } = tagesstand();
 
     const karten = [];
     // An die Landwirte: Stand dieses Tages
@@ -120,8 +131,9 @@ export function erzeugeBericht(c) {
         karten.push(nachricht(`An Planer ${b.name}${k ? ': ' + k.name : ''}`, k && k.handy, text));
       }
     }
-    if (karten.length) ziel.append(el('h2', { style: 'margin-top:22px' }, 'Nachrichten'), el('div', { class: 'msgs' }, ...karten));
+    ziel.append(el('h2', {}, `Nachrichten · ${datumText(S.datum)}`), karten.length ? el('div', { class: 'msgs' }, ...karten)
+      : el('p', { class: 'leer' }, 'Für diesen Tag ist keine Fläche geplant.'));
   }
 
-  return { ladeKontakte, zeichne };
+  return { ladeKontakte, zeichne, uebersicht };
 }

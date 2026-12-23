@@ -226,7 +226,6 @@ a.btn{text-decoration:none}
 .teamliste{display:grid;gap:4px}
 .teamzeile{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-size:15px}
 .teamzeile span{color:var(--muted)}
-@media(max-width:880px){.legende .teamname{display:none!important}}
 
 /* Gesperrte Flächen: rotes X; Feedback-Fenster */
 .sperrzeichen{color:#c92a2a;font-weight:900;font-size:18px;width:18px;text-align:center;line-height:1}
@@ -463,7 +462,6 @@ body.jzansicht .inhalt{display:none}
 .feedback .btn.breit{width:100%;justify-content:center;margin:4px 0}
 .feedback .btn.breit:disabled{opacity:.45}
 .login .btn.textknopf{background:none;border:0;text-decoration:underline;justify-content:center;font-weight:400}
-.legende.im-bericht{display:none}
 /* Handy, Kitzsuche: die Karte füllt fest den Platz unter der Kopfzeile. Tagesübersicht und Nachrichten sind eine eigene Seite. */
 @media(max-width:880px){
   body.kitzansicht:not(.bericht) #rollbereich{overflow:hidden;display:flex;flex-direction:column}
@@ -472,9 +470,7 @@ body.jzansicht .inhalt{display:none}
   body.kitzansicht .inhalt{flex:1;min-height:0;width:100%;padding:0;gap:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
   body.kitzansicht .kartenbox{margin:0;border:0;height:100%;min-height:0}
   body.kitzansicht #karte{height:100%;min-height:0}
-  body.kitzansicht .kartenbox .legende{display:none}
   body.kitzansicht .leaflet-bottom{bottom:var(--blatt,110px)}
-  .legende.im-bericht{display:grid;margin-top:18px}
   .zurkarte{position:sticky;top:6px;z-index:5;margin-bottom:10px;box-shadow:0 2px 8px #0006}
 }
 /* Nichts darf über dem Griff des unteren Fensters durchscheinen */
@@ -488,10 +484,34 @@ body.jzansicht .inhalt{display:none}
 .installtext{flex:1;min-width:0;display:grid;line-height:1.3}.installtext span{font-size:13px;color:var(--muted)}
 .installleiste .btn{flex:none}
 .installzu{flex:none;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}
-.teamkarte{display:grid;gap:6px;border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:8px 10px}
+.teamkarte{border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:8px 10px}
 .treff{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
 .dabei{font-size:14px;color:var(--muted)}
-.teamplan{margin-top:0}.teamplan>*:not(summary){margin-bottom:8px}.teamplan select,.teamplan input{min-height:44px;width:100%}
+.teamkarte summary{cursor:pointer;min-height:44px;list-style:none;margin:-8px -10px;padding:8px 10px;flex-wrap:nowrap}
+.teamkarte summary b{white-space:nowrap}.teamkarte summary span{flex:1;min-width:0;font-size:14px}
+.teamkarte summary::-webkit-details-marker{display:none}
+.teamkarte summary::after{content:"▸";margin-left:auto;color:var(--muted)}
+.teamkarte[open] summary::after{content:"▾"}
+.teaminhalt{display:grid;gap:8px;margin-top:14px}
+.teaminhalt select{min-height:44px;width:100%}
+.planzeile{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.planteil{display:flex;gap:6px;align-items:center}
+.planzeile input[type=time]{min-height:44px;width:7.5em;font-size:16px}
+.planblock{display:grid;gap:12px}.planblock:empty{display:none}
+.teamfuss{display:grid;gap:6px}
 .treffmarke{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;box-shadow:0 1px 5px #0008}
 .urheber{order:9;margin:6px 0 0;font-size:12px;line-height:1.6;text-align:center;color:var(--muted)}
 .wartet{flex-basis:100%;margin:4px 0;padding:6px 10px;border-radius:8px;border:1px dashed currentColor;font-weight:600}
+.leaflet-container .ortpopup a.btn.nav{display:flex;gap:10px;align-items:center}
+.ortpopup .btn.nav span{color:inherit;margin:0}
+/* Legende: eingeklappt unten rechts auf der Karte */
+.kartenbox{position:relative}
+.kartenbox .legende{display:block;position:absolute;right:10px;bottom:44px;z-index:1000;max-width:calc(100% - 20px);max-height:calc(100% - 60px);overflow:auto;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 5px #0006}
+.kartenbox .legende summary{min-height:44px;padding:0 14px;display:flex;align-items:center;cursor:pointer;font-weight:600;list-style:none}
+.kartenbox .legende summary::-webkit-details-marker{display:none}
+.kartenbox .legende summary::after{content:"▴";margin-left:8px;color:var(--muted)}
+.kartenbox .legende[open] summary::after{content:"▾"}
+.legendeinhalt{display:grid;gap:8px;padding:0 14px 12px}
+.legendeinhalt .gruppe{display:grid;gap:4px}
+.uebersicht{display:grid;gap:10px;min-width:0}.uebersicht>*{min-width:0}
+.kartenbox.setzen::after{content:"";position:absolute;inset:0;border:5px solid var(--gelb);pointer-events:none;z-index:1000}

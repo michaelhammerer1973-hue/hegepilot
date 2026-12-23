@@ -262,10 +262,10 @@ function zeichneKarte() {
 }
 
 function zeichneLegende() {
-  const l = $('#legende'); l.replaceChildren();
+  const rahmen = $('#legende'), l = rahmen.querySelector('.legendeinhalt'); l.replaceChildren();
   // In der Jagd erklären die Schalter auf der Karte schon alles, die Legende entfällt
-  l.hidden = S.ansicht === 'jagd';
-  if (l.hidden) return;
+  rahmen.hidden = S.ansicht === 'jagd';
+  if (rahmen.hidden) return;
   const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
   // Eine Spalte je Bogen: links Westen, rechts Osten; unter dem Bogen seine Teams
   const bogenzeile = el('div', { class: 'bogenzeile' });
@@ -279,13 +279,7 @@ function zeichneLegende() {
   kitz.legende(l);
 }
 
-// Am Handy steht die Legende auf der Nachrichtenseite, damit die Karte den ganzen Platz hat
-function zeichneBericht() {
-  const ziel = $('#kitzbereich');
-  bericht.zeichne(ziel);
-  const l = $('#legende').cloneNode(true); l.removeAttribute('id'); l.classList.add('im-bericht');
-  ziel.append(l);
-}
+function zeichneBericht() { bericht.zeichne($('#kitzbereich')); }
 
 function zeichnePanel() {
   if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz', 'feld'); return zeichner.zeichnePanel(z); }
@@ -305,20 +299,14 @@ function zeichnePanel() {
   if (chef && S.boegen.length) {
     const neu = el('button', { class: 'btn', type: 'button' }, '✏ Fläche einzeichnen');
     neu.addEventListener('click', () => flaechen.neu());
-    // Beides unter „Weitere Funktionen“; das Feld bleibt beim Neuzeichnen offen
-    let mehr = p.querySelector('details.mehr');
-    if (!mehr) {
-      mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Weitere Funktionen'));
-      mehr.open = mehrOffen;
-      mehr.addEventListener('toggle', () => { mehrOffen = mehr.open; });
-      p.append(mehr);
-    }
-    mehr.append(el('div', { class: 'tool' }, neu), importFeld());
+    // Ohne gewählte Fläche ganz unten im dritten Bereich, sonst unter „Weitere Funktionen“ der Fläche
+    const ziel = (S.feldstuecke.some(x => x.id === kitz.gewaehlt()) && p.querySelector(':scope > details.mehr')) || p.querySelector(':scope > .planblock') || p;
+    ziel.append(el('div', { class: 'tool' }, neu), importFeld());
   } else if (!chef && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts „Revieradmin“ einschalten.'));
 }
 
 // Das Import-Feld bleibt beim Neuzeichnen erhalten (gewählte Datei, Meldung)
-let importElement = null, importRevier = null, mehrOffen = false;
+let importElement = null, importRevier = null;
 function importFeld() {
   if (importRevier !== S.revierId) {
     importRevier = S.revierId;
@@ -451,6 +439,7 @@ const verwaltung = erzeugeVerwaltung({
 $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwaltung.oeffnen(); });
 const kitz = erzeugeKitz({
   S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
+  uebersicht: () => bericht.uebersicht(),
 });
 const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });

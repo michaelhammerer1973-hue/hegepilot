@@ -6,6 +6,16 @@ const zahl = n => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 1, 
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 export const hinLink = t => `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}`;
 
+// Symbole: Wegweiser-Pfeil (navigieren) und Stecknadel (Treffpunkt setzen)
+export const HIN = 'M3 11l18-8-8 18-2.5-7.5z';
+const NADEL = 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
+export function symbol(pfad) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  for (const [a, v] of Object.entries({ width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(a, v);
+  p.setAttribute('d', pfad); svg.append(p);
+  return svg;
+}
+
 // Link aus der WhatsApp-Einladung: #einsatz=JJJJ-MM-TT&bogen=Nr
 export function einsatzAusLink(hash = location.hash) {
   const m = /^#einsatz=(\d{4}-\d{2}-\d{2})(?:&bogen=(\d+))?$/.exec(hash);
@@ -14,7 +24,7 @@ export function einsatzAusLink(hash = location.hash) {
 
 export function erzeugeTeams(c) {
   const { S, el } = c;
-  const T = { daten: null, offen: null, setzen: null };   // setzen: Team, dessen Treffpunkt gerade angetippt wird
+  const T = { daten: null, offen: new Set(), warten: new Map() };   // offen: aufgeklappte Teams; warten: Uhrzeiten vor dem Speichern
 
   const rolle = () => c.meineRolle('kitz');
   const admin = () => c.adminModus();
@@ -45,11 +55,12 @@ export function erzeugeTeams(c) {
     return `Kitzrettung am ${tagText(S.datum)} (${c.bogenName(bogen)}).\nBitte bei deinem Team anmelden:\n${link}\n\n${zeilen.join('\n')}`;
   }
 
-  // Eine Karte je Team; knopf und aktion kommen aus der Kitzsuche
-  function zeichne(p, { knopf, aktion, geplant, plan, treffpunktWaehlen }) {
+  // Je Team eine Zeile zum Aufklappen. Zurück kommt der Fuß (Absage, Einladung), er steht unten bei der Planung.
+  function zeichne(p, { knopf, aktion, sichern, geplant, plan, treffpunktWaehlen, setzTeam }) {
     const meinBogen = rolle() && rolle().bogen_id;
     const boegen = admin() ? S.boegen.map(b => b.id) : [meinBogen];
     const kuenftig = S.datum >= c.heute();
+    const fuesse = [];
     for (const bogen of boegen) {
       const teams = c.teamsVon(bogen);
       if (!teams.length) continue;
@@ -61,69 +72,97 @@ export function erzeugeTeams(c) {
         const seine = geplant.filter(f => plan.get(f.id).team_id === t.id);
         const fertig = seine.filter(f => plan.get(f.id).abgesucht_am);
         const z = termin(t.id), dabei = mitglieder.filter(l => l.team_id === t.id);
-        const karte = el('div', { class: 'teamkarte', style: `border-left-color:${t.farbe}` },
-          el('div', { class: 'teamzeile' }, el('i', { class: 'sw', style: `background:${t.farbe}` }), el('b', {}, t.name),
+        const inhalt = el('div', { class: 'teaminhalt' });
+        const karte = el('details', { class: 'teamkarte', style: `border-left-color:${t.farbe}` },
+          el('summary', { class: 'teamzeile' }, el('i', { class: 'sw', style: `background:${t.farbe}` }), el('b', {}, t.name),
             el('span', {}, seine.length
               ? `${seine.length} Fläche${seine.length > 1 ? 'n' : ''} · ${zahl(seine.reduce((s, f) => s + Number(f.ha), 0))} ha${fertig.length ? ` · ${fertig.length} abgesucht` : ''}`
-              : 'nichts zugeteilt')));
-        if (z && (z.uhrzeit || z.lat != null)) {
-          const zeile = el('div', { class: 'treff' }, el('span', {}, `${z.uhrzeit ? z.uhrzeit + ' Uhr' : ''}${z.uhrzeit && z.lat != null ? ' · ' : ''}${z.lat != null ? 'Treffpunkt' : ''}`));
-          if (z.lat != null) zeile.append(el('a', { class: 'btn klein', href: hinLink(z), target: '_blank', rel: 'noopener' }, 'Hinfinden'));
-          karte.append(zeile);
-        }
-        karte.append(el('div', { class: 'dabei' }, dabei.length ? `${dabei.length} dabei: ${dabei.map(l => l.name).join(', ')}` : 'noch niemand dabei'));
+              : 'nichts zugeteilt')), inhalt);
+        karte.open = T.offen.has(t.id);
+        karte.addEventListener('toggle', () => { if (karte.isConnected) T.offen[karte.open ? 'add' : 'delete'](t.id); });
+        // Die Uhrzeit für Helfer; Planer sehen sie im Uhrzeitfeld, navigiert wird an der Nadel auf der Karte
+        if (!planer && z && z.uhrzeit) inhalt.append(el('div', { class: 'treff' }, `Treffen ${z.uhrzeit} Uhr`));
         if (ichHier && kuenftig) {
-          const meins = ichHier.team_id === t.id;
-          const b = knopf(meins ? '✓ Ich bin dabei' : 'Ich bin dabei', () => anmelden(t.id), 'breit' + (meins ? ' pri' : ''));
-          b.setAttribute('aria-pressed', String(meins));
-          karte.append(b);
+          const haken = el('input', { type: 'checkbox' });
+          haken.checked = ichHier.team_id === t.id;
+          haken.addEventListener('change', () => anmelden(haken.checked ? t.id : null));
+          inhalt.append(el('label', { class: 'chk' }, haken, 'Passt'));
         }
-        if (planer) karte.append(planerFeld(t, z, mitglieder.filter(l => l.team_id !== t.id), { knopf, aktion, anmelden, treffpunktWaehlen }));
+        inhalt.append(el('div', { class: 'dabei' }, dabei.length ? `${dabei.length} dabei: ${dabei.map(l => l.name).join(', ')}` : 'noch niemand dabei'));
+        if (planer) planerFeld(inhalt, t, z, mitglieder.filter(l => l.team_id !== t.id), { knopf, sichern, anmelden, treffpunktWaehlen, setzTeam });
         box.append(karte);
       }
+      p.append(box);
+
       const nein = mitglieder.filter(l => l.antwort && !l.team_id);
       // „Ohne Antwort“ zählt die Team-Mitglieder; Planer müssen sich nicht anmelden
       const offen = mitglieder.filter(l => !l.antwort && l.rolle === 'team');
-      const fuss = el('div', { class: 'acts' });
+      const fuss = el('div', { class: 'teamfuss' });
+      const acts = el('div', { class: 'acts' });
       if (ichHier && kuenftig) {
         const abgesagt = ichHier.antwort && !ichHier.team_id;
-        fuss.append(knopf(abgesagt ? '✓ Ich kann nicht' : 'Ich kann nicht', () => anmelden(null), abgesagt ? 'pri' : ''));
+        acts.append(knopf(abgesagt ? '✓ Ich kann nicht' : 'Ich kann nicht', () => anmelden(null), abgesagt ? 'pri' : ''));
       }
-      if (planer) fuss.append(el('a', { class: 'btn whatsapp', href: `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`, target: '_blank', rel: 'noopener' }, 'Einladung per WhatsApp'));
-      box.append(fuss);
-      if (nein.length) box.append(el('div', { class: 'dabei' }, `Kann nicht: ${nein.map(l => l.name).join(', ')}`));
-      if (offen.length && kuenftig) box.append(el('div', { class: 'dabei' }, `${offen.length} ohne Antwort: ${offen.map(l => l.name).join(', ')}`));
-      p.append(box);
+      if (planer) acts.append(el('a', { class: 'btn whatsapp', href: `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`, target: '_blank', rel: 'noopener' },
+        boegen.length > 1 ? `Einladung ${c.bogenName(bogen)}` : 'Einladung per WhatsApp'));
+      if (acts.children.length) fuss.append(acts);
+      if (nein.length) fuss.append(el('div', { class: 'dabei' }, `Kann nicht: ${nein.map(l => l.name).join(', ')}`));
+      if (offen.length && kuenftig) fuss.append(el('div', { class: 'dabei' }, `${offen.length} ohne Antwort: ${offen.map(l => l.name).join(', ')}`));
+      if (fuss.children.length) fuesse.push(fuss);
     }
+    return fuesse;
   }
 
-  function planerFeld(t, z, andere, { knopf, aktion, anmelden, treffpunktWaehlen }) {
-    const d = el('details', { class: 'mehr teamplan' }, el('summary', {}, 'Uhrzeit, Treffpunkt, Personen'));
-    d.open = T.offen === t.id;
-    d.addEventListener('toggle', () => { if (d.isConnected) T.offen = d.open ? t.id : (T.offen === t.id ? null : T.offen); });
-    const zeit = el('input', { type: 'time', value: (z && z.uhrzeit) || '', 'aria-label': `Uhrzeit für ${t.name}` });
-    // Speichern per Knopf: beim Tippen am PC würde sonst jede Ziffer das Fenster neu aufbauen
-    d.append(el('label', { class: 'feld' }, 'Uhrzeit', zeit),
-      knopf('Uhrzeit speichern', () => aktion(() => speichereTermin(t.id, { uhrzeit: zeit.value || null }))),
-      knopf(z && z.lat != null ? 'Treffpunkt neu auf der Karte antippen' : 'Treffpunkt auf der Karte antippen', () => treffpunktWaehlen(t.id)));
+  const navKnopf = (z, text) => el('a', { class: 'btn nav', href: hinLink(z), target: '_blank', rel: 'noopener', 'aria-label': `Zum Treffpunkt navigieren` }, symbol(HIN), el('span', {}, text));
+
+  // Uhrzeit und Treffpunkt speichern sich selbst
+  function planerFeld(ziel, t, z, andere, { knopf, sichern, anmelden, treffpunktWaehlen, setzTeam }) {
+    const datum = S.datum, schluessel = `${datum}:${t.id}`;
+    const zeit = el('input', { type: 'time', value: T.warten.has(schluessel) ? T.warten.get(schluessel).wert : (z && z.uhrzeit) || '', 'aria-label': `Uhrzeit für ${t.name}` });
+    const speichern = () => {
+      const w = T.warten.get(schluessel);
+      if (!w) return;
+      clearTimeout(w.uhr); T.warten.delete(schluessel);
+      if (datum === S.datum) sichern(() => speichereTermin(t.id, { uhrzeit: w.wert || null }));
+    };
+    // Kurz warten: beim Tippen oder Drehen am Uhrzeitrad soll nicht jede Zwischenzahl gespeichert werden
+    zeit.addEventListener('change', () => {
+      clearTimeout((T.warten.get(schluessel) || {}).uhr);
+      T.warten.set(schluessel, { wert: zeit.value, uhr: setTimeout(speichern, 2000) });
+    });
+    zeit.addEventListener('blur', () => { if (zeit.isConnected) speichern(); });
+    const weg = (label, neu) => {
+      const b = knopf('✕', () => sichern(() => speichereTermin(t.id, neu)), 'icon klein');
+      b.setAttribute('aria-label', label); b.title = label;
+      return b;
+    };
+    const nadel = knopf('', () => treffpunktWaehlen(t.id), 'symbol' + (setzTeam === t.id ? ' pri' : ''));
+    nadel.setAttribute('aria-pressed', String(setzTeam === t.id));
+    nadel.append(symbol(NADEL));
+    nadel.setAttribute('aria-label', `Treffpunkt für ${t.name} auf der Karte wählen`); nadel.title = 'Treffpunkt wählen';
+    const reihe = el('div', { class: 'planzeile' }, el('span', { class: 'planteil' }, zeit, ...(z && z.uhrzeit ? [weg('Uhrzeit löschen', { uhrzeit: null })] : [])),
+      el('span', { class: 'planteil' }, nadel, ...(z && z.lat != null ? [weg('Treffpunkt löschen', { lat: null, lng: null })] : [])));
+    ziel.append(reihe);
     if (andere.length) {
       const wahl = el('select', { 'aria-label': `Person in ${t.name} eintragen` }, el('option', { value: '' }, 'Person eintragen …'),
         ...andere.map(l => el('option', { value: l.benutzer_id }, l.name)));
       wahl.addEventListener('change', () => { if (wahl.value) anmelden(t.id, wahl.value); });
-      d.append(wahl);
+      ziel.append(wahl);
     }
-    return d;
   }
 
-  // Treffpunkte des Tages auf der Karte
-  function zeichneTreffpunkte(ebene) {
+  // Treffpunkte des Tages auf der Karte: Uhrzeit (und mein Name) steht dran, antippen zeigt alles
+  function zeichneTreffpunkte(ebene, beimOeffnen) {
     for (const z of (T.daten ? T.daten.termine : [])) {
       const team = S.teams.find(t => t.id === z.team_id);
       if (!team || z.lat == null) continue;
-      L.marker([z.lat, z.lng], { keyboard: false, zIndexOffset: 500,
+      const dabei = leute(team.bogen_id).filter(l => l.team_id === team.id);
+      L.marker([z.lat, z.lng], { keyboard: false, zIndexOffset: 500, title: `Treffpunkt ${team.name}`,
         icon: L.divIcon({ className: '', html: `<span class="treffmarke" style="background:${team.farbe}">T</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, `Treffpunkt ${team.name}`), el('span', {}, z.uhrzeit ? `${z.uhrzeit} Uhr` : ''),
-          el('a', { class: 'btn', href: hinLink(z), target: '_blank', rel: 'noopener' }, 'Hinfinden')))
+          el('div', {}, dabei.length ? `Dabei: ${dabei.map(l => l.name).join(', ')}` : 'noch niemand dabei'), navKnopf(z, 'Navigieren')),
+          { minWidth: 200, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20] })
+        .on('popupopen', () => beimOeffnen && beimOeffnen())
         .addTo(ebene);
     }
   }

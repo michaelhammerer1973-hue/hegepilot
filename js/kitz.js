@@ -2,19 +2,12 @@
 // Absuche und Kitzfund melden.
 // Rechte prüft die Datenbank; hier wird nur angezeigt, was dort auch erlaubt ist.
 import * as api from './api.js';
-import { erzeugeTeams } from './teams.js';
+import { erzeugeTeams, symbol, HIN } from './teams.js';
 import { erzeugeWarteschlange } from './offline.js';
 
 const GELB = '#f4c430';
-// Symbole: Wegweiser-Pfeil (hinfinden) und Kasten mit Pfeil nach oben (teilen)
-const HIN = 'M3 11l18-8-8 18-2.5-7.5z';
+// Symbol: Kasten mit Pfeil nach oben (teilen)
 const TEILEN = 'M12 15V3M8 7l4-4 4 4M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2';
-function symbol(pfad) {
-  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
-  for (const [a, v] of Object.entries({ width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(a, v);
-  p.setAttribute('d', pfad); svg.append(p);
-  return svg;
-}
 const FREI = 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5zM12 15v2';   // offenes Schloss: freilassen
 const MARKE = '#e64980';   // Flächen des gewählten Landwirts
 // Stecknadel der Kitzbox: roter Kopf = Kitz liegt in der Box, grüner Kopf = freigelassen
@@ -209,6 +202,14 @@ export function erzeugeKitz(c) {
       knopf('Auf Karte setzen', () => { K.setzOrt = plan.id; K.modus = false; K.zu = true; K.meldung = ''; c.neuZeichnen(); })));
   }
 
+  // Speichern ohne Knopf: darf nicht verloren gehen, wenn gerade etwas anderes läuft
+  async function sichern(fn) {
+    K.meldung = '';
+    try { await fn(); } catch (e) { K.meldung = e.message; }
+    await laden();
+    c.neuZeichnen();
+  }
+
   function speichereTreff(ll) {
     const teamId = K.setzTreff;
     K.setzTreff = null; K.zu = false;
@@ -302,27 +303,26 @@ export function erzeugeKitz(c) {
 
   function zeichnePanel(p) {
     const griff = el('button', { class: 'griff', type: 'button', 'aria-label': 'Bedienfeld auf- oder zuklappen' });
-    griff.addEventListener('click', () => { K.zu = !K.zu; c.neuZeichnen(); });
+    griff.addEventListener('click', () => { K.zu = !K.zu; K.setzTreff = null; c.neuZeichnen(); });
     p.classList.toggle('zu', K.zu);
     p.classList.toggle('feld', S.feldstuecke.some(x => x.id === K.sel));
     p.append(griff);
+    // Gelber Kartenrand: der nächste Tipp setzt den Treffpunkt
+    document.querySelector('.kartenbox').classList.toggle('setzen', !!K.setzTreff);
 
     const geplant = S.feldstuecke.filter(f => K.plan.has(f.id));
     const ohneTeam = geplant.filter(f => !K.plan.get(f.id).team_id).length;
     // Der Planungsmodus steht in der Leiste, die auch am Handy bei zugeklapptem Fenster sichtbar bleibt
-    const leiste = el('div', { class: 'leiste zeile' + (K.modus || K.setzOrt || K.setzTreff ? ' planmodus' : '') }, el('b', {}, K.setzTreff
-      ? 'Tippe auf die Karte, wo ihr euch trefft'
-      : K.setzOrt
+    const leiste = el('div', { class: 'leiste zeile' + (K.modus || K.setzOrt ? ' planmodus' : '') }, el('b', {}, K.setzOrt
       ? 'Tippe auf die Karte, wo die Kitzbox liegt'
       : K.modus
       ? 'Planungsmodus: Fläche antippen plant sie ein oder aus'
       : geplant.length
         ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
         : 'Noch keine Fläche geplant'));
-    if (K.setzTreff) leiste.append(knopf('Abbrechen', () => { K.setzTreff = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
     if (K.setzOrt) leiste.append(knopf('Abbrechen', () => { K.setzOrt = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
     // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
-    if (!K.modus && !K.setzOrt && !K.setzTreff) {
+    if (!K.modus && !K.setzOrt) {
       leiste.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));
     }
     const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
@@ -339,11 +339,11 @@ export function erzeugeKitz(c) {
     if (abgelehnt.length) p.append(el('div', { class: 'meldung', role: 'alert' }, el('b', {}, 'Nicht übertragen:'), ...abgelehnt.map(x => el('div', {}, x.text)),
       knopf('Verstanden', () => { warte.fehlerGelesen(); c.neuZeichnen(); }, 'klein')));
     // Teams mit Anmeldung nur, solange keine Fläche gewählt ist: beim Rückmelden stören sie nicht
-    if (!K.modus && !K.setzOrt && !K.setzTreff && K.sel === null) {
-      if (teams.vorhanden() && (geplant.length || teams.hatAnmeldungen())) teams.zeichne(p, { knopf, aktion, geplant, plan: K.plan, treffpunktWaehlen });
+    let fuesse = [];
+    if (!K.modus && !K.setzOrt && K.sel === null) {
+      if (teams.vorhanden() && (geplant.length || teams.hatAnmeldungen())) fuesse = teams.zeichne(p, { knopf, aktion, sichern, geplant, plan: K.plan, treffpunktWaehlen, setzTeam: K.setzTreff });
       else if (!teams.vorhanden() && geplant.length) teamUebersicht(p);
     }
-    if (!K.modus && K.sel === null) meldungen(p);
     if (K.meldung) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
 
     const f = S.feldstuecke.find(x => x.id === K.sel);
@@ -351,9 +351,20 @@ export function erzeugeKitz(c) {
     if (f && f.landwirt_id) K.landwirt = f.landwirt_id;
     if (f) detail(p, f);
 
+    // Ohne gewählte Fläche: dritter Bereich unter den Teams mit Planung, Einladung und Flächenpflege
+    const unten = f ? p : el('div', { class: 'planblock' });
+    const uebersicht = !f && !K.modus && !K.setzOrt ? c.uebersicht() : null;
+    if (uebersicht) {
+      const d = el('details', { class: 'mehr' }, el('summary', {}, 'Tagesübersicht'), uebersicht);
+      d.open = !!K.uebersichtOffen;
+      d.addEventListener('toggle', () => { if (d.isConnected) K.uebersichtOffen = d.open; });
+      unten.append(d);
+    }
+    if (!f && !K.modus) meldungen(unten);
     if (f && K.mehrDa) { /* Planen steckt unter „Weitere Funktionen“ */ }
-    else if (darfPlanen() && S.feldstuecke.length) planen(p);
-    else if (istPlaner() && S.datum < c.heute()) p.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
+    else if (darfPlanen() && S.feldstuecke.length) planen(unten);
+    else if (istPlaner() && S.datum < c.heute()) unten.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
+    if (!f) { unten.append(...fuesse); p.append(unten); }
   }
 
   // Tage, an denen Landwirte Flächen gemeldet haben, die noch kein Team haben: antippen wechselt den Mähtag
@@ -387,7 +398,8 @@ export function erzeugeKitz(c) {
   }
 
   function treffpunktWaehlen(teamId) {
-    K.setzTreff = teamId; K.setzOrt = null; K.modus = false; K.zu = true; K.meldung = ''; c.neuZeichnen();
+    K.setzTreff = K.setzTreff === teamId ? null : teamId;
+    K.setzOrt = null; K.modus = false; K.zu = !!K.setzTreff; K.meldung = ''; c.neuZeichnen();
   }
 
   function detail(p, f) {
@@ -550,5 +562,5 @@ export function erzeugeKitz(c) {
 
   // Aufruf über den Einladungslink: Anmeldung sofort sichtbar
   const oeffne = () => { K.sel = null; K.zu = false; };
-  return { oeffne, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = null; } };
+  return { oeffne, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = null; } };
 }
