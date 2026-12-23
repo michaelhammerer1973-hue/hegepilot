@@ -454,13 +454,13 @@ export function erzeugeJagd(c) {
     const t = art(e.typ);
     const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'klein icon');
     zu.title = 'Schließen'; zu.setAttribute('aria-label', 'Einrichtung schließen');
-    // Unter dem ✕: Stecknadel führt per Google Maps zur Einrichtung
+    // Stecknadel führt per Google Maps zur Einrichtung: in der Datumszeile, sonst unter dem ✕
     const hin = el('a', { class: 'btn symbol', href: hinLink(e), target: '_blank', rel: 'noopener', 'aria-label': `Zu ${e.name} navigieren`, title: 'Navigieren' }, symbol(NADEL));
     p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, e.name),
-      el('p', { class: 'status' }, `${e.typ} · Revierbogen ${c.bogenName(e.bogen_id)}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), el('div', { class: 'kopfknoepfe' }, zu, hin)));
+      el('p', { class: 'status' }, `${e.typ} · Revierbogen ${c.bogenName(e.bogen_id)}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), el('div', { class: 'kopfknoepfe' }, zu, t.belegbar && !e.gesperrt ? '' : hin)));
     if (!t.belegbar) return;
     if (e.gesperrt) { p.append(el('p', { class: 'meldung' }, `Gesperrt (UVV) – darf nicht besetzt werden.${e.sperrgrund ? ' ' + e.sperrgrund : ''}`)); return; }
-    p.append(datumZeile());
+    const zeileDatum = datumZeile(); zeileDatum.append(hin); p.append(zeileDatum);
     for (const slot of ['morgen', 'abend']) {
       const b = belegung(e, slot);
       let knopfRechts = '';
