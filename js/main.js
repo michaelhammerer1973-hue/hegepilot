@@ -128,8 +128,9 @@ async function ladeRevier() {
 /* ---------- Anzeige ---------- */
 function verfuegbareAnsichten() {
   const admin = adminModus();
-  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'), // Reine Kitz-Helfer (nur Team-Mitglied) sehen ausschließlich die Kitzsuche
-    kasse: admin || S.rollen.some(r => r.revier_id === S.revierId && !(r.bereich === 'kitz' && r.rolle === 'team')),
+  return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'),
+    // Die Kasse gehört zur Jagd: wer nur eine Kitzsuche-Rolle hat, sieht sie nicht (Admin Revierbogen immer)
+    kasse: admin || S.rollen.some(r => r.revier_id === S.revierId && (r.bereich === 'jagd' || r.rolle === 'bogenadmin')),
     uvv: admin || !!meineRolle('jagd') || !!bogenAdminVon(),
     jagdzeiten: admin || !!meineRolle('jagd') || !!S.benutzer.ist_betreiber };
 }
