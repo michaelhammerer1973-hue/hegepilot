@@ -4,6 +4,13 @@ const laeuftAlsApp = () => window.matchMedia('(display-mode: standalone)').match
 const apple = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let angebot = null, leiste = null;
 
+// Die Anleitung steht im Info-Fenster und in der Meldung nach der ersten Anmeldung
+export const SCHRITTE = [
+  ['iPhone und iPad', 'app.hegepilot.de in Safari oder Chrome öffnen → Teilen-Symbol (Quadrat mit Pfeil nach oben) → „Zum Home-Bildschirm“ → „Hinzufügen“.'],
+  ['Android', 'app.hegepilot.de in Chrome öffnen → Menü ⋮ oben rechts → „App installieren“ (oder „Zum Startbildschirm hinzufügen“) → „Installieren“.'],
+  ['Danach', 'Die App über das neue Symbol öffnen und einmal anmelden.'],
+];
+
 const neu = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text) e.textContent = text; return e; };
 const menueKnopf = () => document.querySelector('#installknopf');
 const weg = () => { if (leiste) { leiste.remove(); leiste = null; } };
@@ -27,7 +34,7 @@ function zeigeLeiste() {
   const text = neu('div', 'installtext');
   text.append(neu('b', '', 'App installieren'), neu('span', '', angebot
     ? 'Ein Tipp, ohne App-Store'
-    : 'In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“'));
+    : 'In Safari oder Chrome auf „Teilen“ tippen, dann „Zum Home-Bildschirm“'));
   const zu = neu('button', 'installzu zux', '✕');
   zu.type = 'button'; zu.setAttribute('aria-label', 'Hinweis schließen');
   zu.addEventListener('click', () => { localStorage.setItem(SCHLUESSEL, '1'); weg(); });
@@ -55,3 +62,28 @@ if (menueKnopf()) {
   menueKnopf().addEventListener('click', () => (angebot ? installieren() : zeigeLeiste()));
 }
 if (apple && !localStorage.getItem(SCHLUESSEL)) zeigeLeiste();
+
+// Einmal je Person und Gerät, nicht in der schon installierten App
+export function willkommen(benutzerId, mitMenue = true) {
+  const ablage = `hegepilot.installgelesen.${benutzerId}`;
+  if (laeuftAlsApp() || localStorage.getItem(ablage)) return Promise.resolve();
+  return new Promise(fertig => {
+    const dlg = neu('dialog', 'feedback installmeldung');
+    dlg.setAttribute('aria-label', 'Als App installieren');
+    dlg.addEventListener('cancel', e => e.preventDefault());
+    dlg.addEventListener('close', () => { dlg.remove(); fertig(); });
+    const liste = neu('dl');
+    for (const [wo, wie] of SCHRITTE) liste.append(neu('dt', '', wo), neu('dd', '', wie));
+    const gelesen = neu('button', 'btn pri', 'Gelesen');
+    gelesen.type = 'button';
+    gelesen.addEventListener('click', () => {
+      localStorage.setItem(ablage, '1');
+      if (apple) { localStorage.setItem(SCHLUESSEL, '1'); weg(); }   // die Leiste unten sagt dasselbe
+      dlg.close();
+    });
+    dlg.append(neu('h3', '', 'Als App installieren'), liste,
+      ...(mitMenue ? [neu('p', 'leer', 'Nachzulesen: Menü ☰ → „Info“.')] : []), gelesen);
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}

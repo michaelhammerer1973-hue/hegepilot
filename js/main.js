@@ -4,7 +4,7 @@ import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
 import { erzeugeScheine } from './scheine.js';
 import { mondKnopf } from './darstellung.js';
-import './installieren.js';
+import { willkommen } from './installieren.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import * as dank from './dank.js';
 import * as recht from './recht.js';
@@ -580,6 +580,7 @@ async function start() {
   zeichneAlles();
   // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
+  await willkommen(api.meineId());
   await uebergabeFragen(el);
   // Hinweis vor Kostenbeginn: nur an den Revieradmin, denn er bezahlt
   if (!S.benutzer.ist_betreiber && S.admins.some(a => a.revier_id === S.revierId)) {

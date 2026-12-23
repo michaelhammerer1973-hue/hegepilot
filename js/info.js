@@ -1,4 +1,5 @@
 // „Info“ im Menü: die wichtigsten Funktionen je Bereich in wenigen Zeilen.
+import { SCHRITTE } from './installieren.js';
 const BEREICHE = [
   // Nur für alle, die ein Revier einrichten (Revieradmin und Admin Revierbogen)
   ['start', 'Erste Schritte: Revier einrichten', [
@@ -56,15 +57,12 @@ export function zeigeInfo(el, sichtbar, aktuell) {
   const zu = el('button', { type: 'button', class: 'btn zux', 'aria-label': 'Schließen' }, '✕');
   zu.addEventListener('click', () => dlg.close());
   dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'So geht’s'), zu));
+  dlg.append(el('details', {}, el('summary', {}, 'Als App installieren'), el('dl', {}, ...SCHRITTE.flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]))));
   for (const [schluessel, titel, punkte] of BEREICHE) {
     if (!sichtbar[schluessel]) continue;
     const d = el('details', {}, el('summary', {}, titel), el('dl', {}, ...punkte.flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])));
     dlg.append(d);
   }
-  dlg.append(el('details', {}, el('summary', {}, 'Als App installieren'), el('dl', {},
-    el('dt', {}, 'iPhone und iPad'), el('dd', {}, 'app.hegepilot.de in Safari öffnen → Teilen-Symbol (Quadrat mit Pfeil nach oben) → „Zum Home-Bildschirm“ → „Hinzufügen“.'),
-    el('dt', {}, 'Android'), el('dd', {}, 'app.hegepilot.de in Chrome öffnen → Menü ⋮ oben rechts → „App installieren“ (oder „Zum Startbildschirm hinzufügen“) → „Installieren“.'),
-    el('dt', {}, 'Danach'), el('dd', {}, 'Die App über das neue Symbol öffnen und einmal anmelden.'))));
   dlg.append(el('details', {}, el('summary', {}, 'Sonstiges'), el('dl', {},
     el('dt', {}, 'Ohne Netz'), el('dd', {}, 'Ohne Netz zeigt die App den zuletzt geladenen Stand. Übernehmen, Abgesucht, Kitzfund und Kitzbox werden gemerkt und später übertragen („wartet auf Übertragung“); alles andere braucht Netz.'),
     el('dt', {}, 'Fragen und Wünsche'), el('dd', {}, 'Benutzer-Symbol → „Feedback geben“.'))));

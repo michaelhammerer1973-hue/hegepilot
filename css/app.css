@@ -559,3 +559,5 @@ img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}
 
 /* Meldungen: Abstand zwischen Text und Knopf */
 dialog.feedback > .zeile,dialog.feedback > .acts,dialog.feedback > .btn:last-child{margin-top:16px}
+
+.installmeldung dt{font-weight:700;margin-top:10px}.installmeldung dd{margin:2px 0 0}.installmeldung .leer{margin-top:12px}

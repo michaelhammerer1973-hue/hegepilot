@@ -4,7 +4,7 @@ import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import * as recht from './recht.js';
 import './darstellung.js';
-import './installieren.js';
+import { willkommen } from './installieren.js';
 import { ortLink } from './kitz.js';
 
 const $ = s => document.querySelector(s);
@@ -171,6 +171,7 @@ async function start() {
   $('#applink').hidden = !rollen.length;
   await aktualisiere(true);
   await recht.pruefe();
+  await willkommen(api.meineId(), false);
 }
 
 $('#revier').addEventListener('change', ev => { S.revierId = Number(ev.target.value); S.stand = ''; S.sel = null; passen = true; aktualisiere(true); });
