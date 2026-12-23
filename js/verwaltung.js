@@ -25,7 +25,7 @@ function einladen(revier) {
     try {
       const nr = handyNummer(handy.value), wer = name.value.trim();
       const code = await api.aufrufen('einladung_anlegen', { p_revier: revier.id, p_name: wer, p_revier_admin: true });
-      link = { code, name: wer, revier: revier.name, handy: nr }; offen = null; melde('');
+      link = { code, name: wer, revier: revier.name, handy: nr, admin: true }; offen = null; melde('');
       await zeichne();
     } catch (e) { melde(e.message); }
   });
@@ -42,7 +42,8 @@ function frei(r) {
     await zeichne();
   });
   return el('div', {}, el('label', { class: 'haken' }, box, ' Probeabo kostenlos (keine Rechnung)'),
-    el('p', { class: 'leer' }, r.kostenlos ? '' : r.bestellt ? 'Kostenpflichtig, bestellt.' : 'Noch nicht bestellt.'));
+    el('p', { class: 'leer' }, r.kostenlos ? '' : `${r.pflichtig_ab ? 'Berechnet ab ' + new Date(r.pflichtig_ab + 'T12:00:00').toLocaleDateString('de-DE') + '. ' : ''}${r.bestellt ? 'Bestellt.' : 'Noch nicht bestellt.'}`),
+    ...(r.hinweis_gelesen ? [el('p', { class: 'leer' }, 'Kostenhinweis gelesen: ' + r.hinweis_gelesen)] : []));
 }
 
 // Sammellauf: alle zahlenden Reviere eines Jahres auf einmal
@@ -104,7 +105,7 @@ async function zeichne() {
   inhalt.replaceChildren();
   if (link) inhalt.append(linkKasten(el, link));
   for (const r of reviere) {
-    const knopf = el('button', { class: 'btn', type: 'button' }, offen === r.id ? 'Abbrechen' : 'Revier-Admin einladen');
+    const knopf = el('button', { class: 'btn', type: 'button' }, offen === r.id ? 'Abbrechen' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
     knopf.addEventListener('click', () => { offen = offen === r.id ? null : r.id; zeichne(); });
     inhalt.append(el('div', { class: 'msg' }, el('b', {}, r.name),
       el('div', {}, r.admins ? `Admin: ${r.admins}` : 'Noch kein Admin'),

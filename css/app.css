@@ -550,3 +550,7 @@ img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}
 .zustimm input{width:22px;height:22px;flex:none;margin:1px 0 0}
 .zustimmung form{display:grid;gap:12px}
 .zustimmung .btn.textknopf{background:none;border:0;text-decoration:underline;justify-content:center;font-weight:400}
+
+.usrabo{margin:0;padding:6px 10px;border-radius:8px;font-weight:600;text-align:center;background:light-dark(#fff4d6,#4a3d12)}
+
+.uebergabe form label:not(.zustimm){display:flex;flex-direction:column;gap:4px;align-items:stretch}

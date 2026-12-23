@@ -8,6 +8,7 @@ import './installieren.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import * as dank from './dank.js';
 import * as recht from './recht.js';
+import { uebergabeFragen } from './abrechnung.js';
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
@@ -126,6 +127,7 @@ async function ladeRevier() {
   ]);
   // Nach abgelaufener Kündigung ist die Jagd gesperrt (die Datenbank setzt das durch)
   const stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0];
+  S.abo = stand || null;
   S.jagdGesperrt = stand && !stand.kostenlos && stand.gekuendigt_zum && stand.gekuendigt_zum < heute() ? stand.gekuendigt_zum : null;
   await scheine.laden();
 }
@@ -182,7 +184,7 @@ function zeichneKopf() {
   $('#adminmodus').checked = adminModus();
   $('#usrname').textContent = S.benutzer.name;
   $('#usrrevier').textContent = revier() ? revier().name : '';
-  const rt = rollenText(); const ul = $('#usrrollen'); ul.replaceChildren();
+  const rt = rollenText(); const ul = $('#usrrollen'); ul.replaceChildren(); const abo = adminZeile() ? recht.aboText(S.abo, heute()) : ''; $('#usrabo').textContent = abo; $('#usrabo').hidden = !abo;
   for (const x of rt.length ? rt : ['Noch keine Rolle']) ul.append(el('li', {}, x));
 
   const v = verfuegbareAnsichten();
@@ -559,6 +561,11 @@ async function start() {
   zeichneAlles();
   // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
+  await uebergabeFragen(el);
+  // Hinweis vor Kostenbeginn: nur an den Revieradmin, denn er bezahlt
+  if (!S.benutzer.ist_betreiber && S.admins.some(a => a.revier_id === S.revierId)) {
+    await recht.kostenhinweis({ id: S.revierId, name: (S.reviere.find(r => r.id === S.revierId) || {}).name || 'Revier' }, S.abo, heute());
+  }
   if (S.jagdGesperrt) zeigeGesperrt();
   else uvv.erinnern(() => wechsleAnsicht('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();

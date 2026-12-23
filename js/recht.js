@@ -66,3 +66,42 @@ export async function pruefe(reviere = []) {
     dlg.showModal();
   });
 }
+
+/* ---------- Hinweis vor Kostenbeginn (Revieradmin), das Lesen wird als Nachweis gespeichert ---------- */
+const tagDavor = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
+const deutsch = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+// Zeile im Benutzermenü, leer sobald das Revier zahlt
+export function aboText(stand, heute) {
+  if (!stand) return '';
+  if (stand.kostenlos) return 'Probeabo kostenlos';
+  return stand.pflichtig_ab && heute < stand.pflichtig_ab ? `Probeabo kostenlos bis ${deutsch(tagDavor(stand.pflichtig_ab, 1))}` : '';
+}
+// Ab 3 Wochen vor dem ersten berechneten Tag, solange nicht gekündigt
+export const hinweisFaellig = (stand, heute) => !!(stand && !stand.kostenlos && !stand.gekuendigt_zum
+  && stand.pflichtig_ab && heute >= tagDavor(stand.pflichtig_ab, 21));
+
+export async function kostenhinweis(revier, stand, heute) {
+  if (!hinweisFaellig(stand, heute) || document.querySelector('dialog.kostenhinweis[open]')) return;
+  try {
+    const da = await api.abfragen('zustimmungen', `benutzer_id=eq.${api.meineId()}&dokument=eq.kostenhinweis&revier_id=eq.${revier.id}&version=eq.${stand.pflichtig_ab}&select=id`);
+    if (da.length) return;
+  } catch { return; }
+  const dlg = el('dialog', { class: 'feedback zustimmung kostenhinweis', 'aria-label': 'HegePilot wird kostenpflichtig' });
+  dlg.addEventListener('cancel', e => e.preventDefault());
+  const fehler = el('p', { class: 'fehler', role: 'alert' }); fehler.hidden = true;
+  const gelesen = el('button', { class: 'btn pri', type: 'button' }, 'Gelesen');
+  gelesen.addEventListener('click', async () => {
+    gelesen.disabled = true; fehler.hidden = true;
+    try {
+      await api.aufrufen('zustimmen', { p_dokument: 'kostenhinweis', p_version: stand.pflichtig_ab, p_revier: revier.id });
+      dlg.close(); dlg.remove();
+    } catch (e) { fehler.textContent = e.message; fehler.hidden = false; gelesen.disabled = false; }
+  });
+  dlg.append(el('h3', {}, `Ab ${deutsch(stand.pflichtig_ab)} kostenpflichtig`),
+    el('p', {}, `Das Probeabo für „${revier.name}“ endet am ${deutsch(tagDavor(stand.pflichtig_ab, 1))}. Danach kostet jede Person mit Jagdrolle 0,50 € im Monat (6 € im Jahr), abgerechnet zum 31.12. Kitzsuche und Landwirte bleiben kostenlos.`),
+    el('p', { class: 'leer' }, stand.bestellt ? 'Kündigen kannst du unter „Revier verwalten → Abrechnung“.' : 'Noch nicht bestellt: Ohne Bestellung lassen sich keine neuen Jagd-Nutzer anlegen. Bestellen unter „Revier verwalten → Abrechnung“.'),
+    fehler, gelesen);
+  document.body.append(dlg);
+  dlg.showModal();
+}

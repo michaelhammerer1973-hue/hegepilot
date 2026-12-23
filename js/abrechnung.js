@@ -1,6 +1,7 @@
 // Preise, Sammellauf-Dateien und der Datenexport eines Reviers.
 // Wer was darf und welche Monate zählen, entscheidet die Datenbank (supabase/30_abrechnung.sql).
 import * as api from './api.js';
+import * as recht from './recht.js';
 import { zip } from './drohne.js';
 
 export const CENT_JE_MONAT = 50;
@@ -83,4 +84,45 @@ export async function revierExport(revierId, revierName) {
   dateien.push({ name: 'LIESMICH.txt', text: `HegePilot-Export: ${revierName}\r\nErstellt am ${datum(new Date())}\r\nTabellen als CSV (Semikolon, UTF-8). Fotos sind nicht enthalten.\r\n${fehlt.length ? 'Nicht abrufbar: ' + fehlt.join(', ') + '\r\n' : ''}` });
   speichern(`HegePilot_${revierName.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g, '_')}.zip`, zip(dateien));
   return fehlt;
+}
+
+/* ---------- Übergabe: Fenster beim Empfänger. Erst seine Annahme macht sie gültig ---------- */
+export async function uebergabeFragen(el) {
+  const offen = (await api.aufrufen('uebergaben_offen').catch(() => [])).filter(u => u.an_mich);
+  const u = offen[0];
+  if (!u || document.querySelector('dialog.uebergabe[open]')) return;
+  return new Promise(fertig => {
+    const dlg = el('dialog', { class: 'feedback zustimmung uebergabe', 'aria-label': 'Abrechnung übernehmen' });
+    dlg.addEventListener('close', () => { dlg.remove(); fertig(); });
+    const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Später' }, '✕');
+    zu.addEventListener('click', () => dlg.close());
+    const fehler = el('p', { class: 'fehler', role: 'alert' }); fehler.hidden = true;
+    const feld = (text, input) => el('label', {}, el('span', {}, text), input);
+    const eingabe = (auto, typ = 'text', max = 120) => el('input', { type: typ, required: '', maxlength: max, autocomplete: auto });
+    const f = u.kostenlos ? {} : { name: eingabe('name'), strasse: eingabe('street-address'), plz: eingabe('postal-code', 'text', 10), ort: eingabe('address-level2'), email: eingabe('email', 'email', 160) };
+    if (f.email) f.email.value = api.meineEmail() || '';
+    const ok = el('input', { type: 'checkbox' }); ok.required = true;
+    const ablehnen = el('button', { class: 'btn', type: 'button' }, 'Ablehnen');
+    const annehmen = el('button', { class: 'btn pri', type: 'submit' }, u.kostenlos ? 'Übernehmen' : 'Zahlungspflichtig übernehmen');
+    const form = el('form', { class: 'tool' },
+      ...(u.kostenlos ? [] : [el('p', {}, PREISTEXT), feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email)]),
+      el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich stimme den ', recht.link('nutzung', 'Nutzungsbedingungen'), ' und dem ', recht.link('avv', 'Vertrag zur Auftragsverarbeitung'), ' zu und habe die ', recht.link('widerruf', 'Widerrufsbelehrung'), ' gelesen.')),
+      fehler, el('div', { class: 'acts' }, annehmen, ablehnen));
+    const tun = async aufgabe => {
+      annehmen.disabled = ablehnen.disabled = true; fehler.hidden = true;
+      try { await aufgabe(); location.reload(); } catch (e) { fehler.textContent = e.message; fehler.hidden = false; annehmen.disabled = ablehnen.disabled = false; }
+    };
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      tun(async () => {
+        await api.aufrufen('uebergabe_annehmen', { p_id: u.id, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), preisstand: PREISSTAND } });
+        await recht.zustimmen('avv', u.revier_id).catch(() => {});  // sonst fragt die App beim nächsten Öffnen
+      });
+    });
+    ablehnen.addEventListener('click', () => { if (confirm('Die Übernahme ablehnen?')) tun(() => api.aufrufen('uebergabe_ablehnen', { p_id: u.id })); });
+    dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, `${u.revier}: Abrechnung übernehmen`), zu),
+      el('p', {}, `${u.von_name} möchte dir die Abrechnung übergeben. Du wirst Revieradmin${u.abgeben ? ` und ersetzt ${u.von_name}` : ''}.`), form);
+    document.body.append(dlg);
+    dlg.showModal();
+  });
 }

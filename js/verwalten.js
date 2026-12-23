@@ -21,7 +21,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, wechsleRevier, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -45,6 +45,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   async function laden() {
     V.stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0] || null;
     V.rechnung = revierAdmin() ? (await api.abfragen('rechnungsdaten', `revier_id=eq.${S.revierId}&select=*`).catch(() => []))[0] || null : null;
+    V.uebergabe = revierAdmin() ? (await api.aufrufen('uebergaben_offen').catch(() => [])).find(u => u.revier_id === S.revierId && !u.an_mich) || null : null;
     [V.mitglieder, V.einladungen, V.konten, V.archiv, V.regeln] = await Promise.all([
       api.aufrufen('mitglieder', { p_revier: S.revierId }),
       api.abfragen('einladungen', `revier_id=eq.${S.revierId}&eingeloest_am=is.null&revier_admin=is.false&order=erstellt_am.desc`
@@ -170,7 +171,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         const nr = handyNummer(handy.value), w = felder.werte(), wer = name.value.trim();
         if (!w.p_kitz && !w.p_jagd) throw new Error('Bitte eine Rolle für Kitzsuche oder Jagd wählen.');
         const code = await api.aufrufen('einladung_anlegen', { p_revier: S.revierId, p_name: wer, ...w });
-        V.link = { code, name: wer, revier: revierName(), handy: nr };
+        V.link = { code, name: wer, revier: revierName(), handy: nr, kitz: w.p_kitz, jagd: w.p_jagd };
       });
     });
     if (V.stand && !V.stand.kostenlos) ziel.append(el('p', { class: 'leer' }, 'Jede Person mit Jagdrolle kostet 6 € im Jahr (die ersten 6 Monate des Reviers frei).'
@@ -334,6 +335,28 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   /* ---------- Abrechnung: Bestellung, Anschrift, Datenexport (nur Revieradmin) ---------- */
+  // Abrechnung an ein anderes Mitglied übergeben; gültig erst, wenn es annimmt
+  function uebergeben(ziel, s) {
+    if (!s || s.gekuendigt_zum) return;
+    ziel.append(el('h3', {}, 'Abrechnung übergeben'));
+    if (V.uebergabe) {
+      return ziel.append(el('p', {}, `Wartet auf ${V.uebergabe.an_name}. Bis zur Annahme bleibt alles bei dir.`),
+        knopf('Zurückziehen', () => aktion(() => api.aufrufen('uebergabe_zurueckziehen', { p_revier: S.revierId }), 'Anfrage zurückgezogen.'), 'klein'));
+    }
+    if (!admin()) return ziel.append(el('p', { class: 'leer' }, 'Zum Übergeben zuerst den Schalter „Revieradmin“ einschalten.'));
+    const personen = [...new Map(V.mitglieder.filter(z => z.benutzer_id !== api.meineId()).map(z => [z.benutzer_id, z.name])).entries()];
+    if (!personen.length) return ziel.append(el('p', { class: 'leer' }, 'Lade zuerst unter „Einladen“ die Person ein, die übernehmen soll.'));
+    const wahl = el('select', {}, el('option', { value: '' }, 'Bitte wählen'), ...personen.map(([id, name]) => el('option', { value: id }, name)));
+    const abgeben = el('input', { type: 'checkbox' });
+    ziel.append(el('div', { class: 'tool' }, feld('An', wahl), el('label', { class: 'haken' }, abgeben, ' Danach meine Revieradmin-Rechte abgeben'),
+      knopf('Abrechnung übergeben', () => {
+        if (!wahl.value) return;
+        const name = wahl.selectedOptions[0].textContent;
+        if (!confirm(`${name} fragen, ob die Abrechnung übernommen wird?`)) return;
+        aktion(() => api.aufrufen('uebergabe_anfragen', { p_revier: S.revierId, p_an: wahl.value, p_abgeben: abgeben.checked }), `Anfrage an ${name} gesendet. Sie erscheint beim Öffnen der App.`);
+      })));
+  }
+
   function abrechnung(ziel) {
     const s = V.stand, d = V.rechnung || {};
     if (!s) ziel.append(el('p', { class: 'leer' }, 'Die Abrechnung ist noch nicht eingerichtet.'));
@@ -344,7 +367,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       const offen = !V.rechnung || !!s.gekuendigt_zum;  // noch nie oder nach Kündigung: (neu) bestellen
       const ok = el('input', { type: 'checkbox' });
       ok.required = true;
-      const form = el('form', { class: 'tool' }, el('p', {}, abr.PREISTEXT), el('p', { class: 'leer' }, `Kostenlos bis ${new Date(s.frei_bis + 'T12:00:00').toLocaleDateString('de-DE')}.`),
+      const form = el('form', { class: 'tool' }, el('p', {}, abr.PREISTEXT), el('p', { class: 'leer' }, `Berechnet wird ab ${new Date(s.pflichtig_ab + 'T12:00:00').toLocaleDateString('de-DE')}.`),
         feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email),
         ...(!offen ? [el('p', { class: 'leer' }, `Bestellt am ${new Date(d.bestellt_am).toLocaleDateString('de-DE')} von ${d.bestellt_name}.`)]
           : [el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich bestelle zu den ', link('nutzung', 'Nutzungsbedingungen'), ' und habe die ', link('widerruf', 'Widerrufsbelehrung'), ' gelesen.'))]),
@@ -365,6 +388,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         }, 'Gekündigt.');
       }, 'gefahr'));
     }
+    uebergeben(ziel, s);
     ziel.append(el('h3', {}, 'Daten des Reviers'), el('p', { class: 'leer' }, 'Alle Tabellen des Reviers als ZIP-Datei, ohne Fotos und persönliche Beobachtungen.'));
     if (!admin()) ziel.append(el('p', { class: 'leer' }, 'Für den Export zuerst den Schalter „Revieradmin“ einschalten.'));
     else ziel.append(knopf('Daten exportieren', ev => {

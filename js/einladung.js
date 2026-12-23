@@ -7,10 +7,24 @@ const ROLLEN = { planer: 'Planer', team: 'Team-Mitglied', jaeger: 'Jäger', boge
 export const einladungsLink = code => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#einladung=${code}`;
 export const codeAusLink = () => (location.hash.match(/^#einladung=([0-9a-f]{32})$/) || [])[1] || null;
 
+// Der WhatsApp-Text je nach Empfänger: Revieradmin, Landwirt, Kitz-Helfer oder Jäger/Planer
+export function einladungsText({ name, revier, link, admin, landwirt, kitz, jagd }) {
+  const gilt = 'Der Link gilt 7 Tage und nur einmal.';
+  if (admin) return `Weidmannsheil ${name}! 🦌\nschön, dass du dein Revier ${revier} mit HegePilot führen möchtest. Kitzrettung, Hochsitze, Strecke und Kasse hast du damit an einem Ort.\nÜber diesen Link legst du dein Passwort fest und kannst loslegen:\n${link}\nEr gilt 7 Tage und nur einmal. Bei Fragen melde dich einfach bei mir.\nViele Grüße`;
+  if (landwirt) return `Grüß dich ${name},\ndamit wir beim Mähen gut zusammenarbeiten, kannst du in HegePilot deine Flächen sehen und uns Mähtage melden.\n${link}\n${gilt.replace('einmal.', 'einmal, für dich kostenlos.')} Danke für deine Unterstützung!`;
+  if (kitz === 'team' && !jagd) return `Hallo ${name} 👋\nschön, dass du uns im Revier ${revier} bei der Kitzrettung hilfst! In HegePilot siehst du, wann es losgeht, und sagst mit einem Tipp zu.\n${link}\n${gilt} Die App ist für dich kostenlos. 🦌`;
+  const was = [];
+  if (jagd) was.push('Hochsitz belegen', 'Abschüsse melden');
+  if (kitz) was.push(kitz === 'team' ? 'bei der Kitzrettung helfen' : 'die Kitzrettung planen');
+  const liste = was.length > 1 ? `${was.slice(0, -1).join(', ')} und ${was.at(-1)}` : was[0] || 'dabei sein';
+  return `${jagd ? `Weidmannsheil ${name}! 🦌` : `Hallo ${name} 👋`}\ndu bist eingeladen, im Revier ${revier} bei HegePilot mitzumachen: ${liste}.\nHier geht's los:\n${link}\n${gilt} Ich freue mich, dass du dabei bist!`;
+}
+
 // Kasten mit fertigem Link: per WhatsApp senden oder kopieren
-export function linkKasten(el, { code, name, revier, handy }) {
+export function linkKasten(el, daten) {
+  const { code, name, handy } = daten;
   const link = einladungsLink(code);
-  const text = `Hallo ${name}, hier ist deine Einladung zu HegePilot (${revier}). Der Link gilt 7 Tage und nur einmal:\n${link}`;
+  const text = einladungsText({ ...daten, link });
   const senden = el('a', { class: 'btn pri', href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden');
   const kopieren = el('button', { class: 'btn', type: 'button' }, 'Link kopieren');
   kopieren.addEventListener('click', async () => {
