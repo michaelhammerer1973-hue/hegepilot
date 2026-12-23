@@ -182,8 +182,16 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         V.link = { code, name: wer, revier: revierName(), handy: nr, kitz: w.p_kitz, jagd: w.p_jagd };
       });
     });
-    if (V.stand && !V.stand.kostenlos) ziel.append(el('p', { class: 'leer' }, 'Jede Person mit Jagdrolle kostet 6 € im Jahr (die ersten 6 Monate des Reviers frei).'
-      + (V.stand.bestellt ? '' : ' Vorher muss der Revieradmin unter „Abrechnung“ bestellen.')));
+    if (V.stand && !V.stand.kostenlos) {
+      const p = abr.paket(V.stand.paket);
+      ziel.append(el('p', { class: 'leer' }, !p ? 'Für Jagd-Nutzer muss der Revieradmin zuerst unter „Abrechnung“ ein Paket bestellen.'
+        : p.nutzer === Infinity ? 'Paket: unbegrenzt Jagd-Nutzer.' : `Paket: ${V.stand.jagd_anzahl} von ${p.nutzer} Jagd-Nutzern belegt (offene Einladungen zählen mit).`));
+      // Paket voll: der Revieradmin kommt von hier direkt zum größeren Paket
+      if (p && V.stand.jagd_anzahl >= p.nutzer) ziel.append(revierAdmin()
+        ? knopf('Größeres Paket buchen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri')
+        : el('p', {}, 'Das Paket ist voll. Der Revieradmin kann ein größeres buchen.'));
+      else if (!p && revierAdmin()) ziel.append(knopf('Paket bestellen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri'));
+    }
     ziel.append(form, el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));
     if (V.einladungen.length) ziel.append(el('h3', {}, 'Offene Einladungen'));
     for (const e of V.einladungen) {
@@ -372,24 +380,33 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     else {
       const eingabe = (name, wert, typ = 'text') => el('input', { type: typ, value: wert || '', required: '', maxlength: name === 'plz' ? 10 : 120, autocomplete: name });
       const f = { name: eingabe('name', d.name), strasse: eingabe('street-address', d.strasse), plz: eingabe('plz', d.plz), ort: eingabe('address-level2', d.ort), email: eingabe('email', d.email || api.meineEmail(), 'email') };
-      const offen = !V.rechnung || !!s.gekuendigt_zum;  // noch nie oder nach Kündigung: (neu) bestellen
+      const offen = !V.rechnung || !s.paket || !!s.gekuendigt_zum;  // noch nie oder nach Kündigung: (neu) bestellen
       const ok = el('input', { type: 'checkbox' });
       ok.required = true;
-      const form = el('form', { class: 'tool' }, el('p', {}, abr.PREISTEXT), el('p', { class: 'leer' }, `Berechnet wird ab ${new Date(s.pflichtig_ab + 'T12:00:00').toLocaleDateString('de-DE')}.`),
+      const paket = el('select', {}, ...abr.PAKETE.map(p => el('option', { value: p.id }, abr.paketText(p.id))));
+      paket.value = s.paket_naechstes || s.paket || abr.passendesPaket(s.jagd_anzahl || 0);
+      const tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
+      const form = el('form', { class: 'tool' }, el('p', {}, abr.PREISTEXT), el('p', { class: 'leer' }, s.vertrag_bis ? `Laufendes Vertragsjahr bis ${tag(s.vertrag_bis)}.` : `Kostenpflichtig ab ${tag(s.pflichtig_ab)}.`),
+        feld('Paket', paket), el('p', { class: 'leer' }, `Zurzeit ${s.jagd_anzahl || 0} Jagd-Nutzer.`
+          + (s.paket_naechstes ? ` Ab ${tag(s.naechstes_ab)}: ${abr.paket(s.paket_naechstes).name}.` : '')),
         feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email),
         ...(!offen ? [el('p', { class: 'leer' }, `Bestellt am ${new Date(d.bestellt_am).toLocaleDateString('de-DE')} von ${d.bestellt_name}.`)]
           : [el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich bestelle zu den ', link('nutzung', 'Nutzungsbedingungen'), ' und habe die ', link('widerruf', 'Widerrufsbelehrung'), ' gelesen.'))]),
-        el('button', { class: offen ? 'btn pri' : 'btn pri speichern', type: 'submit' }, offen ? 'Zahlungspflichtig bestellen' : 'Anschrift speichern'));
+        el('button', { class: offen ? 'btn pri' : 'btn pri speichern', type: 'submit' }, offen ? 'Zahlungspflichtig bestellen' : 'Speichern'));
       form.addEventListener('submit', ev => {
         ev.preventDefault();
-        aktion(() => api.aufrufen('bestellen', { p_revier: S.revierId, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), preisstand: abr.PREISSTAND, neu: offen } }),
-          offen ? 'Bestellt. Du kannst jetzt Jagd-Nutzer anlegen.' : 'Anschrift gespeichert.');
+        // Paketwechsel nach der Bestellung: die Folge vorher nennen
+        const neu = abr.paket(paket.value), alt = abr.paket(s.paket);
+        if (!offen && alt && neu.id !== alt.id && !confirm(neu.cent > alt.cent
+          ? `Auf „${neu.name}“ wechseln? Gilt sofort.${s.vertrag_bis ? ` Du bekommst eine Rechnung über die Differenz ab diesem Monat: ${abr.euro(abr.anteil(alt.id, neu.id, new Date().toLocaleDateString('sv-SE'), s.vertrag_bis))} €.` : ''}`
+          : `Auf „${neu.name}“ wechseln?${s.vertrag_bis ? ` Gilt ab dem nächsten Vertragsjahr.` : ' Gilt sofort.'}`)) return;
+        aktion(() => api.aufrufen('bestellen', { p_revier: S.revierId, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), paket: paket.value, preisstand: abr.PREISSTAND, neu: offen } }),
+          offen ? 'Bestellt. Du kannst jetzt Jagd-Nutzer anlegen.' : 'Gespeichert.');
       });
       ziel.append(form);
-      const tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
       if (s.gekuendigt_zum) ziel.append(el('p', {}, el('b', {}, `Gekündigt zum ${tag(s.gekuendigt_zum)}.`), ' Eine neue Bestellung hebt das auf.'));
       else if (V.rechnung) ziel.append(knopf('Verträge hier kündigen', () => {
-        if (!confirm('Die Bestellung zum Ende dieses Monats kündigen? Danach lassen sich keine neuen Jagd-Nutzer mehr anlegen.')) return;
+        if (!confirm(`Die Bestellung ${s.vertrag_bis ? `zum Ende des Vertragsjahres (${tag(s.vertrag_bis)})` : 'zum Ende der kostenlosen Zeit'} kündigen? Ab sofort lassen sich keine neuen Jagd-Nutzer mehr anlegen.`)) return;
         aktion(async () => {
           const [k] = await api.aufrufen('kuendigen', { p_revier: S.revierId });
           alert(`Kündigung eingegangen am ${new Date(k.eingegangen_am).toLocaleString('de-DE')}. Sie gilt zum ${tag(k.gilt_zum)}. Die Bestätigung per E-Mail folgt.`);

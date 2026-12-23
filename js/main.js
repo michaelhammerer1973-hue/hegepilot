@@ -128,7 +128,8 @@ async function ladeRevier() {
   // Nach abgelaufener Kündigung ist die Jagd gesperrt (die Datenbank setzt das durch)
   const stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0];
   S.abo = stand || null;
-  S.jagdGesperrt = stand && !stand.kostenlos && stand.gekuendigt_zum && stand.gekuendigt_zum < heute() ? stand.gekuendigt_zum : null;
+  S.zahlsperre = !!(stand && stand.zahlsperre);
+  S.jagdGesperrt = stand && !stand.kostenlos && (stand.zahlsperre ? 'zahlung' : stand.gekuendigt_zum && stand.gekuendigt_zum < heute() ? stand.gekuendigt_zum : null) || null;
   await scheine.laden();
 }
 
@@ -528,8 +529,26 @@ function zeigeGesperrt() {
   const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen' }, '✕');
   zu.addEventListener('click', () => dlg.close());
   dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, 'Jagd gesperrt'), zu),
-    el('p', {}, `Die Bestellung wurde zum ${new Date(S.jagdGesperrt + 'T12:00:00').toLocaleDateString('de-DE')} gekündigt. Jagd, Kasse und UVV sind gesperrt, die Kitzsuche läuft weiter.`),
-    el('p', { class: 'leer' }, 'Der Revieradmin kann unter „Revier verwalten → Abrechnung“ neu bestellen oder die Daten exportieren.'));
+    el('p', {}, `${S.zahlsperre ? 'Eine Rechnung ist noch offen.' : `Die Bestellung wurde zum ${new Date(S.jagdGesperrt + 'T12:00:00').toLocaleDateString('de-DE')} gekündigt.`} Jagd, Kasse und UVV sind gesperrt, die Kitzsuche läuft weiter.`),
+    el('p', { class: 'leer' }, S.zahlsperre ? 'Nach Zahlungseingang wird wieder freigeschaltet. Der Revieradmin kann die Daten weiterhin exportieren.'
+      : 'Der Revieradmin kann unter „Revier verwalten → Abrechnung“ neu bestellen oder die Daten exportieren.'));
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+// Erinnerung an den Betreiber: Rechnungen zu stellen oder Zahlungen überfällig
+async function betreiberErinnern() {
+  const [stellen, zahlungen] = await Promise.all(['rechnungen_offen', 'zahlungen_offen'].map(f => api.aufrufen(f).catch(() => [])));
+  const spaet = zahlungen.filter(z => z.faellig < heute()).length;
+  if (!stellen.length && !spaet) return;
+  const dlg = el('dialog', { class: 'feedback', 'aria-label': 'Abrechnung' });
+  dlg.addEventListener('close', () => dlg.remove());
+  const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen' }, '✕');
+  zu.addEventListener('click', () => dlg.close());
+  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, 'Abrechnung'), zu),
+    ...(stellen.length ? [el('p', {}, `${stellen.length === 1 ? 'Eine Rechnung ist' : `${stellen.length} Rechnungen sind`} zu erstellen: ${[...new Set(stellen.map(r => r.revier))].join(', ')}.`)] : []),
+    ...(spaet ? [el('p', {}, `${spaet === 1 ? 'Eine Zahlung ist' : `${spaet} Zahlungen sind`} überfällig.`)] : []),
+    el('div', { class: 'acts' }, el('a', { class: 'btn pri', href: 'verwaltung.html' }, 'Zur Verwaltung')));
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -566,6 +585,7 @@ async function start() {
   if (!S.benutzer.ist_betreiber && S.admins.some(a => a.revier_id === S.revierId)) {
     await recht.kostenhinweis({ id: S.revierId, name: (S.reviere.find(r => r.id === S.revierId) || {}).name || 'Revier' }, S.abo, heute());
   }
+  if (S.benutzer.ist_betreiber) betreiberErinnern();
   if (S.jagdGesperrt) zeigeGesperrt();
   else uvv.erinnern(() => wechsleAnsicht('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();

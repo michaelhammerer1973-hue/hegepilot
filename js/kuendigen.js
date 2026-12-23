@@ -16,7 +16,7 @@ form.addEventListener('submit', async ev => {
     drucken.addEventListener('click', () => window.print());
     fertig.replaceChildren(el('h2', 'Deine Kündigung ist eingegangen'),
       el('p', `Eingang: ${new Date(um).toLocaleString('de-DE')}`),
-      el('p', `${p.art === 'ordentlich' ? 'Ordentliche' : 'Außerordentliche'} Kündigung von HegePilot für das Revier „${p.revier}“ durch ${p.name} zum Ende des Monats.`),
+      el('p', `${p.art === 'ordentlich' ? 'Ordentliche' : 'Außerordentliche'} Kündigung von HegePilot für das Revier „${p.revier}“ durch ${p.name} zum Ende des laufenden Vertragsjahres.`),
       ...(p.grund ? [el('p', `Grund: ${p.grund}`)] : []),
       el('p', `Die Bestätigung per E-Mail geht an ${p.email}.`), drucken);
     fertig.hidden = false; form.hidden = true;

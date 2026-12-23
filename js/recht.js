@@ -2,7 +2,7 @@
 // Die Texte selbst liegen als eigene Seiten unter recht/. Ändert sich ein Text inhaltlich, hier die Version erhöhen.
 import * as api from './api.js';
 
-export const VERSION = { nutzung: '2026-12-23', avv: '2026-12-23' };
+export const VERSION = { nutzung: '2026-12-24', avv: '2026-12-23' };
 
 const el = (tag, attrs = {}, ...kinder) => {
   const e = document.createElement(tag);
@@ -68,6 +68,7 @@ export async function pruefe(reviere = []) {
 }
 
 /* ---------- Hinweis vor Kostenbeginn (Revieradmin), das Lesen wird als Nachweis gespeichert ---------- */
+const PAKETPREIS = { klein: '2 Jagd-Nutzer für 19,90 €', mittel: '6 Jagd-Nutzer für 39,90 €', gross: 'unbegrenzt Jagd-Nutzer für 49,90 €' };
 const tagDavor = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
 const deutsch = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -99,7 +100,7 @@ export async function kostenhinweis(revier, stand, heute) {
     } catch (e) { fehler.textContent = e.message; fehler.hidden = false; gelesen.disabled = false; }
   });
   dlg.append(el('h3', {}, `Ab ${deutsch(stand.pflichtig_ab)} kostenpflichtig`),
-    el('p', {}, `Das Probeabo für „${revier.name}“ endet am ${deutsch(tagDavor(stand.pflichtig_ab, 1))}. Danach kostet jede Person mit Jagdrolle 0,50 € im Monat (6 € im Jahr), abgerechnet zum 31.12. Kitzsuche und Landwirte bleiben kostenlos.`),
+    el('p', {}, `Das Probeabo für „${revier.name}“ endet am ${deutsch(tagDavor(stand.pflichtig_ab, 1))}. Danach gilt euer Jahrespaket (${PAKETPREIS[stand.paket] || '19,90 €, 39,90 € oder 49,90 €'}), jeweils im Voraus. Kitzsuche und Landwirte bleiben kostenlos.`),
     el('p', { class: 'leer' }, stand.bestellt ? 'Kündigen kannst du unter „Revier verwalten → Abrechnung“.' : 'Noch nicht bestellt: Ohne Bestellung lassen sich keine neuen Jagd-Nutzer anlegen. Bestellen unter „Revier verwalten → Abrechnung“.'),
     fehler, gelesen);
   document.body.append(dlg);

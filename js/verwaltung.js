@@ -14,7 +14,7 @@ const el = (tag, attrs = {}, ...kinder) => {
 };
 const inhalt = document.querySelector('#inhalt');
 const melde = t => { document.querySelector('#meldung').textContent = t; };
-let link = null, offen = null, jahr = new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0), lauf = null;
+let link = null, offen = null;
 
 function einladen(revier) {
   const name = el('input', { type: 'text', maxlength: 80, required: '' }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
@@ -37,38 +37,66 @@ function frei(r) {
   const box = el('input', { type: 'checkbox' });
   box.checked = r.kostenlos;
   box.addEventListener('change', async () => {
-    try { await api.aufrufen('revier_kostenlos_setzen', { p_revier: r.id, p_an: box.checked }); lauf = null; melde('Gespeichert.'); }
+    try { await api.aufrufen('revier_kostenlos_setzen', { p_revier: r.id, p_an: box.checked }); melde('Gespeichert.'); }
     catch (e) { melde(e.message); }
     await zeichne();
   });
   return el('div', {}, el('label', { class: 'haken' }, box, ' Probeabo kostenlos (keine Rechnung)'),
     el('p', { class: 'leer' }, r.kostenlos ? '' : `${r.pflichtig_ab ? 'Berechnet ab ' + new Date(r.pflichtig_ab + 'T12:00:00').toLocaleDateString('de-DE') + '. ' : ''}${r.bestellt ? 'Bestellt.' : 'Noch nicht bestellt.'}`),
+    ...('zahlsperre' in r && !r.kostenlos ? [sperre(r)] : []),
     ...(r.hinweis_gelesen ? [el('p', { class: 'leer' }, 'Kostenhinweis gelesen: ' + r.hinweis_gelesen)] : []));
 }
 
-// Sammellauf: alle zahlenden Reviere eines Jahres auf einmal
-function abrechnungsTeil() {
-  const wahl = el('select', { 'aria-label': 'Abrechnungsjahr' });
-  for (let j = new Date().getFullYear(); j >= 2026; j--) wahl.append(el('option', { value: j }, String(j)));
-  wahl.value = jahr;
-  wahl.addEventListener('change', () => { jahr = Number(wahl.value); lauf = null; zeichne(); });
-  const los = el('button', { class: 'btn pri', type: 'button' }, 'Sammellauf erstellen');
-  los.addEventListener('click', async () => {
-    try { lauf = abr.sammeln(await api.aufrufen('abrechnung', { p_jahr: jahr })); melde(''); } catch (e) { melde(e.message); }
+function sperre(r) {
+  const box = el('input', { type: 'checkbox' });
+  box.checked = r.zahlsperre;
+  box.addEventListener('change', async () => {
+    if (box.checked && !confirm(`Jagd, Kasse, UVV und Nachweise für „${r.name}“ wegen Zahlungsverzugs sperren?`)) { box.checked = false; return; }
+    try { await api.aufrufen('revier_sperren', { p_revier: r.id, p_an: box.checked }); melde('Gespeichert.'); } catch (e) { melde(e.message); }
     await zeichne();
   });
-  const teil = el('div', {}, el('h2', {}, 'Abrechnung'), el('div', { class: 'vzeile' }, wahl, los));
-  if (jahr >= new Date().getFullYear()) teil.append(el('p', { class: 'leer' }, 'Das Jahr läuft noch: Stand bis heute, nicht abrechnen.'));
-  if (!lauf) return teil;
-  if (!lauf.length) { teil.append(el('p', { class: 'leer' }, `Für ${jahr} ist nichts abzurechnen.`)); return teil; }
-  for (const r of lauf) teil.append(el('div', { class: 'msg' }, el('b', {}, r.revier),
-    el('div', {}, `${r.nutzerliste.length} Jagd-Nutzer · ${r.monate} Monate · ${abr.euro(r.cent)} €`),
-    el('p', { class: 'leer' }, r.rechnung_name ? `${r.rechnung_name}, ${r.strasse}, ${r.plz} ${r.ort}, ${r.email}` : 'Noch nicht bestellt, keine Anschrift.')));
-  const liste = el('button', { class: 'btn', type: 'button' }, 'Rechnungsliste (CSV)');
-  liste.addEventListener('click', () => abr.speichern(`HegePilot_Rechnungen_${jahr}.csv`, abr.rechnungsliste(lauf, jahr)));
-  const einzeln = el('button', { class: 'btn', type: 'button' }, 'Einzelnachweis (CSV)');
-  einzeln.addEventListener('click', () => abr.speichern(`HegePilot_Nutzer_${jahr}.csv`, abr.einzelnachweis(lauf, jahr)));
-  teil.append(el('div', { class: 'acts' }, liste, einzeln));
+  return el('label', { class: 'haken' }, box, ' Gesperrt wegen Zahlungsverzugs');
+}
+
+// Geschrieben, aber noch nicht bezahlt
+function zahlungsTeil(liste) {
+  if (!liste || !liste.length) return '';
+  const tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE'), heute = new Date().toLocaleDateString('sv-SE');
+  const teil = el('div', {}, el('h2', {}, 'Offene Zahlungen'));
+  for (const z of liste) {
+    const da = el('button', { class: 'btn', type: 'button' }, 'Zahlung eingegangen');
+    da.addEventListener('click', async () => {
+      try { await api.aufrufen('zahlung_erhalten', { p_id: z.id }); melde('Gespeichert.'); } catch (e) { melde(e.message); }
+      await zeichne();
+    });
+    teil.append(el('div', { class: 'msg' }, el('b', {}, `${z.revier} · ${abr.euro(z.cent)} €`),
+      el('p', { class: z.faellig < heute ? 'fehler' : 'leer' }, `${z.rechnung_name || ''}, Rechnung vom ${tag(z.erstellt_am)}, ${z.faellig < heute ? 'überfällig seit' : 'fällig bis'} ${tag(z.faellig)}`),
+      el('div', { class: 'acts' }, da)));
+  }
+  return teil;
+}
+
+// Offene Rechnungen: fällig zu Beginn eines Vertragsjahres oder als Differenz nach einem Paketwechsel
+function abrechnungsTeil(liste) {
+  const teil = el('div', {}, el('h2', {}, 'Offene Rechnungen'));
+  if (!liste) { teil.append(el('p', { class: 'leer' }, 'Die Pakete sind noch nicht eingerichtet (SQL 35).')); return teil; }
+  if (!liste.length) { teil.append(el('p', { class: 'leer' }, 'Zurzeit ist nichts in Rechnung zu stellen.')); return teil; }
+  const tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
+  for (const r of liste) {
+    const fertig = el('button', { class: 'btn', type: 'button' }, 'Als berechnet abhaken');
+    fertig.addEventListener('click', async () => {
+      if (!confirm(`Rechnung über ${abr.euro(r.cent)} € an ${r.rechnung_name} als geschrieben abhaken?`)) return;
+      try { await api.aufrufen('rechnung_buchen', { p_revier: r.revier_id, p_jahr_ab: r.jahr_ab }); melde('Gespeichert.'); }
+      catch (e) { melde(e.message); }
+      await zeichne();
+    });
+    teil.append(el('div', { class: 'msg' }, el('b', {}, r.revier),
+      el('div', {}, `${abr.paket(r.paket).name} · ${tag(r.jahr_ab)} bis ${tag(r.jahr_bis)} · ${abr.euro(r.cent)} €${r.nachberechnung ? ' (Differenz)' : ''}`),
+      el('p', { class: 'leer' }, `${r.rechnung_name}, ${r.strasse}, ${r.plz} ${r.ort}, ${r.email}`), el('div', { class: 'acts' }, fertig)));
+  }
+  const csv = el('button', { class: 'btn pri', type: 'button' }, 'Rechnungsliste (CSV)');
+  csv.addEventListener('click', () => abr.speichern(`HegePilot_Rechnungen_${new Date().toISOString().slice(0, 10)}.csv`, abr.rechnungsliste(liste)));
+  teil.append(el('div', { class: 'acts' }, csv));
   return teil;
 }
 
@@ -76,7 +104,7 @@ function abrechnungsTeil() {
 function kuendigungsTeil(liste, reviere) {
   if (!liste.length) return '';
   const zeit = t => new Date(t).toLocaleString('de-DE'), tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
-  const tun = async (fn, p) => { try { await api.aufrufen(fn, p); lauf = null; melde('Gespeichert.'); } catch (e) { melde(e.message); } await zeichne(); };
+  const tun = async (fn, p) => { try { await api.aufrufen(fn, p); melde('Gespeichert.'); } catch (e) { melde(e.message); } await zeichne(); };
   const teil = el('div', {}, el('h2', {}, 'Kündigungen'));
   for (const k of liste) {
     const karte = el('div', { class: 'msg' }, el('b', {}, `${k.revier} · ${k.name}`),
@@ -102,6 +130,8 @@ function kuendigungsTeil(liste, reviere) {
 async function zeichne() {
   const kuendigungen = await api.aufrufen('kuendigungen_liste').catch(() => []);
   const reviere = await api.aufrufen('reviere_uebersicht');
+  const rechnungen = await api.aufrufen('rechnungen_offen').catch(() => null);
+  const zahlungen = await api.aufrufen('zahlungen_offen').catch(() => null);
   inhalt.replaceChildren();
   if (link) inhalt.append(linkKasten(el, link));
   for (const r of reviere) {
@@ -119,7 +149,7 @@ async function zeichne() {
     try { await api.aufrufen('revier_anlegen', { p_name: name.value.trim() }); melde('Revier angelegt. Jetzt den Admin einladen.'); await zeichne(); }
     catch (e) { melde(e.message); }
   });
-  inhalt.append(el('h2', {}, 'Neues Revier'), form, abrechnungsTeil(), kuendigungsTeil(kuendigungen, reviere));
+  inhalt.append(el('h2', {}, 'Neues Revier'), form, abrechnungsTeil(rechnungen), zahlungsTeil(zahlungen), kuendigungsTeil(kuendigungen, reviere));
 }
 
 async function start() {

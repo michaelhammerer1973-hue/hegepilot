@@ -10,14 +10,14 @@
 <main>
 <p class="zurueck"><a href="../">‹ Zu HegePilot</a></p>
 <h1>Verträge hier kündigen</h1>
-<p>Hier kündigst du die Bestellung von HegePilot für ein Revier. Eine Anmeldung ist nicht nötig. Die Kündigung gilt zum Ende des Monats, in dem sie eingeht.</p>
+<p>Hier kündigst du die Bestellung von HegePilot für ein Revier. Eine Anmeldung ist nicht nötig. Die Kündigung gilt zum Ende des laufenden Vertragsjahres (in der kostenlosen Zeit zu deren Ende).</p>
 <form id="kform">
   <label>Art der Kündigung<select name="art"><option value="ordentlich">Ordentliche Kündigung</option><option value="ausserordentlich">Außerordentliche Kündigung</option></select></label>
   <label>Grund (nur bei außerordentlicher Kündigung nötig)<textarea name="grund" rows="3" maxlength="1000"></textarea></label>
   <label>Revier<input name="revier" required maxlength="120"></label>
   <label>Dein Name oder Verein<input name="name" required minlength="2" maxlength="120" autocomplete="name"></label>
   <label>E-Mail für die Bestätigung<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
-  <p>Vertrag: HegePilot für das genannte Revier. Zeitpunkt: zum Ende des laufenden Monats.</p>
+  <p>Vertrag: HegePilot für das genannte Revier. Zeitpunkt: zum Ende des laufenden Vertragsjahres.</p>
   <p id="kfehler" role="alert" class="fehler" hidden></p>
   <button type="submit">Jetzt kündigen</button>
 </form>

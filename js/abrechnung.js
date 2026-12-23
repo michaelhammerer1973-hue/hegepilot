@@ -1,26 +1,28 @@
-// Preise, Sammellauf-Dateien und der Datenexport eines Reviers.
+// Preise, Rechnungsliste und der Datenexport eines Reviers.
 // Wer was darf und welche Monate zählen, entscheidet die Datenbank (supabase/30_abrechnung.sql).
 import * as api from './api.js';
 import * as recht from './recht.js';
 import { zip } from './drohne.js';
 
-export const CENT_JE_MONAT = 50;
-export const PREISSTAND = '2026-12-23';
-export const PREISTEXT = 'Je Nutzer mit Jagdrolle 0,50 € im Monat (6 € im Jahr). Die ersten 6 Monate eines Reviers sind kostenlos, Kitzsuche und Landwirte immer. Abrechnung jährlich zum 31.12.';
-
+export const PAKETE = [
+  { id: 'klein', name: '2 Jagd-Nutzer', nutzer: 2, cent: 1990 },
+  { id: 'mittel', name: '6 Jagd-Nutzer', nutzer: 6, cent: 3990 },
+  { id: 'gross', name: 'Unbegrenzt Jagd-Nutzer', nutzer: Infinity, cent: 4990 },
+];
+export const PREISSTAND = '2026-12-24';
+export const PREISTEXT = '2 Jagd-Nutzer 19,90 €, 6 Jagd-Nutzer 39,90 €, unbegrenzt 49,90 € im Jahr, im Voraus. Die ersten 6 Monate eines Reviers sind kostenlos, Kitzsuche und Landwirte immer.';
+export const paket = id => PAKETE.find(p => p.id === id) || null;
+// Kleinstes Paket, in das so viele Jagd-Nutzer passen
+export const passendesPaket = anzahl => PAKETE.find(p => anzahl <= p.nutzer).id;
 export const euro = cent => (cent / 100).toFixed(2).replace('.', ',');
+export const paketText = id => { const p = paket(id); return p ? `${p.name} · ${euro(p.cent)} € im Jahr` : ''; };
 const datum = s => (s ? new Date(s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }) : '');
 
-// Zeilen (je Revier und Person) zu einer Rechnung je Revier zusammenfassen
-export function sammeln(zeilen) {
-  const reviere = new Map();
-  for (const z of zeilen) {
-    const r = reviere.get(z.revier_id) || { ...z, nutzerliste: [], monate: 0, cent: 0 };
-    r.nutzerliste.push({ name: z.nutzer, monate: z.monate });
-    r.monate += z.monate; r.cent = r.monate * CENT_JE_MONAT;
-    reviere.set(z.revier_id, r);
-  }
-  return [...reviere.values()];
+// Differenz eines größeren Pakets ab dem laufenden Monat bis zum Ende des Vertragsjahres (wie in der Datenbank)
+export function anteil(alt, neu, heute, vertragBis) {
+  const [j1, m1] = heute.split('-').map(Number), [j2, m2] = vertragBis.split('-').map(Number);
+  const monate = Math.min(12, (j2 - j1) * 12 + m2 - m1 + 1);
+  return Math.round((paket(neu).cent - paket(alt).cent) * monate / 12);
 }
 
 // Für Excel: Semikolon, alles in Anführungszeichen; Formelzeichen am Anfang werden entschärft
@@ -33,14 +35,10 @@ export function csv(zeilen) {
   return '\ufeff' + zeilen.map(z => z.map(feld).join(';')).join('\r\n') + '\r\n';
 }
 
-export const rechnungsliste = (liste, jahr) => csv([
-  ['Jahr', 'Revier', 'Rechnung an', 'Straße', 'PLZ', 'Ort', 'E-Mail', 'Bestellt am', 'Jagd-Nutzer', 'Nutzermonate', 'Preis je Monat', 'Betrag in Euro'],
-  ...liste.map(r => [jahr, r.revier, r.rechnung_name || 'FEHLT (nicht bestellt)', r.strasse, r.plz, r.ort, r.email, datum(r.bestellt_am),
-    r.nutzerliste.length, r.monate, euro(CENT_JE_MONAT), euro(r.cent)]),
-]);
-export const einzelnachweis = (liste, jahr) => csv([
-  ['Jahr', 'Revier', 'Nutzer', 'Monate', 'Betrag in Euro'],
-  ...liste.flatMap(r => r.nutzerliste.map(n => [jahr, r.revier, n.name, n.monate, euro(n.monate * CENT_JE_MONAT)])),
+export const rechnungsliste = offen => csv([
+  ['Revier', 'Rechnung an', 'Straße', 'PLZ', 'Ort', 'E-Mail', 'Zeitraum von', 'bis', 'Paket', 'Art', 'Betrag in Euro'],
+  ...offen.map(r => [r.revier, r.rechnung_name, r.strasse, r.plz, r.ort, r.email, datum(r.jahr_ab), datum(r.jahr_bis),
+    paket(r.paket).name, r.nachberechnung ? 'Differenz Paketwechsel' : 'Jahresbetrag', euro(r.cent)]),
 ]);
 
 export function speichern(name, inhalt) {
@@ -102,14 +100,15 @@ export async function uebergabeFragen(el) {
     const f = u.kostenlos ? {} : { name: eingabe('name'), strasse: eingabe('street-address'), plz: eingabe('postal-code', 'text', 10), ort: eingabe('address-level2'), email: eingabe('email', 'email', 160) };
     if (f.email) f.email.value = api.meineEmail() || '';
     const ok = el('input', { type: 'checkbox' }); ok.required = true;
-    // Die Jahresrechnung wird nicht geteilt: das muss der Nachfolger ausdrücklich bestätigen
-    const jahr = new Date().getFullYear();
-    const ganz = el('input', { type: 'checkbox' }); ganz.required = true;
+    // Gibt es noch kein Paket, wählt der Nachfolger eines
+    const wahl = u.kostenlos || u.paket ? null : el('select', {}, ...PAKETE.map(p => el('option', { value: p.id }, paketText(p.id))));
+    const paketZeile = u.kostenlos ? [] : u.paket
+      ? [el('p', {}, el('b', {}, `Paket: ${paketText(u.paket)}`), u.vertrag_bis ? ` · laufendes Vertragsjahr bis ${datum(u.vertrag_bis)}. Die Jahresrechnung wird nicht aufgeteilt.` : '')]
+      : [feld('Paket', wahl)];
     const ablehnen = el('button', { class: 'btn', type: 'button' }, 'Ablehnen');
     const annehmen = el('button', { class: 'btn pri', type: 'submit' }, u.kostenlos ? 'Übernehmen' : 'Zahlungspflichtig übernehmen');
     const form = el('form', { class: 'tool' },
-      ...(u.kostenlos ? [] : [el('p', {}, PREISTEXT), feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email)]),
-      ...(u.kostenlos ? [] : [el('label', { class: 'zustimm' }, ganz, el('span', {}, `Ich übernehme die Abrechnung für das gesamte Jahr ${jahr}, auch für die Monate vor der Übertragung. Abgerechnet wird am 31.12.${jahr}.`))]),
+      ...(u.kostenlos ? [] : [el('p', {}, PREISTEXT), ...paketZeile, feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email)]),
       el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich stimme den ', recht.link('nutzung', 'Nutzungsbedingungen'), ' und dem ', recht.link('avv', 'Vertrag zur Auftragsverarbeitung'), ' zu und habe die ', recht.link('widerruf', 'Widerrufsbelehrung'), ' gelesen.')),
       fehler, el('div', { class: 'acts' }, annehmen, ablehnen));
     const tun = async aufgabe => {
@@ -119,7 +118,7 @@ export async function uebergabeFragen(el) {
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       tun(async () => {
-        await api.aufrufen('uebergabe_annehmen', { p_id: u.id, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), preisstand: PREISSTAND, ganzes_jahr: u.kostenlos ? null : jahr } });
+        await api.aufrufen('uebergabe_annehmen', { p_id: u.id, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), preisstand: PREISSTAND, paket: wahl ? wahl.value : u.paket } });
         await recht.zustimmen('avv', u.revier_id).catch(() => {});  // sonst fragt die App beim nächsten Öffnen
       });
     });
