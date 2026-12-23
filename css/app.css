@@ -515,3 +515,9 @@ body.jzansicht .inhalt{display:none}
 .legendeinhalt .gruppe{display:grid;gap:4px}
 .uebersicht{display:grid;gap:10px;min-width:0}.uebersicht>*{min-width:0}
 .kartenbox.setzen::after{content:"";position:absolute;inset:0;border:5px solid var(--gelb);pointer-events:none;z-index:1000}
+/* Export-Knopf und Legende: gleich groß (46 px) und bündig untereinander */
+.kexport .btn{box-sizing:border-box;width:46px;height:46px;padding:0}
+.kartenbox .legende{top:64px;right:10px}
+.kartenbox .legende summary{box-sizing:border-box;width:44px;height:44px;min-height:44px}
+.kartenbox .legende[open] summary{width:100%}
+.kartenbox:not(:has(.kexport)) .legende{top:10px}
