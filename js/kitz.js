@@ -353,6 +353,7 @@ export function erzeugeKitz(c) {
 
     // Ohne gewählte Fläche: dritter Bereich unter den Teams mit Planung, Einladung und Flächenpflege
     const unten = f ? p : el('div', { class: 'planblock' });
+    if (!f) unten.append(...fuesse);
     const uebersicht = !f && !K.modus && !K.setzOrt ? c.uebersicht() : null;
     if (uebersicht) {
       const d = el('details', { class: 'mehr' }, el('summary', {}, 'Tagesübersicht'), uebersicht);
@@ -364,7 +365,7 @@ export function erzeugeKitz(c) {
     if (f && K.mehrDa) { /* Planen steckt unter „Weitere Funktionen“ */ }
     else if (darfPlanen() && S.feldstuecke.length) planen(unten);
     else if (istPlaner() && S.datum < c.heute()) unten.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
-    if (!f) { unten.append(...fuesse); p.append(unten); }
+    if (!f) p.append(unten);
   }
 
   // Tage, an denen Landwirte Flächen gemeldet haben, die noch kein Team haben: antippen wechselt den Mähtag

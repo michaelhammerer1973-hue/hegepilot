@@ -498,19 +498,19 @@ body.jzansicht .inhalt{display:none}
 .planteil{display:flex;gap:6px;align-items:center}
 .planzeile input[type=time]{min-height:44px;width:7.5em;font-size:16px}
 .planblock{display:grid;gap:12px}.planblock:empty{display:none}
-.teamfuss{display:grid;gap:6px}
+.teamfuss{display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px}
 .treffmarke{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;box-shadow:0 1px 5px #0008}
 .urheber{order:9;margin:6px 0 0;font-size:12px;line-height:1.6;text-align:center;color:var(--muted)}
 .wartet{flex-basis:100%;margin:4px 0;padding:6px 10px;border-radius:8px;border:1px dashed currentColor;font-weight:600}
 .leaflet-container .ortpopup a.btn.nav{display:flex;gap:10px;align-items:center}
 .ortpopup .btn.nav span{color:inherit;margin:0}
-/* Legende: eingeklappt unten rechts auf der Karte */
+/* Legende: eingeklappt rechts am Kartenrand (unten läge sie am Handy hinter dem unteren Fenster) */
 .kartenbox{position:relative}
-.kartenbox .legende{display:block;position:absolute;right:10px;bottom:44px;z-index:1000;max-width:calc(100% - 20px);max-height:calc(100% - 60px);overflow:auto;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 5px #0006}
+.kartenbox .legende{display:block;position:absolute;right:10px;top:66px;z-index:1000;max-width:calc(100% - 70px);max-height:45%;overflow:auto;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 5px #0006}
 .kartenbox .legende summary{min-height:44px;padding:0 14px;display:flex;align-items:center;cursor:pointer;font-weight:600;list-style:none}
 .kartenbox .legende summary::-webkit-details-marker{display:none}
-.kartenbox .legende summary::after{content:"▴";margin-left:8px;color:var(--muted)}
-.kartenbox .legende[open] summary::after{content:"▾"}
+.kartenbox .legende summary::after{content:"▾";margin-left:8px;color:var(--muted)}
+.kartenbox .legende[open] summary::after{content:"▴"}
 .legendeinhalt{display:grid;gap:8px;padding:0 14px 12px}
 .legendeinhalt .gruppe{display:grid;gap:4px}
 .uebersicht{display:grid;gap:10px;min-width:0}.uebersicht>*{min-width:0}
