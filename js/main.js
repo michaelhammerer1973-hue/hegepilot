@@ -6,6 +6,7 @@ import { erzeugeScheine } from './scheine.js';
 import { mondKnopf } from './darstellung.js';
 import './installieren.js';
 import * as jagdzeiten from './jagdzeiten.js';
+import * as dank from './dank.js';
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
@@ -540,6 +541,16 @@ async function start() {
   zeichneAlles();
   uvv.erinnern(() => wechsleAnsicht('uvv'));
   scheine.erinnern();
+  if (verfuegbareAnsichten().jagd) {
+    jagdzeiten.meldeTermine();
+    // Die installierte App bleibt oft offen: beim Zurückkehren erneut nachsehen
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && api.eingeloggt() && !document.querySelector('dialog[open]')) jagdzeiten.meldeTermine(); });
+  }
+  if (verfuegbareAnsichten().kitz) {
+    const danke = () => dank.melde({ revierId: S.revierId, bogenId: jetzigerBogen(), bogenName: bogenName(jetzigerBogen()), heute: heute() });
+    danke();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && api.eingeloggt() && !document.querySelector('dialog[open]')) danke(); });
+  }
   if (S.benutzer.ist_betreiber) jagdzeiten.erinnern(() => wechsleAnsicht('jagdzeiten'));
 }
 

@@ -534,3 +534,11 @@ dialog.feedback .vkopf h2,dialog .vkopf h3,dialog .windkopf h3{margin:0;min-widt
 .btn.speichern{font-size:0;display:inline-flex;align-items:center;justify-content:center;width:56px;min-width:56px;min-height:44px;flex:none}
 .btn.speichern::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3Cpath d='M7 3v5h8V3M7 21v-7h10v7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3Cpath d='M7 3v5h8V3M7 21v-7h10v7'/%3E%3C/svg%3E") center/contain no-repeat}
 img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}
+
+/* Dank an die Kitzsucher */
+.kitzdank p{text-align:center;margin:0}
+.kitzdank .dankzahl{font-size:64px;font-weight:700;line-height:1.1;margin-top:10px}
+.kitzdank .danktext{font-size:18px}
+.kitzdank .dankzeile{margin-top:8px}
+.kitzdank .dank{font-size:20px;font-weight:600;margin:18px 0}
+.kitzdank .btn.pri{display:block;width:100%}

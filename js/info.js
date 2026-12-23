@@ -18,6 +18,7 @@ const BEREICHE = [
     ['Team-Anmeldung', 'Je Mähtag im unteren Fenster das Team antippen und „Bin am Start!“ anhaken. Der Planer legt Uhrzeit und Treffpunkt fest und lädt per WhatsApp ein. Die Nadel „T“ auf der Karte antippen: Uhrzeit, wer dabei ist und Navigieren.'],
     ['Suche', 'Team übernimmt, „abgesucht“ (schraffiert) oder Kitzfund (rotes K).'],
     ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, der Stecknadelkopf wird grün.'],
+    ['Dank', 'Ab dem 1. Juli: wie viele Kitze in deinem Revierbogen gerettet wurden. „Gelesen“ blendet die Meldung aus.'],
     ['Landwirt benachrichtigen', 'Nachricht und Flächenkarte: am Handy unter „Nachrichten“, sonst unter der Karte.'],
     ['Drohne', 'Symbol mit dem Pfeil oben rechts auf der Karte: Flächen als KML-Dateien (Admin Revierbogen).'],
   ]],
@@ -33,6 +34,7 @@ const BEREICHE = [
   ]],
   ['jagdzeiten', 'Jagdzeiten', [
     ['Farben', 'Grün frei, grau Schonzeit, gelb Sonderregel.'],
+    ['Meldung', 'Beim Öffnen der App: eine Woche vor bis eine Woche nach Beginn und Ende einer Jagdzeit. „Gelesen“ blendet sie bis zum nächsten Jahr aus.'],
     ['Favoriten', 'Mit dem Stern nach oben holen.'],
     ['Wichtig', 'Alle Angaben ohne Gewähr. Vor der Jagd selbst prüfen.'],
   ]],

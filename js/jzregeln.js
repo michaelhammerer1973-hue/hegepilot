@@ -37,3 +37,25 @@ export const statusText = (s, e, nachtzeit) => (s.art === 'sonder' ? 'Sonderrege
 export const pruefungAlt = (zuletzt, heute) => !zuletzt || zuletzt < (Number(heute.slice(0, 4)) - 1) + heute.slice(4);
 // Jährliche Erinnerung an den Betreiber ab dem 15. März
 export const erinnern = (zuletzt, heute) => heute.slice(5) >= '03-15' && (zuletzt || '2026-12-22') < heute.slice(0, 4) + '-03-15';
+
+// Meldungen „Jagdzeit beginnt/endet“: eine Woche vor bis eine Woche nach dem ersten bzw. letzten Jagdtag.
+// Sonderregeln und ganzjährige Zeiten werden nicht gemeldet, nahtlos anschließende Zeiträume auch nicht.
+export function meldungen(eintraege, heute, fenster = 7) {
+  const liste = eintraege.filter(e => gilt(e, heute) && !e.sonderregel && !e.ganzjaehrig);
+  const plus = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const frei = (e, d) => liste.some(x => x.wildart === e.wildart && x.klasse === e.klasse && status(x, d).art === 'frei');
+  const jahr = Number(heute.slice(0, 4)), treffer = new Map();
+  for (const e of liste) {
+    for (const zeitraum of zeitraeume(e)) {
+      for (const [typ, md, daneben] of [['beginn', zeitraum[0], -1], ['ende', zeitraum[1], 1]]) {
+        for (const j of [jahr - 1, jahr, jahr + 1]) {
+          const datum = new Date(Date.UTC(j, Number(md.slice(0, 2)) - 1, Number(md.slice(3)), 12)).toISOString().slice(0, 10);
+          if (Math.abs(tage(heute, datum)) > fenster || frei(e, plus(datum, daneben))) continue;
+          const schluessel = `${typ}|${datum}|${e.wildart}|${e.klasse}`;
+          treffer.set(schluessel, { typ, datum, wildart: e.wildart, klasse: e.klasse, schluessel });
+        }
+      }
+    }
+  }
+  return [...treffer.values()].sort((a, b) => a.typ.localeCompare(b.typ) || a.datum.localeCompare(b.datum) || a.wildart.localeCompare(b.wildart, 'de'));
+}

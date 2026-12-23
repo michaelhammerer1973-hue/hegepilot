@@ -227,3 +227,39 @@ export async function erinnern(oeffneSeite) {
   document.body.append(dlg);
   dlg.showModal();
 }
+
+/* ---------- Meldung beim Öffnen: Jagdzeit beginnt oder endet ---------- */
+// „Gelesen“ merkt sich das Gerät je Termin; im nächsten Jahr ist es ein neuer Termin.
+export async function meldeTermine() {
+  try { await laden(); } catch { return; }
+  const ablage = `hegepilot.jzgelesen.${api.meineId()}`;
+  const gelesen = () => JSON.parse(localStorage.getItem(ablage) || '[]');
+  const tag = heute(), schon = new Set(gelesen());
+  const neu = R.meldungen(J.eintraege, tag).filter(m => !schon.has(m.schluessel));
+  if (!neu.length || document.querySelector('dialog.jz-meldung[open]')) return;
+  const dlg = el('dialog', { class: 'feedback jz-meldung', 'aria-label': 'Jagdzeiten' });
+  dlg.addEventListener('close', () => dlg.remove());
+  // Bewusst ohne ✕: nur „Gelesen“ schließt
+  dlg.addEventListener('cancel', e => e.preventDefault());
+  dlg.append(el('h3', {}, 'Jagdzeiten'));
+  const gruppen = new Map();
+  for (const m of neu) {
+    const titel = m.typ === 'beginn'
+      ? `${m.datum > tag ? 'Frei ab' : 'Frei seit'} ${datum(m.datum)}`
+      : `${m.datum >= tag ? 'Jagdzeit endet, letzter Tag' : 'Nicht mehr frei, letzter Tag war'} ${datum(m.datum)}`;
+    if (!gruppen.has(titel)) gruppen.set(titel, new Map());
+    const arten = gruppen.get(titel);
+    if (!arten.has(m.wildart)) arten.set(m.wildart, []);
+    if (m.klasse) arten.get(m.wildart).push(m.klasse);
+  }
+  for (const [titel, arten] of gruppen) dlg.append(el('h4', {}, titel),
+    el('ul', {}, ...[...arten].map(([art, klassen]) => el('li', {}, el('b', {}, art), klassen.length ? ': ' + klassen.join(', ') : ''))));
+  dlg.append(el('p', { class: 'leer' }, 'Alle Angaben ohne Gewähr.'),
+    el('div', { class: 'zeile' }, knopf('Gelesen', () => {
+      // Nur die letzten Einträge behalten, mehr als ein paar Jahre braucht es nicht
+      localStorage.setItem(ablage, JSON.stringify([...new Set([...gelesen(), ...neu.map(m => m.schluessel)])].slice(-300)));
+      dlg.close();
+    }, 'pri')));
+  document.body.append(dlg);
+  dlg.showModal();
+}
