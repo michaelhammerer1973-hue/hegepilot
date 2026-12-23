@@ -3,7 +3,7 @@
 import * as api from './api.js';
 
 // Längste Seite höchstens 1600 Pixel, JPEG: ca. 200–400 KB
-async function verkleinere(datei, max = 1600) {
+export async function verkleinere(datei, max = 1600) {
   let bild;
   try { bild = await createImageBitmap(datei, { imageOrientation: 'from-image' }); }
   catch { throw new Error('Das Foto konnte nicht gelesen werden. Bitte ein Bild (JPEG oder PNG) wählen.'); }

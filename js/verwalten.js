@@ -18,7 +18,7 @@ export function leseKml(text) {
   return { type: 'FeatureCollection', features };
 }
 
-export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, wechsleRevier, karteZeigen, neuLaden }) {
+export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, wechsleRevier, karteZeigen, neuLaden }) {
   const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
   let dialog = null;
 
@@ -127,6 +127,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         karte.append(felder.node, el('p', { class: 'leer' }, '„keine“ bei beiden entfernt die Person aus diesem Bogen.'),
           knopf('Rechte speichern', () => aktion(() => api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() }), 'Rechte gespeichert.'), 'pri'));
       }
+      const jagdBoegen = meineBoegen().filter(b => (p.boegen.get(b.id) || {}).jagd).map(b => b.id);
+      if (jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
+        auf => { V.schein = auf ? p.id : (V.schein === p.id ? null : V.schein); },
+        async () => { V.meldung = `Nachweise für ${p.name} gespeichert.`; await neuLaden(); zeichne(); }));
       ziel.append(karte);
     }
     archiv(ziel);

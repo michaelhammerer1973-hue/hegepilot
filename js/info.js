@@ -28,6 +28,8 @@ const BEREICHE = [
     ['Jagduhr', 'Knopf über der Karte: Sonne, Mond, Nachtzeit, „Heute frei“.'],
     ['Knöpfe', 'Unten links die Kartenart, unten rechts anlegen und bearbeiten (Planer).'],
     ['Abschuss ändern', 'Unter „Meine“ eine Änderung beantragen, der Planer entscheidet.'],
+    ['Jagdschein', 'Benutzer-Symbol → „Jagdschein“: fotografieren oder hochladen und „gültig bis“ angeben. Nur nötig bei unentgeltlichem Begehungsschein; ohne ihn gibt es keinen. Den Haken setzt der Admin Revierbogen unter „Revier verwalten → Mitglieder“.'],
+    ['Begehungsschein', 'Im Original mitführen. Der Admin Revierbogen trägt unter „Revier verwalten → Mitglieder“ ein, bis wann er gilt. Vier Wochen vor Ablauf kommt eine Erinnerung.'],
   ]],
   ['jagdzeiten', 'Jagdzeiten', [
     ['Farben', 'Grün frei, grau Schonzeit, gelb Sonderregel.'],
@@ -58,7 +60,9 @@ export function zeigeInfo(el, sichtbar, aktuell) {
     d.open = schluessel === aktuell;
     dlg.append(d);
   }
-  dlg.append(el('p', { class: 'leer' }, 'Ohne Netz zeigt die App den zuletzt geladenen Stand. Übernehmen, Abgesucht, Kitzfund und Kitzbox werden gemerkt und später übertragen („wartet auf Übertragung“); alles andere braucht Netz. Fragen und Wünsche: Benutzer-Symbol → „Feedback geben“.'));
+  dlg.append(el('details', {}, el('summary', {}, 'Sonstiges'), el('dl', {},
+    el('dt', {}, 'Ohne Netz'), el('dd', {}, 'Ohne Netz zeigt die App den zuletzt geladenen Stand. Übernehmen, Abgesucht, Kitzfund und Kitzbox werden gemerkt und später übertragen („wartet auf Übertragung“); alles andere braucht Netz.'),
+    el('dt', {}, 'Fragen und Wünsche'), el('dd', {}, 'Benutzer-Symbol → „Feedback geben“.'))));
   document.body.append(dlg);
   dlg.showModal();
 }

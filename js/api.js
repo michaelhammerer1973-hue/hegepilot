@@ -142,7 +142,7 @@ export function abmelden() {
 /* ---------- Zuletzt geladener Stand, für die Zeit ohne Netz ---------- */
 const MERKER = 'hegepilot-daten';
 // Funktionen, die nur lesen; ihre Antworten werden ebenfalls gemerkt
-const NUR_LESEN = ['einsatz_stand', 'belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'mitglieder'];
+const NUR_LESEN = ['einsatz_stand', 'belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'mitglieder', 'scheine_liste'];
 const kann = () => typeof caches !== 'undefined';
 const vergissDaten = () => { if (kann()) caches.delete(MERKER).catch(() => {}); };
 
@@ -196,6 +196,25 @@ export const ersetzen = (tabelle, schluessel, zeilen) => authed('POST', `/rest/v
   { Prefer: 'resolution=merge-duplicates,return=representation' });
 export const aendern = (tabelle, query, felder) => authed('PATCH', `/rest/v1/${tabelle}?${query}`, felder, ZEILEN);
 export const loeschen = (tabelle, query) => authed('DELETE', `/rest/v1/${tabelle}?${query}`, undefined, ZEILEN);
+
+// Scheine (privater Speicher): hochladen, kurz gültiger Link zum Ansehen, löschen
+const speicher = async (methode, pfad, kopf = {}, body) => {
+  let res;
+  try { res = await fetch(`${SUPABASE_URL}/storage/v1/${pfad}`, { method: methode, headers: { ...(await speicherKopf()), ...kopf }, body }); }
+  catch (e) { if (e instanceof ApiError) throw e; throw new ApiError('Keine Verbindung zum Server.', 0, true); }
+  return res;
+};
+export async function dateiHochladen(bucket, pfad, blob) {
+  const res = await speicher('POST', `object/${bucket}/${pfad}`, { 'Content-Type': blob.type }, blob);
+  if (!res.ok) throw new ApiError('Die Datei konnte nicht gespeichert werden (' + res.status + ').', res.status);
+}
+export async function dateiLink(bucket, pfad) {
+  const res = await speicher('POST', `object/sign/${bucket}/${pfad}`, { 'Content-Type': 'application/json' }, JSON.stringify({ expiresIn: 600 }));
+  if (!res.ok) throw new ApiError('Die Datei konnte nicht geladen werden.', res.status);
+  const { signedURL } = await res.json();
+  return `${SUPABASE_URL}/storage/v1${signedURL}`;
+}
+export const dateiLoeschen = (bucket, pfad) => speicher('DELETE', `object/${bucket}/${pfad}`).catch(() => {});
 
 // Fotos (privater Speicher "abschussfotos"). Pfad: <Benutzer-ID>/<Name>.jpg
 async function speicherKopf() {

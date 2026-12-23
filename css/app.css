@@ -453,7 +453,7 @@ body.jzansicht .inhalt{display:none}
 .jz-heute ul{margin:4px 0 10px;padding-left:18px;font-size:15px}.jz-ruht{color:var(--muted)}
 .jz-dialog .feld{margin-bottom:8px}.jz-dialog .feld input,.jz-dialog .feld select,.jz-dialog .feld textarea{min-height:44px;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%}
 .navinfo{font:600 15px system-ui,sans-serif;min-height:44px;text-align:left;padding:8px 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
-.infofenster{max-height:90dvh}.infofenster summary{min-height:44px;display:flex;align-items:center;font-weight:700;font-size:17px;border-top:1px solid var(--line);cursor:pointer}
+.infofenster{max-height:90dvh}.infofenster summary{min-height:44px;display:flex;align-items:center;font-weight:700;font-size:15px;border-top:1px solid var(--line);cursor:pointer}
 .infofenster dl{margin:0 0 10px;font-size:15px}.infofenster dt{font-weight:700;margin-top:8px}.infofenster dd{margin:0}
 .jz-wann{font-weight:700;margin:8px 0 2px}
 .juhr-kopf .zu-x:focus{outline:3px solid var(--gelb);outline-offset:2px}

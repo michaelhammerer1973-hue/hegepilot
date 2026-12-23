@@ -2,6 +2,7 @@
 import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
+import { erzeugeScheine } from './scheine.js';
 import { mondKnopf } from './darstellung.js';
 import './installieren.js';
 import * as jagdzeiten from './jagdzeiten.js';
@@ -121,6 +122,7 @@ async function ladeRevier() {
       .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
     api.abfragen('landwirte', `${q}&select=id,name,handy&order=name`),
   ]);
+  await scheine.laden();
 }
 
 /* ---------- Anzeige ---------- */
@@ -166,6 +168,7 @@ function zeichneKopf() {
     sel.value = jetzigerBogen();
   }
   $('#verwaltenknopf').hidden = !(adminModus() || bogenAdminVon());
+  scheine.knoepfe($('#begehungsknopf'), $('#jagdscheinknopf'));
   $('#betreiberlink').hidden = !S.benutzer.ist_betreiber;
   $('#adminwrap').hidden = !adminZeile();
   $('#statistikknopf').hidden = !(adminModus() || bogenAdminVon());
@@ -431,8 +434,9 @@ const jagd = erzeugeJagd({
 
 const zeichner = erzeugeZeichner({ el, karte: () => karte, neuZeichnen: () => zeichneAlles() });
 const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
+const scheine = erzeugeScheine({ S, el, adminModus, bogenAdminVon, bogenName, jetzigerBogen, heute });
 const verwaltung = erzeugeVerwaltung({
-  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, wechsleRevier,
+  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine, wechsleRevier,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
   neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await jagd.laden(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
@@ -448,6 +452,8 @@ const ansichtLaden = () => ({ jagd, kasse, uvv, jagdzeiten }[S.ansicht] || kitz)
 const uvv = erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
 const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
 $('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, { ...verfuegbareAnsichten(), start: !!(adminZeile() || bogenAdminVon()) }, S.ansicht); });
+$('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('begehung'); });
+$('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
@@ -532,6 +538,7 @@ async function start() {
   if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await ansichtLaden();
   zeichneAlles();
   uvv.erinnern(() => wechsleAnsicht('uvv'));
+  scheine.erinnern();
   if (S.benutzer.ist_betreiber) jagdzeiten.erinnern(() => wechsleAnsicht('jagdzeiten'));
 }
 
