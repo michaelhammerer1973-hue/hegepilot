@@ -3,6 +3,7 @@
 import * as api from './api.js';
 
 const datum = s => new Date(String(s).length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const datum2 = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const plus = (s, monate) => { const d = new Date(String(s).slice(0, 10) + 'T12:00:00'); d.setMonth(d.getMonth() + monate); return d; };
 const ERGEBNIS = { ok: 'in Ordnung', reparieren: 'reparieren', gesperrt: 'gesperrt' };
 // Kurzanleitung zur Jahresprüfung (Vorgabe Auftraggeber)
@@ -72,8 +73,8 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
   }
   // Aktueller Stand: alle Einrichtungen mit ihrer letzten Prüfung
   const blattHeute = b => ({ titel: `UVV-Liste Ansitzeinrichtungen – Revierbogen ${b.name}`, angabe: `Stand ${datum(heute())}`,
-    kopf: ['Einrichtung', 'Zuletzt geprüft', 'Durch', 'Stand', 'Mängel'],
-    zeilen: ansitze(b.id).map(e => { const p = checks(e)[0]; return [`${e.typ} ${e.name}`, p ? datum(p.geprueft_am) : '–', p ? p.pruefer_name : '–', zustand(e),
+    kopf: ['Einrichtung', 'Zuletzt geprüft', 'Durch', 'Nächste Prüfung', 'Stand', 'Mängel'],
+    zeilen: ansitze(b.id).map(e => { const p = checks(e)[0]; return [`${e.typ} ${e.name}`, p ? datum(p.geprueft_am) : '–', p ? p.pruefer_name : '–', datum2(faelligAm(e)), zustand(e),
       [e.gesperrt && e.sperrgrund ? 'Sperrgrund: ' + e.sperrgrund : '', ...offen(e).map(m => m.text)].filter(Boolean).join('; ')]; }) });
   // Nachweis: alle dokumentierten Prüfungen eines Jahres
   const blattJahr = (b, jahr) => ({ titel: `UVV-Prüfprotokoll ${jahr} – Revierbogen ${b.name}`,
@@ -101,8 +102,8 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     const k = el('div', { class: 'msg' + (e.gesperrt ? ' gesperrt' : '') },
       el('b', {}, `${e.typ} ${e.name}`),
       el('p', { class: 'status' }, zustand(e) + (e.gesperrt && e.sperrgrund ? ' · ' + e.sperrgrund : '')),
-      el('p', { class: faellig ? 'meldung' : 'leer' }, p ? `Geprüft ${datum(p.geprueft_am)} · ${faellig ? 'wieder fällig' : ERGEBNIS[p.ergebnis]}`
-        : faellig ? 'Prüfung fällig' : `Erste Prüfung bis ${faelligAm(e).toLocaleDateString('de-DE')}`));
+      // Hier steht nur, wann wieder zu prüfen ist; was festgestellt wurde, steht im Verlauf
+      el('p', { class: faellig ? 'meldung' : 'leer' }, faellig ? `Prüfung fällig seit ${datum2(faelligAm(e))}` : `Nächste Prüfung bis ${datum2(faelligAm(e))}`));
     if (offen(e).length) k.append(el('ul', {}, ...offen(e).map(m => el('li', {}, `${m.text} (${datum(m.erfasst_am)}) `,
       ...(chef ? [knopf('Behoben', () => aktion(() => api.aufrufen('uvv_behoben', { p_mangel: m.id })), 'klein')] : [])))));
     if (chef) {
