@@ -55,7 +55,7 @@ export function erzeugeTeams(c) {
     return `Kitzrettung am ${tagText(S.datum)} (${c.bogenName(bogen)}).\nBitte bei deinem Team anmelden:\n${link}\n\n${zeilen.join('\n')}`;
   }
 
-  // Je Team eine Zeile zum Aufklappen. Zurück kommt der Fuß (Absage, Einladung), er steht unten bei der Planung.
+  // Je Team eine Zeile zum Aufklappen. Zurück kommt der Fuß (Einladung, ohne Antwort), er steht direkt unter den Teams.
   function zeichne(p, { knopf, aktion, sichern, geplant, plan, treffpunktWaehlen, setzTeam }) {
     const meinBogen = rolle() && rolle().bogen_id;
     const boegen = admin() ? S.boegen.map(b => b.id) : [meinBogen];
@@ -94,19 +94,13 @@ export function erzeugeTeams(c) {
       }
       p.append(box);
 
-      const nein = mitglieder.filter(l => l.antwort && !l.team_id);
-      // „Ohne Antwort“ zählt die Team-Mitglieder; Planer müssen sich nicht anmelden
-      const offen = mitglieder.filter(l => !l.antwort && l.rolle === 'team');
+      // „Ohne Antwort“ zählt die Team-Mitglieder ohne Haken; Planer müssen sich nicht anmelden
+      const offen = mitglieder.filter(l => !l.team_id && l.rolle === 'team');
       const fuss = el('div', { class: 'teamfuss' });
       const acts = el('div', { class: 'acts' });
-      if (ichHier && kuenftig) {
-        const abgesagt = ichHier.antwort && !ichHier.team_id;
-        acts.append(knopf(abgesagt ? '✓ Ich kann nicht' : 'Ich kann nicht', () => anmelden(null), abgesagt ? 'pri' : ''));
-      }
       if (planer) acts.append(el('a', { class: 'btn whatsapp', href: `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`, target: '_blank', rel: 'noopener' },
         boegen.length > 1 ? `Einladung ${c.bogenName(bogen)}` : 'Einladung per WhatsApp'));
       if (acts.children.length) fuss.append(acts);
-      if (nein.length) fuss.append(el('div', { class: 'dabei' }, `Kann nicht: ${nein.map(l => l.name).join(', ')}`));
       if (offen.length && kuenftig) fuss.append(el('div', { class: 'dabei' }, `${offen.length} ohne Antwort: ${offen.map(l => l.name).join(', ')}`));
       if (fuss.children.length) fuesse.push(fuss);
     }
