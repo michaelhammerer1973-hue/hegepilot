@@ -58,7 +58,7 @@ export function zeigeInfo(el, sichtbar, aktuell) {
     d.open = schluessel === aktuell;
     dlg.append(d);
   }
-  dlg.append(el('p', { class: 'leer' }, 'Ohne Netz zeigt die App den zuletzt geladenen Stand, ändern geht dann nicht. Fragen und Wünsche: Benutzer-Symbol → „Feedback geben“.'));
+  dlg.append(el('p', { class: 'leer' }, 'Ohne Netz zeigt die App den zuletzt geladenen Stand. Übernehmen, Abgesucht, Kitzfund und Kitzbox werden gemerkt und später übertragen („wartet auf Übertragung“); alles andere braucht Netz. Fragen und Wünsche: Benutzer-Symbol → „Feedback geben“.'));
   document.body.append(dlg);
   dlg.showModal();
 }

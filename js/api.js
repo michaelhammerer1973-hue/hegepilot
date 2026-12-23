@@ -22,16 +22,20 @@ const fromToken = t => ({
   user: { id: t.user.id, email: t.user.email },
 });
 
-async function call(method, path, { body, auth = true, zusatz = {} } = {}) {
+async function call(method, path, { body, auth = true, zusatz = {}, zeit = 0 } = {}) {
   const headers = { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json', ...zusatz };
   if (auth && session) headers.Authorization = 'Bearer ' + session.access_token;
-  let res;
+  // Bei schwachem Empfang hängt eine Anfrage sonst minutenlang; nach "zeit" gilt sie als „kein Netz“
+  const abbruch = zeit ? new AbortController() : null, uhr = abbruch && setTimeout(() => abbruch.abort(), zeit);
+  let res, text;
   try {
-    res = await fetch(SUPABASE_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(SUPABASE_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: abbruch ? abbruch.signal : undefined });
+    text = await res.text();
   } catch {
     throw new ApiError('Keine Verbindung zum Server.', 0, true);
+  } finally {
+    if (uhr) clearTimeout(uhr);
   }
-  const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) {
@@ -44,7 +48,7 @@ async function call(method, path, { body, auth = true, zusatz = {} } = {}) {
 async function refresh() {
   if (!session) throw new ApiError('Nicht angemeldet.', 401);
   try {
-    const t = await call('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: session.refresh_token }, auth: false });
+    const t = await call('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: session.refresh_token }, auth: false, zeit: 10000 });
     saveSession(fromToken(t));
   } catch (e) {
     if (!e.offline) { saveSession(null); vergissDaten(); }   // Sitzung abgelaufen oder widerrufen
@@ -53,15 +57,15 @@ async function refresh() {
 }
 
 // Mit gültigem Token anfragen; bei abgelaufenem Token einmal erneuern.
-async function authed(method, path, body, zusatz) {
+async function authed(method, path, body, zusatz, zeit) {
   if (!session) throw new ApiError('Nicht angemeldet.', 401);
   if (session.expires_at * 1000 - Date.now() < 60000) {
     try { await refresh(); } catch (e) { if (!e.offline) throw e; }   // offline: mit altem Token versuchen
   }
   try {
-    return await call(method, path, { body, zusatz });
+    return await call(method, path, { body, zusatz, zeit });
   } catch (e) {
-    if (e.status === 401 && !e.offline) { await refresh(); return call(method, path, { body, zusatz }); }
+    if (e.status === 401 && !e.offline) { await refresh(); return call(method, path, { body, zusatz, zeit }); }
     throw e;
   }
 }
@@ -138,14 +142,20 @@ export function abmelden() {
 /* ---------- Zuletzt geladener Stand, für die Zeit ohne Netz ---------- */
 const MERKER = 'hegepilot-daten';
 // Funktionen, die nur lesen; ihre Antworten werden ebenfalls gemerkt
-const NUR_LESEN = ['belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'mitglieder'];
+const NUR_LESEN = ['einsatz_stand', 'belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'mitglieder'];
 const kann = () => typeof caches !== 'undefined';
 const vergissDaten = () => { if (kann()) caches.delete(MERKER).catch(() => {}); };
+
+// Wie oft seit dem Start der gemerkte Stand statt des Servers geantwortet hat
+let ausSpeicher = 0;
+export const speicherTreffer = () => ausSpeicher;
 
 async function gemerkt(schluessel, holen) {
   const adresse = 'https://merker.invalid/' + encodeURIComponent((session && session.user.id) + ' ' + schluessel);
   try {
-    const daten = await holen();
+    // Gibt es schon einen gemerkten Stand, wird auf den Server nur kurz gewartet
+    const da = kann() ? await caches.open(MERKER).then(c => c.match(adresse)).catch(() => null) : null;
+    const daten = await holen(da ? 8000 : 0);
     if (kann()) {
       // Bewusst ohne Warten: das Merken darf nichts bremsen
       caches.open(MERKER).then(c => c.put(adresse, new Response(JSON.stringify({ um: Date.now(), daten })))).catch(() => {});
@@ -157,6 +167,7 @@ async function gemerkt(schluessel, holen) {
     const treffer = await caches.open(MERKER).then(c => c.match(adresse)).catch(() => null);
     if (!treffer) throw e;
     const { um, daten } = await treffer.json();
+    ausSpeicher++;
     window.dispatchEvent(new CustomEvent('hp-stand', { detail: um }));
     return daten;
   }
@@ -165,12 +176,12 @@ async function gemerkt(schluessel, holen) {
 // Lesen: abfragen('feldstuecke', 'revier_id=eq.1&select=*&order=nummer')
 export const abfragen = (tabelle, query = '') => {
   const pfad = `/rest/v1/${tabelle}${query ? '?' + query : ''}`;
-  return gemerkt(pfad, () => authed('GET', pfad));
+  return gemerkt(pfad, zeit => authed('GET', pfad, undefined, undefined, zeit));
 };
 
 // Datenbankfunktion aufrufen (Planen, Absuchen, Belegen ...)
-export const aufrufen = (funktion, parameter = {}) => {
-  const holen = () => authed('POST', `/rest/v1/rpc/${funktion}`, parameter);
+export const aufrufen = (funktion, parameter = {}, { zeit: hoechstens = 0 } = {}) => {
+  const holen = (zeit = hoechstens) => authed('POST', `/rest/v1/rpc/${funktion}`, parameter, undefined, zeit);
   return NUR_LESEN.includes(funktion) ? gemerkt(funktion + JSON.stringify(parameter), holen) : holen();
 };
 

@@ -3,6 +3,7 @@
 // Rechte prüft die Datenbank; hier wird nur angezeigt, was dort auch erlaubt ist.
 import * as api from './api.js';
 import { erzeugeTeams } from './teams.js';
+import { erzeugeWarteschlange } from './offline.js';
 
 const GELB = '#f4c430';
 // Symbole: Wegweiser-Pfeil (hinfinden) und Kasten mit Pfeil nach oben (teilen)
@@ -27,6 +28,36 @@ export function erzeugeKitz(c) {
   const { S, el } = c;
   const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null, unterwegs: new Set(), ladeNr: 0, setzTreff: null };
   const teams = erzeugeTeams(c);
+  const warte = erzeugeWarteschlange({ speicher: localStorage, benutzer: () => api.meineId(), senden });
+
+  /* ---------- Markieren, auch ohne Netz ---------- */
+  async function senden(e) {
+    const zeit = { zeit: 15000 };
+    if (e.art === 'uebernehmen') return api.aufrufen('uebernehmen', { p_plan: e.plan }, zeit);
+    if (e.art === 'abgesucht') return api.aufrufen('abgesucht_setzen', { p_plan: e.plan, p_abgesucht: e.wert }, zeit);
+    if (e.art === 'kitz') return api.aufrufen('kitz_setzen', { p_plan: e.plan, p_anzahl: e.wert }, zeit);
+    // Kam der Standort beim letzten Versuch doch an, nicht ein zweites Mal speichern
+    const { lat, lng } = e.wert;
+    const da = await api.abfragen('kitz_standorte', `maehplan_id=eq.${e.plan}&lat=eq.${lat}&lng=eq.${lng}&select=id`);
+    if (!da.length) await api.einfuegen('kitz_standorte', { maehplan_id: e.plan, lat, lng });
+  }
+  // Sofort merken und anzeigen, übertragen wird im Hintergrund
+  function markieren(f, plan, art, wert, was) {
+    warte.dazu({ revier: S.revierId, datum: S.datum, feld: f.id, plan: plan.id, art, wert, team: meinTeam(f), text: `Fs. ${f.nummer} ${was}` });
+    K.meldung = '';
+    warte.anwenden(K, S.revierId, S.datum);
+    c.neuZeichnen();
+    uebertragen();
+  }
+  async function uebertragen() {
+    if (!api.eingeloggt() || !warte.offen().length) return;
+    if (!(await warte.uebertragen())) return;
+    await laden();
+    c.neuZeichnen();
+  }
+  window.addEventListener('online', uebertragen);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) uebertragen(); });
+  setInterval(uebertragen, 15000);
 
   /* ---------- Rechte ---------- */
   const admin = () => c.adminModus();
@@ -60,7 +91,7 @@ export function erzeugeKitz(c) {
   /* ---------- Daten ---------- */
   async function laden() {
     if (!S.revierId) return false;
-    const nr = ++K.ladeNr;
+    const nr = ++K.ladeNr, beginn = Date.now(), ohneNetzVorher = api.speicherTreffer();
     try {
       const zeilen = await api.abfragen('maehplan', `revier_id=eq.${S.revierId}&datum=eq.${S.datum}&select=*&order=feldstueck_id`);
       // Kitzfunde liefert die Datenbank nur für den eigenen Bogen
@@ -73,8 +104,9 @@ export function erzeugeKitz(c) {
       const gemeldet = istPlaner()
         ? await api.abfragen('maehplan', `revier_id=eq.${S.revierId}&vom_landwirt=is.true&team_id=is.null&abgesucht_am=is.null&datum=gte.${c.heute()}&select=datum,feldstueck_id&order=datum`).catch(() => []) : [];
       const einsatz = await teams.laden();
-      const stand = JSON.stringify([zeilen, funde, orte, gemeldet, einsatz]), neu = stand !== K.stand;
       if (nr !== K.ladeNr) return false;   // eine neuere Abfrage läuft schon, deren Stand gilt
+      if (api.speicherTreffer() === ohneNetzVorher) warte.aufraeumen(beginn);
+      const stand = JSON.stringify([zeilen, funde, orte, gemeldet, einsatz, warte.offen().length, warte.fehler().length]), neu = stand !== K.stand;
       K.gemeldet = gemeldet;
       K.stand = stand; K.plan = new Map(zeilen.map(z => [z.feldstueck_id, z]));
       // Gerade angetippte Flächen bleiben gelb, bis der Server geantwortet hat
@@ -82,6 +114,7 @@ export function erzeugeKitz(c) {
       K.kitze = new Map(funde.map(z => [z.maehplan_id, z.anzahl]));
       K.orte = new Map();
       for (const o of orte) (K.orte.get(o.maehplan_id) || K.orte.set(o.maehplan_id, []).get(o.maehplan_id)).push(o);
+      warte.anwenden(K, S.revierId, S.datum);
       if (K.setzOrt && !K.kitze.has(K.setzOrt)) K.setzOrt = null;
       return neu;
     } catch (e) { c.hinweis(e.message); return false; }
@@ -125,10 +158,11 @@ export function erzeugeKitz(c) {
   };
   function speichereOrt(planId, lat, lng, zusatz = '') {
     K.setzOrt = null; K.zu = false;
-    return aktion(async () => {
-      await api.einfuegen('kitz_standorte', { maehplan_id: planId, lat, lng });
-      K.meldung = 'Standort der Kitzbox gespeichert.' + zusatz;
-    });
+    const f = S.feldstuecke.find(x => (K.plan.get(x.id) || {}).id === planId);
+    if (!f) return c.neuZeichnen();
+    markieren(f, K.plan.get(f.id), 'ort', { lat, lng }, 'Kitzbox');
+    K.meldung = 'Standort der Kitzbox gemerkt.' + zusatz;
+    c.neuZeichnen();
   }
   // Eigene Position vom Handy (GPS); der Browser fragt beim ersten Mal nach der Erlaubnis
   function meinStandort(f, plan) {
@@ -151,19 +185,20 @@ export function erzeugeKitz(c) {
     } catch { /* abgebrochen */ }
   }
   function ortLinks(f, o) {
+    const noch = o.wartet ? [el('span', {}, '⏳ wartet auf Übertragung')] : null;
     if (o.freigelassen_am) return [el('span', {}, `✓ freigelassen ${uhr(o.freigelassen_am)} Uhr · ${o.freigelassen_name || ''}`), knopf('Zurücknehmen', () => freilassen(o, false), 'klein')];
     const hin = el('a', { class: 'btn symbol hin', href: ortLink(o), target: '_blank', rel: 'noopener', 'aria-label': 'Hinfinden', title: 'Hinfinden' }, symbol(HIN));
     const teilen = el('button', { class: 'btn symbol', type: 'button', 'aria-label': 'Teilen', title: 'Teilen' }, symbol(TEILEN));
     teilen.addEventListener('click', () => teileOrt(f, o, teilen));
     const frei = el('button', { class: 'btn symbol', type: 'button', 'aria-label': 'Kitz freilassen', title: 'Kitz freilassen' }, symbol(FREI));
     frei.addEventListener('click', () => freilassen(o, true));
-    return [hin, teilen, frei];
+    return noch ? [hin, teilen, ...noch] : [hin, teilen, frei];
   }
   function ortKasten(p, f, plan) {
     const liste = K.orte.get(plan.id) || [];
     liste.forEach(o => {
       const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, el('b', {}, `📍 Kitzbox ${kitzboxNr(f, o)}`), ` ${o.name}, ${uhr(o.erstellt_am)} Uhr`), ...ortLinks(f, o));
-      if (darfTeams(f) || o.gespeichert_von === api.meineId()) {
+      if (!o.wartet && o.id < 1e12 && (darfTeams(f) || o.gespeichert_von === api.meineId())) {
         const weg = knopf('✕', () => { if (confirm('Diesen Standort löschen?')) aktion(() => api.loeschen('kitz_standorte', `id=eq.${o.id}`)); }, 'klein icon');
         weg.setAttribute('aria-label', 'Standort löschen'); acts.append(weg);
       }
@@ -197,6 +232,7 @@ export function erzeugeKitz(c) {
       Object.assign(stil, { color: gewaehlt ? '#14201a' : MARKE, weight: 5 });
       if (!p && !f.gesperrt) Object.assign(stil, { fillColor: MARKE, fillOpacity: 0.45 });
     }
+    if (p && p.wartet) Object.assign(stil, { color: '#14201a', weight: 3, dashArray: '4 5' });
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => {
       L.DomEvent.stopPropagation(ev);
@@ -295,7 +331,13 @@ export function erzeugeKitz(c) {
       weg.setAttribute('aria-label', 'Markierung aufheben');
       leiste.append(el('div', { class: 'marke' }, el('i', { class: 'sw', style: `background:${MARKE}` }), el('span', {}, darfPlanen() && !K.modus ? `${markiert.name} · antippen plant ein` : markiert.name), weg));
     }
+    // In der Leiste, damit der Hinweis auch bei zugeklapptem Fenster zu sehen ist
+    const offen = warte.offen().length;
+    if (offen) leiste.append(el('p', { class: 'wartet', role: 'status' }, `⏳ ${offen} Markierung${offen > 1 ? 'en warten' : ' wartet'} auf Übertragung`));
     p.append(leiste);
+    const abgelehnt = warte.fehler();
+    if (abgelehnt.length) p.append(el('div', { class: 'meldung', role: 'alert' }, el('b', {}, 'Nicht übertragen:'), ...abgelehnt.map(x => el('div', {}, x.text)),
+      knopf('Verstanden', () => { warte.fehlerGelesen(); c.neuZeichnen(); }, 'klein')));
     // Teams mit Anmeldung nur, solange keine Fläche gewählt ist: beim Rückmelden stören sie nicht
     if (!K.modus && !K.setzOrt && !K.setzTreff && K.sel === null) {
       if (teams.vorhanden() && (geplant.length || teams.hatAnmeldungen())) teams.zeichne(p, { knopf, aktion, geplant, plan: K.plan, treffpunktWaehlen });
@@ -382,13 +424,14 @@ export function erzeugeKitz(c) {
     }
     const mt = meinTeam(f);
     if (plan && mt && plan.team_id !== mt && !plan.abgesucht_am) {
-      p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => aktion(() => api.aufrufen('uebernehmen', { p_plan: plan.id })), 'pri')));
+      p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => markieren(f, plan, 'uebernehmen', mt, 'übernehmen'), 'pri')));
     }
     if (plan && istHelfer(f) && teams.vorhanden() && !mt && S.datum >= c.heute()) {
       p.append(el('p', { class: 'meldung' }, 'Melde dich zuerst für diesen Tag bei einem Team an.'),
         knopf('Zu den Teams', () => { K.sel = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
     } else if (plan && imBogen(f)) absuche(p, f, plan, kitze);
     p.append(kopf, kurzinfo);
+    if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
     if (darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1) p.append(alleKnoepfe(f.landwirt_id));
     // Alles Weitere erst nach dem Aufklappen
     if (istPlaner() || c.flaechen.darf(f) || (darfPlanen() && S.feldstuecke.length)) {
@@ -433,8 +476,8 @@ export function erzeugeKitz(c) {
 
   function absuche(p, f, plan, kitze) {
     const acts = el('div', { class: 'acts zwei' });
-    const abgesucht = an => aktion(() => api.aufrufen('abgesucht_setzen', { p_plan: plan.id, p_abgesucht: an }));
-    const setzeKitze = n => aktion(() => api.aufrufen('kitz_setzen', { p_plan: plan.id, p_anzahl: n }));
+    const abgesucht = an => markieren(f, plan, 'abgesucht', an, an ? 'abgesucht' : 'Absuche zurücknehmen');
+    const setzeKitze = n => markieren(f, plan, 'kitz', n, n ? 'Kitzfund' : 'Kitzfund zurücknehmen');
     if (!plan.abgesucht_am) acts.append(knopf('Abgesucht – mähbar', () => abgesucht(true), 'pri'));
     else if (darfZurueck(f, plan)) acts.append(knopf('Absuche zurücknehmen', () => {
       if (kitze && !confirm('Der Kitzfund auf dieser Fläche wird dabei mit gelöscht. Fortfahren?')) return;
@@ -507,5 +550,5 @@ export function erzeugeKitz(c) {
 
   // Aufruf über den Einladungslink: Anmeldung sofort sichtbar
   const oeffne = () => { K.sel = null; K.zu = false; };
-  return { oeffne, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = null; } };
+  return { oeffne, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = null; } };
 }

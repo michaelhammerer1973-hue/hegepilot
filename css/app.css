@@ -494,3 +494,4 @@ body.jzansicht .inhalt{display:none}
 .teamplan{margin-top:0}.teamplan>*:not(summary){margin-bottom:8px}.teamplan select,.teamplan input{min-height:44px;width:100%}
 .treffmarke{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;box-shadow:0 1px 5px #0008}
 .urheber{order:9;margin:6px 0 0;font-size:12px;line-height:1.6;text-align:center;color:var(--muted)}
+.wartet{flex-basis:100%;margin:4px 0;padding:6px 10px;border-radius:8px;border:1px dashed currentColor;font-weight:600}
