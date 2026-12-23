@@ -1,6 +1,8 @@
 // „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Foto-Pflicht, Revierbögen und Teams.
 // Die Datenbank prüft jede Änderung; der Admin Revierbogen sieht nur seinen Bogen.
 import * as api from './api.js';
+import * as abr from './abrechnung.js';
+import { link } from './recht.js';
 import { linkKasten, rolleText } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
@@ -19,7 +21,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, wechsleRevier, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -39,7 +41,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   };
   const feld = (name, node) => el('label', { class: 'feld' }, name, node);
 
+  const revierAdmin = () => S.admins.some(a => a.revier_id === S.revierId);
   async function laden() {
+    V.stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0] || null;
+    V.rechnung = revierAdmin() ? (await api.abfragen('rechnungsdaten', `revier_id=eq.${S.revierId}&select=*`).catch(() => []))[0] || null : null;
     [V.mitglieder, V.einladungen, V.konten, V.archiv, V.regeln] = await Promise.all([
       api.aufrufen('mitglieder', { p_revier: S.revierId }),
       api.abfragen('einladungen', `revier_id=eq.${S.revierId}&eingeloest_am=is.null&revier_admin=is.false&order=erstellt_am.desc`
@@ -168,6 +173,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         V.link = { code, name: wer, revier: revierName(), handy: nr };
       });
     });
+    if (V.stand && !V.stand.kostenlos) ziel.append(el('p', { class: 'leer' }, 'Jede Person mit Jagdrolle kostet 6 € im Jahr (die ersten 6 Monate des Reviers frei).'
+      + (V.stand.bestellt ? '' : ' Vorher muss der Revieradmin unter „Abrechnung“ bestellen.')));
     ziel.append(form, el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));
     if (V.einladungen.length) ziel.append(el('h3', {}, 'Offene Einladungen'));
     for (const e of V.einladungen) {
@@ -326,12 +333,52 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
   }
 
+  /* ---------- Abrechnung: Bestellung, Anschrift, Datenexport (nur Revieradmin) ---------- */
+  function abrechnung(ziel) {
+    const s = V.stand, d = V.rechnung || {};
+    if (!s) ziel.append(el('p', { class: 'leer' }, 'Die Abrechnung ist noch nicht eingerichtet.'));
+    else if (s.kostenlos) ziel.append(el('p', {}, el('b', {}, 'Dieses Revier ist kostenlos.'), ' Es wird keine Rechnung erstellt.'));
+    else {
+      const eingabe = (name, wert, typ = 'text') => el('input', { type: typ, value: wert || '', required: '', maxlength: name === 'plz' ? 10 : 120, autocomplete: name });
+      const f = { name: eingabe('name', d.name), strasse: eingabe('street-address', d.strasse), plz: eingabe('plz', d.plz), ort: eingabe('address-level2', d.ort), email: eingabe('email', d.email || api.meineEmail(), 'email') };
+      const offen = !V.rechnung || !!s.gekuendigt_zum;  // noch nie oder nach Kündigung: (neu) bestellen
+      const ok = el('input', { type: 'checkbox' });
+      ok.required = true;
+      const form = el('form', { class: 'tool' }, el('p', {}, abr.PREISTEXT), el('p', { class: 'leer' }, `Kostenlos bis ${new Date(s.frei_bis + 'T12:00:00').toLocaleDateString('de-DE')}.`),
+        feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email),
+        ...(!offen ? [el('p', { class: 'leer' }, `Bestellt am ${new Date(d.bestellt_am).toLocaleDateString('de-DE')} von ${d.bestellt_name}.`)]
+          : [el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich bestelle zu den ', link('nutzung', 'Nutzungsbedingungen'), ' und habe die ', link('widerruf', 'Widerrufsbelehrung'), ' gelesen.'))]),
+        el('button', { class: offen ? 'btn pri' : 'btn pri speichern', type: 'submit' }, offen ? 'Zahlungspflichtig bestellen' : 'Anschrift speichern'));
+      form.addEventListener('submit', ev => {
+        ev.preventDefault();
+        aktion(() => api.aufrufen('bestellen', { p_revier: S.revierId, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), preisstand: abr.PREISSTAND, neu: offen } }),
+          offen ? 'Bestellt. Du kannst jetzt Jagd-Nutzer anlegen.' : 'Anschrift gespeichert.');
+      });
+      ziel.append(form);
+      const tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
+      if (s.gekuendigt_zum) ziel.append(el('p', {}, el('b', {}, `Gekündigt zum ${tag(s.gekuendigt_zum)}.`), ' Eine neue Bestellung hebt das auf.'));
+      else if (V.rechnung) ziel.append(knopf('Verträge hier kündigen', () => {
+        if (!confirm('Die Bestellung zum Ende dieses Monats kündigen? Danach lassen sich keine neuen Jagd-Nutzer mehr anlegen.')) return;
+        aktion(async () => {
+          const [k] = await api.aufrufen('kuendigen', { p_revier: S.revierId });
+          alert(`Kündigung eingegangen am ${new Date(k.eingegangen_am).toLocaleString('de-DE')}. Sie gilt zum ${tag(k.gilt_zum)}. Die Bestätigung per E-Mail folgt.`);
+        }, 'Gekündigt.');
+      }, 'gefahr'));
+    }
+    ziel.append(el('h3', {}, 'Daten des Reviers'), el('p', { class: 'leer' }, 'Alle Tabellen des Reviers als ZIP-Datei, ohne Fotos und persönliche Beobachtungen.'));
+    if (!admin()) ziel.append(el('p', { class: 'leer' }, 'Für den Export zuerst den Schalter „Revieradmin“ einschalten.'));
+    else ziel.append(knopf('Daten exportieren', ev => {
+      ev.currentTarget.disabled = true;
+      aktion(() => abr.revierExport(S.revierId, revierName()), 'Export gespeichert.');
+    }));
+  }
+
   function zeichne() {
-    const reiter = [['mitglieder', 'Mitglieder'], ['einladen', 'Einladen'], ['landwirte', 'Landwirte'], ['fotos', 'Foto-Pflicht'], ...(admin() ? [['boegen', 'Bögen']] : [])];
+    const reiter = [['mitglieder', 'Mitglieder'], ['einladen', 'Einladen'], ['landwirte', 'Landwirte'], ['fotos', 'Foto-Pflicht'], ...(admin() ? [['boegen', 'Bögen']] : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
     if (!reiter.some(r => r[0] === V.reiter)) V.reiter = 'mitglieder';
     const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => { V.reiter = id; V.meldung = ''; zeichne(); }, V.reiter === id ? 'pri klein' : 'klein')));
     const inhalt = el('div', { class: 'vinhalt' });
-    ({ mitglieder, einladen, landwirte, fotos, boegen })[V.reiter](inhalt);
+    ({ mitglieder, einladen, landwirte, fotos, boegen, abrechnung })[V.reiter](inhalt);
     const oben = dialog.scrollTop;
     const zux = knopf('✕', () => dialog.close(), 'zux'); zux.setAttribute('aria-label', 'Schließen');
     dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), zux), leiste);

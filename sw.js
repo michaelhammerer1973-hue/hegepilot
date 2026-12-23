@@ -1,14 +1,14 @@
 // HegePilot – Start ohne Netz: die App-Dateien und bereits gesehene Karten-Ausschnitte werden auf dem Gerät gemerkt.
 // Daten aus Supabase merkt sich die Datenschicht (js/api.js), nicht diese Datei.
 // Bei jeder Veröffentlichung VERSION zusammen mit den ?v= in den HTML-Dateien hochzählen.
-const VERSION = '66';
+const VERSION = '67';
 const APP = 'hegepilot-app-' + VERSION;
 const LUFTBILD = 'hegepilot-luftbild';
 const KACHELN_HOECHSTENS = 800;
 
-const MODULE = ['api', 'astro', 'bericht', 'dank', 'darstellung', 'installieren', 'teams', 'drohne', 'einladung', 'feedback', 'flaechen', 'flaechenkarte', 'fotos', 'hochsitz', 'ibalis', 'info', 'jagd', 'jagduhr', 'jagdzeiten', 'jzregeln', 'karten', 'kasse',
-  'kitz', 'landwirt', 'main', 'offline', 'passwort', 'statistik', 'uvv', 'verwalten', 'verwaltung', 'wetter', 'wind', 'windfahne', 'zeichnen', 'scheine'];
-const DATEIEN = ['./', 'index.html', 'landwirt.html', 'verwaltung.html', 'manifest.webmanifest',
+const MODULE = ['abrechnung', 'api', 'astro', 'bericht', 'dank', 'darstellung', 'installieren', 'teams', 'drohne', 'einladung', 'feedback', 'flaechen', 'flaechenkarte', 'fotos', 'hochsitz', 'ibalis', 'info', 'jagd', 'jagduhr', 'jagdzeiten', 'jzregeln', 'karten', 'kasse',
+  'kitz', 'landwirt', 'main', 'offline', 'passwort', 'recht', 'statistik', 'uvv', 'verwalten', 'verwaltung', 'wetter', 'wind', 'windfahne', 'zeichnen', 'scheine'];
+const DATEIEN = ['./', 'recht/impressum.html', 'recht/datenschutz.html', 'recht/nutzung.html', 'recht/avv.html', 'recht/widerruf.html', 'recht/kuendigen.html', 'js/kuendigen.js', 'js/api.js', 'config.js', 'recht/recht.css', 'index.html', 'landwirt.html', 'verwaltung.html', 'manifest.webmanifest',
   `css/app.css?v=${VERSION}`, `config.js?v=${VERSION}`, ...MODULE.map(m => `js/${m}.js?v=${VERSION}`),
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'vendor/astronomy/astronomy.browser.min.js',
   'icons/logo-login.png?v=4', 'icons/logo-kopf.png?v=4', 'icons/favicon-32.png', 'icons/apple-touch-icon.png'];

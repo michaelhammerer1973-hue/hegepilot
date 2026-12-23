@@ -7,6 +7,7 @@ import { mondKnopf } from './darstellung.js';
 import './installieren.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import * as dank from './dank.js';
+import * as recht from './recht.js';
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
@@ -123,12 +124,16 @@ async function ladeRevier() {
       .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
     api.abfragen('landwirte', `${q}&select=id,name,handy&order=name`),
   ]);
+  // Nach abgelaufener Kündigung ist die Jagd gesperrt (die Datenbank setzt das durch)
+  const stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0];
+  S.jagdGesperrt = stand && !stand.kostenlos && stand.gekuendigt_zum && stand.gekuendigt_zum < heute() ? stand.gekuendigt_zum : null;
   await scheine.laden();
 }
 
 /* ---------- Anzeige ---------- */
 function verfuegbareAnsichten() {
   const admin = adminModus();
+  if (S.jagdGesperrt) return { kitz: admin || !!meineRolle('kitz'), jagd: false, kasse: false, uvv: false, jagdzeiten: false };
   return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'),
     // Die Kasse gehört zur Jagd: wer nur eine Kitzsuche-Rolle hat, sieht sie nicht (Admin Revierbogen immer)
     kasse: admin || S.rollen.some(r => r.revier_id === S.revierId && (r.bereich === 'jagd' || r.rolle === 'bogenadmin')),
@@ -181,7 +186,7 @@ function zeichneKopf() {
   for (const x of rt.length ? rt : ['Noch keine Rolle']) ul.append(el('li', {}, x));
 
   const v = verfuegbareAnsichten();
-  if (!v[S.ansicht]) S.ansicht = v.kitz ? 'kitz' : 'jagd';
+  if (!v[S.ansicht]) S.ansicht = v.kitz || !v.jagd ? 'kitz' : 'jagd';
   for (const t of document.querySelectorAll('.tab')) {
     t.disabled = !v[t.dataset.ansicht];
     t.setAttribute('aria-pressed', String(t.dataset.ansicht === S.ansicht));
@@ -391,7 +396,7 @@ $('#adminmodus').addEventListener('change', async ev => {
     zeigeHinweis('');
   } catch (e) { zeigeHinweis(e.message); }
   const v = verfuegbareAnsichten();
-  if (!v[S.ansicht]) { await wechsleAnsicht(v.kitz ? 'kitz' : 'jagd'); return; }
+  if (!v[S.ansicht] && (v.kitz || v.jagd)) { await wechsleAnsicht(v.kitz ? 'kitz' : 'jagd'); return; }
   await ansichtLaden();
   zeichneAlles();
 });
@@ -514,6 +519,19 @@ $('#panel').addEventListener('click', ev => {
 mondKnopf($('#mondknopf'));
 
 /* ---------- Start ---------- */
+// Hinweis beim Öffnen, wenn die Jagd nach einer Kündigung gesperrt ist
+function zeigeGesperrt() {
+  const dlg = el('dialog', { class: 'feedback', 'aria-label': 'Jagd gesperrt' });
+  dlg.addEventListener('close', () => dlg.remove());
+  const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen' }, '✕');
+  zu.addEventListener('click', () => dlg.close());
+  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, 'Jagd gesperrt'), zu),
+    el('p', {}, `Die Bestellung wurde zum ${new Date(S.jagdGesperrt + 'T12:00:00').toLocaleDateString('de-DE')} gekündigt. Jagd, Kasse und UVV sind gesperrt, die Kitzsuche läuft weiter.`),
+    el('p', { class: 'leer' }, 'Der Revieradmin kann unter „Revier verwalten → Abrechnung“ neu bestellen oder die Daten exportieren.'));
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
 async function start() {
   try {
     await ladeMeins(); await ladeRevier();
@@ -539,8 +557,11 @@ async function start() {
   zeichneAlles();
   if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await ansichtLaden();
   zeichneAlles();
-  uvv.erinnern(() => wechsleAnsicht('uvv'));
-  scheine.erinnern();
+  // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
+  await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
+  if (S.jagdGesperrt) zeigeGesperrt();
+  else uvv.erinnern(() => wechsleAnsicht('uvv'));
+  if (!S.jagdGesperrt) scheine.erinnern();
   if (verfuegbareAnsichten().jagd) {
     jagdzeiten.meldeTermine();
     // Die installierte App bleibt oft offen: beim Zurückkehren erneut nachsehen

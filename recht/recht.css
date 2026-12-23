@@ -1,0 +1,18 @@
+:root{color-scheme:light dark}
+body{margin:0;font:17px/1.6 system-ui,sans-serif;background:light-dark(#fff,#16201a);color:light-dark(#1c2a21,#e8efe9)}
+main{max-width:680px;margin:0 auto;padding:20px 18px 48px}
+h1{font-size:28px;line-height:1.25;margin:12px 0 4px;hyphens:auto;overflow-wrap:anywhere}
+h2{font-size:19px;line-height:1.35;margin:28px 0 8px}
+a{color:light-dark(#1f5c3a,#9bd3ae)}
+.stand{margin:0;font-size:14px;opacity:.7}
+aside{background:light-dark(#eef2ea,#23322a);border-radius:12px;padding:4px 16px;margin:20px 0}
+aside h2{margin-top:12px}
+ul{padding-left:20px}
+li{margin:6px 0}
+nav{margin-top:40px;padding-top:14px;border-top:1px solid light-dark(#d5ddd2,#35453b);font-size:15px}
+.zurueck{margin:0}
+@media print{.zurueck,nav{display:none}}
+form label{display:grid;gap:4px;margin:14px 0;font-size:15px}
+input,select,textarea,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid light-dark(#b9c6b7,#4a5c50);background:light-dark(#fff,#1e2a23);color:inherit}
+button{background:#1e3a29;color:#fff;border:0;font-weight:600;min-height:48px;cursor:pointer}
+.fehler{color:light-dark(#b02a2a,#ff9b9b)}

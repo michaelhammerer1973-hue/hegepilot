@@ -2,6 +2,7 @@
 // Die Datenbank liefert nichts anderes und prüft jede Meldung.
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
+import * as recht from './recht.js';
 import './darstellung.js';
 import './installieren.js';
 import { ortLink } from './kitz.js';
@@ -169,6 +170,7 @@ async function start() {
   const rollen = await api.abfragen('reviere', 'select=id').catch(() => []);
   $('#applink').hidden = !rollen.length;
   await aktualisiere(true);
+  await recht.pruefe();
 }
 
 $('#revier').addEventListener('change', ev => { S.revierId = Number(ev.target.value); S.stand = ''; S.sel = null; passen = true; aktualisiere(true); });

@@ -542,3 +542,11 @@ img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}
 .kitzdank .dankzeile{margin-top:8px}
 .kitzdank .dank{font-size:20px;font-weight:600;margin:18px 0}
 .kitzdank .btn.pri{display:block;width:100%}
+
+/* Rechtliches: Links und Zustimmung */
+.rechtlinks{order:10;margin:0;font-size:12px;line-height:2;text-align:center}
+.rechtlinks a,.zustimm a,.zustimmung a,.einlform a{color:light-dark(#1f5c3a,#9bd3ae)}
+.login-box label.zustimm,label.zustimm{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--ink);margin:4px 0}
+.zustimm input{width:22px;height:22px;flex:none;margin:1px 0 0}
+.zustimmung form{display:grid;gap:12px}
+.zustimmung .btn.textknopf{background:none;border:0;text-decoration:underline;justify-content:center;font-weight:400}

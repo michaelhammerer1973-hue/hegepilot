@@ -1,5 +1,6 @@
 // Einladungen: Link bauen, per WhatsApp verschicken und beim Öffnen einlösen.
 import * as api from './api.js';
+import * as recht from './recht.js';
 
 const ROLLEN = { planer: 'Planer', team: 'Team-Mitglied', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
 
@@ -51,6 +52,8 @@ export async function zeigeEinladung(el, code, fertig) {
     el('p', { class: 'leer' }, rolleText(info))];
   const einloesen = async () => {
     await api.aufrufen('einladung_einloesen', { p_code: code });
+    // Schlägt das Merken fehl, fragt die App beim Start noch einmal
+    await recht.zustimmen('nutzung').catch(() => {});
     verlassen(); await fertig();
   };
   const ausfuehren = async (taste, fn) => {
@@ -58,26 +61,32 @@ export async function zeigeEinladung(el, code, fertig) {
     try { await fn(); } catch (e) { zeige(e.message); taste.disabled = false; }
   };
 
+  const { box: ok, zeile: okZeile } = recht.haken('Ich akzeptiere die ', 'nutzung', 'Nutzungsbedingungen');
+  const datenschutz = el('p', { class: 'leer' }, 'Wie wir mit deinen Daten umgehen, steht in der ', recht.link('datenschutz', 'Datenschutzerklärung'), '.');
+  const ohneHaken = () => (ok.checked ? false : (zeige('Bitte zuerst die Nutzungsbedingungen akzeptieren.'), true));
+
   if (api.eingeloggt()) {
     const ja = el('button', { class: 'btn pri', type: 'button' }, 'Einladung annehmen');
-    ja.addEventListener('click', () => ausfuehren(ja, einloesen));
+    ja.addEventListener('click', () => { if (!ohneHaken()) ausfuehren(ja, einloesen); });
     const anders = el('button', { class: 'btn', type: 'button' }, 'Mit anderem Konto');
     anders.addEventListener('click', () => { api.abmelden(); location.reload(); });
-    box.replaceChildren(...kopf, el('p', { class: 'leer' }, `Angemeldet als ${api.meineEmail()}`), fehler, ja, anders);
+    box.replaceChildren(...kopf, el('p', { class: 'leer' }, `Angemeldet als ${api.meineEmail()}`), okZeile, datenschutz, fehler, ja, anders, recht.linkZeile());
     return;
   }
   const email = el('input', { type: 'email', autocomplete: 'username', required: '' });
   const pass = el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8' });
   const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen und beitreten');
   const habe = el('button', { class: 'btn', type: 'button' }, 'Ich habe schon ein Konto');
-  const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort (mindestens 8 Zeichen)', pass), fehler, neu, habe);
+  const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort (mindestens 8 Zeichen)', pass), okZeile, datenschutz, fehler, neu, habe);
   form.addEventListener('submit', ev => {
     ev.preventDefault();
+    if (ohneHaken()) return;
     ausfuehren(neu, async () => { await api.registrieren(email.value.trim(), pass.value); await einloesen(); });
   });
   habe.addEventListener('click', () => {
     if (!email.value.trim() || !pass.value) return zeige('Bitte E-Mail und Passwort deines Kontos eingeben.');
+    if (ohneHaken()) return;
     ausfuehren(habe, async () => { await api.anmelden(email.value.trim(), pass.value); await einloesen(); });
   });
-  box.replaceChildren(...kopf, form);
+  box.replaceChildren(...kopf, form, recht.linkZeile());
 }
