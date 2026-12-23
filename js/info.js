@@ -59,7 +59,6 @@ export function zeigeInfo(el, sichtbar, aktuell) {
   for (const [schluessel, titel, punkte] of BEREICHE) {
     if (!sichtbar[schluessel]) continue;
     const d = el('details', {}, el('summary', {}, titel), el('dl', {}, ...punkte.flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])));
-    d.open = schluessel === aktuell;
     dlg.append(d);
   }
   dlg.append(el('details', {}, el('summary', {}, 'Sonstiges'), el('dl', {},

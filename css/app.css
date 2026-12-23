@@ -556,3 +556,6 @@ img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}
 .uebergabe form label:not(.zustimm){display:flex;flex-direction:column;gap:4px;align-items:stretch}
 
 .haken.grau{color:light-dark(#8a8a8a,#777)}
+
+/* Meldungen: Abstand zwischen Text und Knopf */
+dialog.feedback > .zeile,dialog.feedback > .acts,dialog.feedback > .btn:last-child{margin-top:16px}
