@@ -257,7 +257,7 @@ export function erzeugeJagd(c) {
     const form = el('form', { class: 'tool' }, el('h3', {}, `Beobachtung – ${einr ? einr.name : ''}`),
       el('p', { class: 'leer' }, 'Nur du kannst deine Beobachtungen sehen.'), text,
       el('div', { class: 'zeile' }, feld('Datum', datum), feld('Ansitz', ansitz)),
-      el('div', { class: 'zeile' }, el('button', { class: 'btn pri', type: 'submit' }, 'Speichern'),
+      el('div', { class: 'zeile' }, el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern'),
         knopf('Abbrechen', () => { J.formular = null; c.neuZeichnen(); })));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
@@ -306,7 +306,7 @@ export function erzeugeJagd(c) {
         el('label', { class: 'chk' }, el('input', { id: 'f-loeschen', type: 'checkbox' }), 'Meldung ganz streichen (zum Beispiel doppelt gemeldet)'));
     }
     form.append(el('div', { class: 'zeile' },
-      el('button', { class: 'btn pri', type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern'),
+      el('button', { class: 'btn pri' + (f.art === 'antrag' ? '' : ' speichern'), type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern'),
       knopf('Abbrechen', () => { J.formular = null; c.neuZeichnen(); })));
     form.addEventListener('submit', ev => { ev.preventDefault(); sendeFormular(); });
     p.append(form);
@@ -452,7 +452,7 @@ export function erzeugeJagd(c) {
       return;
     }
     const t = art(e.typ);
-    const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'klein icon');
+    const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'zux');
     zu.title = 'Schließen'; zu.setAttribute('aria-label', 'Einrichtung schließen');
     // Stecknadel führt per Google Maps zur Einrichtung: in der Datumszeile, sonst unter dem ✕
     const hin = el('a', { class: 'btn symbol', href: hinLink(e), target: '_blank', rel: 'noopener', 'aria-label': `Zu ${e.name} navigieren`, title: 'Navigieren' }, symbol(NADEL));

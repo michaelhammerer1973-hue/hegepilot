@@ -125,7 +125,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       if (V.offen === p.id) {
         const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd, team: w.team }; }, [...p.boegen.keys()][0]);
         karte.append(felder.node, el('p', { class: 'leer' }, '„keine“ bei beiden entfernt die Person aus diesem Bogen.'),
-          knopf('Rechte speichern', () => aktion(() => api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() }), 'Rechte gespeichert.'), 'pri'));
+          knopf('Rechte speichern', () => aktion(() => api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() }), 'Rechte gespeichert.'), 'pri speichern'));
       }
       const jagdBoegen = meineBoegen().filter(b => (p.boegen.get(b.id) || {}).jagd).map(b => b.id);
       if (jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
@@ -217,7 +217,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       knopf('Speichern', () => aktion(async () => {
         if (!name.value.trim()) throw new Error('Bitte den Namen eingeben.');
         await geprueft(api.aendern('landwirte', `id=eq.${l.id}`, { name: name.value.trim(), handy: handyNummer(handy.value) }));
-      }, 'Gespeichert.'), 'klein'));
+      }, 'Gespeichert.'), 'klein speichern'));
 
     karte.append(el('b', {}, 'Ansicht für den Landwirt'));
     for (const k of konten) {
@@ -268,7 +268,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
               await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: polygon(punkte) }] } }));
               ende(); await neuLaden(true);
             } catch (e) { meldung.textContent = e.message; }
-          }, 'pri')));
+          }, 'pri speichern')));
       },
     });
   }
@@ -283,7 +283,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie }));
       }, 'Grenze aus der Datei übernommen.'));
       const karte = el('div', { class: 'msg' },
-        el('div', { class: 'vzeile' }, name, farbe, knopf('Speichern', () => aktion(() => geprueft(api.aendern('boegen', `id=eq.${b.id}`, { name: name.value.trim(), farbe: farbe.value })), 'Gespeichert.'), 'klein')),
+        el('div', { class: 'vzeile' }, name, farbe, knopf('Speichern', () => aktion(() => geprueft(api.aendern('boegen', `id=eq.${b.id}`, { name: name.value.trim(), farbe: farbe.value })), 'Gespeichert.'), 'klein speichern')),
         el('p', { class: 'leer' }, b.geometrie.features && b.geometrie.features.length ? 'Grenze vorhanden.' : 'Noch keine Grenze.'),
         el('div', { class: 'acts' }, knopf(ecken(b.geometrie) ? 'Grenze ändern' : 'Grenze zeichnen', () => zeichneGrenze(b), 'klein')),
         feld('oder Grenze aus KML-Datei', kml),
@@ -293,7 +293,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         const tf = el('input', { type: 'color', value: t ? t.farbe : b.farbe, 'aria-label': 'Teamfarbe' });
         const zeile = el('div', { class: 'vzeile' }, tn, tf);
         if (t) {
-          zeile.append(knopf('Speichern', () => aktion(() => geprueft(api.aendern('teams', `id=eq.${t.id}`, { name: tn.value.trim(), farbe: tf.value })), 'Gespeichert.'), 'klein'));
+          zeile.append(knopf('Speichern', () => aktion(() => geprueft(api.aendern('teams', `id=eq.${t.id}`, { name: tn.value.trim(), farbe: tf.value })), 'Gespeichert.'), 'klein speichern'));
           const weg = knopf('✕', () => { if (confirm(`Team ${t.name} löschen?`)) aktion(() => geprueft(api.loeschen('teams', `id=eq.${t.id}`)).catch(e => {
             throw e.code === '23503' ? new Error('Das Team hat noch Mitglieder oder Einsätze und kann nicht gelöscht werden.') : e; }), 'Team gelöscht.'); }, 'klein icon');
           weg.setAttribute('aria-label', 'Team löschen'); zeile.append(weg);
@@ -333,7 +333,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const inhalt = el('div', { class: 'vinhalt' });
     ({ mitglieder, einladen, landwirte, fotos, boegen })[V.reiter](inhalt);
     const oben = dialog.scrollTop;
-    dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), knopf('Schließen', () => dialog.close(), 'klein')), leiste);
+    const zux = knopf('✕', () => dialog.close(), 'zux'); zux.setAttribute('aria-label', 'Schließen');
+    dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), zux), leiste);
     if (S.reviere.length > 1) {
       const revier = wahl(S.reviere.map(r => [r.id, r.name]), S.revierId);
       revier.addEventListener('change', async () => { dialog.close(); await wechsleRevier(Number(revier.value)); });

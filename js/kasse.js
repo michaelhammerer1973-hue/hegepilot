@@ -70,7 +70,7 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
     if (art === 'antrag') form.append(el('p', { class: 'leer' }, 'Du kannst die Buchung nicht selbst ändern. Der Admin des Revierbogens prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
     form.append(feld('Art', artWahl), feld('Betrag in Euro', betrag), feld('Wofür', wofuer), feld('Gegenüber (freiwillig)', gegen), feld('Datum', datum));
     if (art === 'antrag') form.append(feld('Bemerkung für den Admin', bem), el('label', { class: 'chk' }, streichen, 'Buchung ganz streichen (zum Beispiel doppelt erfasst)'));
-    form.append(info, el('div', { class: 'acts' }, el('button', { class: 'btn pri', type: 'submit' }, art === 'antrag' ? 'Antrag senden' : 'Speichern'), knopf('Abbrechen', () => dialog.close())));
+    form.append(info, el('div', { class: 'acts' }, el('button', { class: 'btn pri' + (art === 'antrag' ? '' : ' speichern'), type: 'submit' }, art === 'antrag' ? 'Antrag senden' : 'Speichern'), knopf('Abbrechen', () => dialog.close())));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       const zahl = Math.round(parseFloat(betrag.value.replace(/\./g, '').replace(',', '.')) * 100) / 100;

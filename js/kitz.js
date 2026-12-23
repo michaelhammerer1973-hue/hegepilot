@@ -327,7 +327,7 @@ export function erzeugeKitz(c) {
     }
     const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
     if (markiert) {
-      const weg = knopf('✕', () => { K.zeige = null; c.neuZeichnen(); }, 'klein icon');
+      const weg = knopf('✕', () => { K.zeige = null; c.neuZeichnen(); }, 'zux');
       weg.setAttribute('aria-label', 'Markierung aufheben');
       leiste.append(el('div', { class: 'marke' }, el('i', { class: 'sw', style: `background:${MARKE}` }), el('span', {}, darfPlanen() && !K.modus ? `${markiert.name} · antippen plant ein` : markiert.name), weg));
     }
@@ -407,7 +407,7 @@ export function erzeugeKitz(c) {
     const plan = K.plan.get(f.id), team = plan && S.teams.find(t => t.id === plan.team_id);
     const landwirt = S.landwirte.find(l => l.id === f.landwirt_id);
     const kitze = kitzeAuf(f);
-    const zu = knopf('✕', () => { K.sel = null; c.neuZeichnen(); }, 'klein icon');
+    const zu = knopf('✕', () => { K.sel = null; c.neuZeichnen(); }, 'zux');
     zu.setAttribute('aria-label', 'Fläche schließen');
     const kopf = el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
       el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu);

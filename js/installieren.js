@@ -28,7 +28,7 @@ function zeigeLeiste() {
   text.append(neu('b', '', 'App installieren'), neu('span', '', angebot
     ? 'Ein Tipp, ohne App-Store'
     : 'In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“'));
-  const zu = neu('button', 'installzu', '✕');
+  const zu = neu('button', 'installzu zux', '✕');
   zu.type = 'button'; zu.setAttribute('aria-label', 'Hinweis schließen');
   zu.addEventListener('click', () => { localStorage.setItem(SCHLUESSEL, '1'); weg(); });
   leiste.append(bild, text);

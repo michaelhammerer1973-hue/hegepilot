@@ -169,7 +169,7 @@ function formular(e, bereich, ort, betreiber) {
     feld('hinweis', 'Hinweistext', e && e.hinweis, 'textarea'), feld('quelle', 'Quelle', (e && e.quelle) || QUELLE),
     feld('gueltig_ab', 'gültig ab', heute(), 'date'), feld('gueltig_bis', 'gültig bis (leer = unbefristet)', e && e.gueltig_bis, 'date'),
     fehler,
-    el('div', { class: 'zeile' }, el('button', { class: 'btn pri', type: 'submit' }, 'Speichern'), knopf('Abbrechen', () => dlg.close()),
+    el('div', { class: 'zeile' }, el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern'), knopf('Abbrechen', () => dlg.close()),
       ...(e ? [knopf('Eintrag beenden', () => { if (!confirm(`„${e.wildart}“ ab heute nicht mehr anzeigen?`)) return; dlg.close(); aendern(bereich, ort, betreiber, () => api.aufrufen('jagdzeit_beenden', { p_id: e.id }), 'Eintrag beendet.'); }, 'gefahr')] : [])));
   form.addEventListener('submit', ev => {
     ev.preventDefault();

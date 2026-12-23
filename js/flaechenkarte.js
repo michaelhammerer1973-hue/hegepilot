@@ -83,9 +83,9 @@ export async function zeichneFlaechenkarte({ titel, unter, flaechen, orte }) {
 let dialog = null;
 export async function karteZeigen(el, daten, dateiname) {
   if (!dialog) { dialog = el('dialog', { class: 'feedback foto' }); document.body.append(dialog); }
-  const zu = el('button', { class: 'btn', type: 'button' }, 'Schließen'); zu.addEventListener('click', () => dialog.close());
-  const kopf = () => el('h2', {}, 'Flächenkarte');
-  dialog.replaceChildren(kopf(), el('p', { class: 'meldung', role: 'status' }, 'Karte wird erstellt …'), el('div', { class: 'acts' }, zu));
+  const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen', title: 'Schließen' }, '✕'); zu.addEventListener('click', () => dialog.close());
+  const kopf = () => el('div', { class: 'vkopf' }, el('h2', {}, 'Flächenkarte'), zu);
+  dialog.replaceChildren(kopf(), el('p', { class: 'meldung', role: 'status' }, 'Karte wird erstellt …'));
   dialog.showModal();
   try {
     const blob = await zeichneFlaechenkarte(daten);
@@ -100,7 +100,7 @@ export async function karteZeigen(el, daten, dateiname) {
       acts.append(teilen);
       info.textContent = 'Im Teilen-Menü WhatsApp und den Landwirt wählen.';
     } else info.textContent = 'Auf diesem Gerät bitte das Bild speichern und in WhatsApp als Foto anhängen.';
-    acts.append(el('a', { class: 'btn', href: url, download: dateiname }, 'Bild speichern'), zu);
+    acts.append(el('a', { class: 'btn speichern', href: url, download: dateiname, title: 'Bild speichern' }, 'Bild speichern'));
     dialog.replaceChildren(kopf(), el('img', { src: url, alt: 'Flächenkarte', class: 'abschussfoto' }), info, acts);
-  } catch (e) { dialog.replaceChildren(kopf(), el('p', { class: 'meldung' }, e.message), el('div', { class: 'acts' }, zu)); }
+  } catch (e) { dialog.replaceChildren(kopf(), el('p', { class: 'meldung' }, e.message)); }
 }

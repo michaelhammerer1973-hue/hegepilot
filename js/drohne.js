@@ -84,7 +84,7 @@ export function oeffneExport(el, { gruppen, landwirtName, datum }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     status.textContent = `Heruntergeladen: ${name}`;
   };
-  dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Flächen für die Drohne'), knopf('✕', () => dlg.close(), 'klein icon')));
+  dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Flächen für die Drohne'), knopf('✕', () => dlg.close(), 'zux')));
   for (const g of gruppen) {
     const liste = dateien(g.flaechen, landwirtName);
     const b = knopf(`${g.titel} (${g.flaechen.length})`, () => {

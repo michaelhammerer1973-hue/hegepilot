@@ -17,7 +17,7 @@ export function erzeugeFeedback({ S, el, adminModus, ansichtName }) {
     const text = el('textarea', { rows: 5, maxlength: 1500, placeholder: 'Was fällt dir auf? Was fehlt, was ist umständlich?', 'aria-label': 'Rückmeldung' });
     const info = el('p', { class: 'meldung', role: 'status' }, meldung);
     const senden = el('button', { class: 'btn pri', type: 'button' }, 'Per WhatsApp senden');
-    const zu = el('button', { class: 'btn', type: 'button' }, 'Schließen');
+    const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen', title: 'Schließen' }, '✕');
     zu.addEventListener('click', () => dialog.close());
     senden.addEventListener('click', () => {
       const t = text.value.trim();
@@ -28,9 +28,9 @@ export function erzeugeFeedback({ S, el, adminModus, ansichtName }) {
       api.einfuegen('feedback', { revier_id: S.revierId, name: S.benutzer.name, text: t, seite: `${ansichtName()}, ${window.innerWidth} px` }).catch(() => {});
       text.value = ''; info.textContent = 'WhatsApp wurde geöffnet. Bitte dort noch auf „Senden“ tippen.';
     });
-    dialog.append(el('h2', { id: 'fbtitel' }, 'Feedback'),
+    dialog.append(el('div', { class: 'vkopf' }, el('h2', { id: 'fbtitel' }, 'Feedback'), zu),
       el('p', { class: 'leer' }, `Die Nachricht geht als WhatsApp von dir an den Betreiber. Absender „${S.benutzer.name}“ und Revier „${revierName()}“ stehen im Text.`),
-      text, info, el('div', { class: 'acts' }, senden, zu));
+      text, info, el('div', { class: 'acts' }, senden));
     if (!nummer) dialog.append(el('p', { class: 'leer' }, 'Es ist noch keine Nummer hinterlegt. In WhatsApp wählst du den Empfänger selbst.'));
 
     // Der Admin sieht zusätzlich die gespeicherten Kopien

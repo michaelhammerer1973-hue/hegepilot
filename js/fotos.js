@@ -25,12 +25,13 @@ export async function fotoSpeichern(datei) {
 let dialog = null;
 export async function fotoZeigen(pfad, el, titel = 'Foto') {
   if (!dialog) { dialog = el('dialog', { class: 'feedback foto' }); document.body.append(dialog); }
-  dialog.replaceChildren(el('h2', {}, titel), el('p', { class: 'meldung', role: 'status' }, 'Wird geladen …'));
-  const zu = el('button', { class: 'btn', type: 'button' }, 'Schließen'); zu.addEventListener('click', () => dialog.close());
+  const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen', title: 'Schließen' }, '✕'); zu.addEventListener('click', () => dialog.close());
+  const kopf = () => el('div', { class: 'vkopf' }, el('h2', {}, titel), zu);
+  dialog.replaceChildren(kopf(), el('p', { class: 'meldung', role: 'status' }, 'Wird geladen …'));
   dialog.showModal();
   try {
     const url = URL.createObjectURL(await api.fotoLaden(pfad));
-    dialog.replaceChildren(el('h2', {}, titel), el('img', { src: url, alt: titel, class: 'abschussfoto' }), el('div', { class: 'acts' }, zu));
+    dialog.replaceChildren(kopf(), el('img', { src: url, alt: titel, class: 'abschussfoto' }));
     dialog.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
-  } catch (e) { dialog.replaceChildren(el('h2', {}, titel), el('p', { class: 'meldung' }, e.message), el('div', { class: 'acts' }, zu)); }
+  } catch (e) { dialog.replaceChildren(kopf(), el('p', { class: 'meldung' }, e.message)); }
 }

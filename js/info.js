@@ -28,7 +28,7 @@ const BEREICHE = [
     ['Jagduhr', 'Knopf über der Karte: Sonne, Mond, Nachtzeit, „Heute frei“.'],
     ['Knöpfe', 'Unten links die Kartenart, unten rechts anlegen und bearbeiten (Planer).'],
     ['Abschuss ändern', 'Unter „Meine“ eine Änderung beantragen, der Planer entscheidet.'],
-    ['Jagdschein', 'Benutzer-Symbol → „Jagdschein“: fotografieren oder hochladen und „gültig bis“ angeben. Nur nötig bei unentgeltlichem Begehungsschein; ohne ihn gibt es keinen. Den Haken setzt der Admin Revierbogen unter „Revier verwalten → Mitglieder“.'],
+    ['Jagdschein', 'Benutzer-Symbol → „Jagdschein“: Deckblatt, Blatt mit Foto und (falls vorhanden) Verlängerungsblatt fotografieren, „gültig bis“ angeben. Jeder mit Jagd-Rolle; vier Wochen vor Ablauf kommt eine Erinnerung. Ohne gültigen Jagdschein kein Begehungsschein. Der Admin Revierbogen erfährt in der App von neuen Jagdscheinen (bei unentgeltlichen Begehungsscheinen).'],
     ['Begehungsschein', 'Im Original mitführen. Der Admin Revierbogen trägt unter „Revier verwalten → Mitglieder“ ein, bis wann er gilt. Vier Wochen vor Ablauf kommt eine Erinnerung.'],
   ]],
   ['jagdzeiten', 'Jagdzeiten', [
@@ -51,7 +51,7 @@ const BEREICHE = [
 export function zeigeInfo(el, sichtbar, aktuell) {
   const dlg = el('dialog', { class: 'feedback infofenster', 'aria-label': 'Info' });
   dlg.addEventListener('close', () => dlg.remove());
-  const zu = el('button', { type: 'button', class: 'btn klein icon', 'aria-label': 'Schließen' }, '✕');
+  const zu = el('button', { type: 'button', class: 'btn zux', 'aria-label': 'Schließen' }, '✕');
   zu.addEventListener('click', () => dlg.close());
   dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'So geht’s'), zu));
   for (const [schluessel, titel, punkte] of BEREICHE) {

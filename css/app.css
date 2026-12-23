@@ -456,7 +456,6 @@ body.jzansicht .inhalt{display:none}
 .infofenster{max-height:90dvh}.infofenster summary{min-height:44px;display:flex;align-items:center;font-weight:700;font-size:15px;border-top:1px solid var(--line);cursor:pointer}
 .infofenster dl{margin:0 0 10px;font-size:15px}.infofenster dt{font-weight:700;margin-top:8px}.infofenster dd{margin:0}
 .jz-wann{font-weight:700;margin:8px 0 2px}
-.juhr-kopf .zu-x:focus{outline:3px solid var(--gelb);outline-offset:2px}
 @media (max-width:700px){.leaflet-bottom.leaflet-left .kwahl{margin-bottom:42px}}
 .kexport .btn{background:var(--card);color:var(--ink);min-width:44px;min-height:44px;justify-content:center;box-shadow:0 1px 5px #0006}
 .feedback .btn.breit{width:100%;justify-content:center;margin:4px 0}
@@ -524,3 +523,13 @@ body.jzansicht .inhalt{display:none}
 .kopfknoepfe{display:grid;gap:8px;justify-items:end}.kopfknoepfe .btn{box-sizing:border-box;width:46px;height:46px;min-width:46px;padding:0;justify-content:center}
 .fotozeile{display:grid;grid-template-columns:1fr 64px 64px;align-items:center;min-height:44px;gap:4px}.fotozeile label{display:flex;justify-content:center;align-items:center;min-height:44px}.fotozeile input{width:22px;height:22px;min-height:0}.fotozeile b:nth-child(n+2){text-align:center}.msg.fotoliste{gap:0}
 #panel .datumzeile>a.btn{box-sizing:border-box;width:46px;height:46px;min-width:46px;padding:0;justify-content:center;margin-left:auto}
+/* Ein Schließen-Knopf für die ganze App: ✕ mit orangem Rahmen */
+.btn.zux,.installzu.zux{box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;min-width:46px;min-height:46px;padding:0;border:3px solid var(--gelb);border-radius:10px;font-size:20px;line-height:1}
+.btn.zux:focus,.btn.zux:focus-visible{outline:none}
+.btn.zux:focus-visible{background:color-mix(in srgb,var(--gelb) 22%,transparent)}
+dialog.feedback .vkopf,dialog .windkopf{gap:10px;margin-bottom:10px}
+dialog.feedback .vkopf h2,dialog .vkopf h3,dialog .windkopf h3{margin:0;min-width:0}
+/* Speichern überall als Diskette; der Text bleibt für Vorlesehilfen erhalten */
+.btn.speichern{font-size:0;display:inline-flex;align-items:center;justify-content:center;width:56px;min-width:56px;min-height:44px;flex:none}
+.btn.speichern::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3Cpath d='M7 3v5h8V3M7 21v-7h10v7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3Cpath d='M7 3v5h8V3M7 21v-7h10v7'/%3E%3C/svg%3E") center/contain no-repeat}
+img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}

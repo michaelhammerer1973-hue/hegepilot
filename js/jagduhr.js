@@ -136,7 +136,7 @@ export function oeffnen(ort, revierId) {
       ...zeile('Nächster Vollmond', zeitpunkt(astro.naechsterVollmond(stichzeit))),
       ...zeile('Nächster Neumond', zeitpunkt(astro.naechsterNeumond(stichzeit))));
     // Beim Öffnen ist das ✕ markiert, nicht das Datum
-    const schliessen = knopf('✕', () => dlg.close(), 'klein icon zu-x');
+    const schliessen = knopf('✕', () => dlg.close(), 'zux');
     schliessen.setAttribute('aria-label', 'Schließen'); schliessen.setAttribute('autofocus', '');
     inhalt.replaceChildren(
       el('div', { class: 'juhr-kopf' }, knopf('‹', () => { datum = astro.plusTage(datum, -1); zeichne(); }, 'klein icon'), feld,

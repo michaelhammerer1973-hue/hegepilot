@@ -85,13 +85,13 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
       return [datum(p.geprueft_am), e ? `${e.typ} ${e.name}` : p.einrichtung_name || '(entfernt)', ERGEBNIS[p.ergebnis], p.bemerkung || '', p.pruefer_name];
     }) });
 
+  const zux = fn => { const b = knopf('✕', fn, 'zux'); b.setAttribute('aria-label', 'Schließen'); return b; };
   function anleitung() {
     const dlg = el('dialog', { class: 'feedback uvvinfo', 'aria-labelledby': 'uvvinfo' });
     dlg.addEventListener('close', () => dlg.remove());
-    dlg.append(el('h3', { id: 'uvvinfo' }, 'So wird geprüft'), el('p', {}, 'Einmal im Jahr, am besten Februar/März. Jeden Sitz einzeln.'),
+    dlg.append(el('div', { class: 'vkopf' }, el('h3', { id: 'uvvinfo' }, 'So wird geprüft'), zux(() => dlg.close())), el('p', {}, 'Einmal im Jahr, am besten Februar/März. Jeden Sitz einzeln.'),
       el('ol', {}, ...ANLEITUNG.map(([t, x]) => el('li', {}, el('b', {}, t + ': '), x))),
-      el('p', { class: 'leer' }, 'Maße sind Richtwerte, maßgeblich ist die aktuelle SVLFG-Broschüre B12.'),
-      el('div', { class: 'acts' }, knopf('Schließen', () => dlg.close(), 'pri')));
+      el('p', { class: 'leer' }, 'Maße sind Richtwerte, maßgeblich ist die aktuelle SVLFG-Broschüre B12.'));
     document.body.append(dlg);
     dlg.showModal();
   }

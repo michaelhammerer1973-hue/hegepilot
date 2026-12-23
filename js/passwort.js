@@ -46,7 +46,7 @@ export function zeigeNeuesPasswort(el, link, fertig) {
   const feld = () => el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8' });
   const eins = feld(), zwei = feld();
   const fehler = el('p', { class: 'fehler', role: 'alert' }); fehler.hidden = true;
-  const taste = el('button', { class: 'btn pri', type: 'submit' }, 'Passwort speichern');
+  const taste = el('button', { class: 'btn pri speichern', type: 'submit', title: 'Passwort speichern' }, 'Passwort speichern');
   const form = el('form', { class: 'einlform' }, el('label', {}, 'Neues Passwort (mindestens 8 Zeichen)', eins), el('label', {}, 'Passwort wiederholen', zwei), fehler, taste);
   form.addEventListener('submit', async ev => {
     ev.preventDefault();

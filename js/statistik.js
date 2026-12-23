@@ -68,10 +68,10 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
     jahrWahl.value = Z.jahr;
     const neu = () => { Z.bogen = Number(bogenWahl.value) || null; Z.jahr = Number(jahrWahl.value); zeichne(); };
     bogenWahl.addEventListener('change', neu); jahrWahl.addEventListener('change', neu);
-    const zu = el('button', { class: 'btn', type: 'button' }, 'Schließen'); zu.addEventListener('click', () => dialog.close());
-    dialog.append(el('h2', { id: 'sttitel' }, 'Statistik'), el('div', { class: 'acts zwei' }, bogenWahl, jahrWahl), el('p', { class: 'meldung', role: 'status' }, 'Wird geladen …'));
+    const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen', title: 'Schließen' }, '✕'); zu.addEventListener('click', () => dialog.close());
+    dialog.append(el('div', { class: 'vkopf' }, el('h2', { id: 'sttitel' }, 'Statistik'), zu), el('div', { class: 'acts zwei' }, bogenWahl, jahrWahl), el('p', { class: 'meldung', role: 'status' }, 'Wird geladen …'));
     let r;
-    try { r = rechne(await daten()); } catch (e) { dialog.querySelector('.meldung').textContent = e.message; dialog.append(el('div', { class: 'acts' }, zu)); return; }
+    try { r = rechne(await daten()); } catch (e) { dialog.querySelector('.meldung').textContent = e.message; return; }
     dialog.querySelector('.meldung').remove();
 
     const kpi = (wert, text) => el('div', { class: 'kpi' }, el('b', {}, wert), el('span', {}, text));
@@ -93,7 +93,7 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
       ...(r.wild.length ? ['Strecke:', ...r.wild.map(([w, n]) => `  ${w}: ${n}`)] : [])].filter(Boolean);
     const kopieren = el('button', { class: 'btn pri', type: 'button' }, 'Bilanz kopieren');
     kopieren.addEventListener('click', async () => { try { await navigator.clipboard.writeText(zeilen.join('\n')); kopieren.textContent = 'Kopiert'; } catch { kopieren.textContent = 'Kopieren nicht möglich'; } });
-    dialog.append(el('div', { class: 'acts' }, kopieren, zu));
+    dialog.append(el('div', { class: 'acts' }, kopieren));
   }
 
   return { darf, oeffnen: async () => { if (!darf()) return; dialog.showModal(); await zeichne(); } };

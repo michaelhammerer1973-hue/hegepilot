@@ -36,7 +36,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
       neu.hidden = !!wahl.value;
       wahl.addEventListener('change', () => { neu.hidden = !!wahl.value; });
       const meldung = el('p', { class: 'meldung', role: 'status' });
-      const speichern = el('button', { class: 'btn pri', type: 'submit' }, 'Speichern');
+      const speichern = el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern');
       const ecke = el('button', { class: 'btn', type: 'button' }, 'Ecken ändern');
       ecke.addEventListener('click', zurueck);
       const form = el('form', { class: 'tool' },

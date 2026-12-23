@@ -90,7 +90,7 @@ export function weg() {
 function uebersicht() {
   const dlg = el('dialog', { class: 'feedback winduebersicht', 'aria-label': 'Wind in den nächsten Stunden' });
   dlg.addEventListener('close', () => dlg.remove());
-  const zu = el('button', { type: 'button', class: 'btn klein icon', 'aria-label': 'Schließen' }, '✕');
+  const zu = el('button', { type: 'button', class: 'btn zux', 'aria-label': 'Schließen' }, '✕');
   zu.addEventListener('click', () => dlg.close());
   dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Wind'), zu));
 
