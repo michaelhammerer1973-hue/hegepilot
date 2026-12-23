@@ -70,12 +70,15 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const chef = el('input', { type: 'checkbox' });
     const rest = el('div', { class: 'setzblock' });
     let kitz, jagd;
-    const chefZeile = el('label', { class: 'haken' }, chef, ' Admin Revierbogen (alle Rechte im Bogen)');
+    const chefZeile = el('label', { class: 'haken' }, chef, ' Bogen-Admin (alle Rechte im Bogen)');
+    // Immer sichtbar; ohne das Recht ausgegraut und mit Hinweis, warum
+    chef.disabled = !admin();
+    if (chef.disabled) chefZeile.classList.add('grau');
     function fuellen() {
       const id = Number(bogen.value), w = vorbelegt(id);
       chef.checked = w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin';
       kitz = wahl([['', 'keine'], ['planer', 'Planer'], ['team', 'Team-Mitglied']], w.kitz === 'team' ? 'team' : w.kitz === 'planer' ? 'planer' : '');
-      jagd = wahl([['', 'keine'], ['jaeger', 'Jäger'], ['planer', 'Planer']], w.jagd === 'bogenadmin' ? '' : w.jagd || '');
+      jagd = wahl([['', 'keine'], ['planer', 'Planer'], ['jaeger', 'Jäger']], w.jagd === 'bogenadmin' ? '' : w.jagd || '');
       rest.replaceChildren(feld('Kitzsuche', kitz), feld('Jagd', jagd));
       rest.hidden = chef.checked;
     }
@@ -83,7 +86,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     chef.addEventListener('change', () => { rest.hidden = chef.checked; });
     fuellen();
     const node = el('div', { class: 'setzblock' }, feld('Revierbogen', bogen));
-    if (admin()) node.append(chefZeile);
+    node.append(chefZeile);
+    if (!admin()) node.append(el('p', { class: 'leer' }, revierAdmin()
+      ? 'Für Bogen-Admin zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
+      : 'Bogen-Admins ernennt nur der Revieradmin.'));
     node.append(rest);
     return {
       node,
@@ -159,7 +165,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
 
   /* ---------- Einladen ---------- */
   function einladen(ziel) {
-    if (!meineBoegen().length) return ziel.append(el('p', { class: 'leer' }, 'Lege zuerst unter „Bögen“ einen Revierbogen an.'));
+    if (!meineBoegen().length) return ziel.append(el('p', { class: 'leer' }, revierAdmin() && !admin()
+      ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
+      : 'Lege zuerst unter „Bögen“ einen Revierbogen an.'));
     if (V.link) ziel.append(linkKasten(el, V.link));
     const name = el('input', { type: 'text', maxlength: 80, required: '' }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const felder = rechteFelder();
@@ -335,24 +343,24 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   /* ---------- Abrechnung: Bestellung, Anschrift, Datenexport (nur Revieradmin) ---------- */
-  // Abrechnung an ein anderes Mitglied übergeben; gültig erst, wenn es annimmt
+  // Vertrag auf ein anderes Mitglied übertragen; gültig erst, wenn es annimmt
   function uebergeben(ziel, s) {
     if (!s || s.gekuendigt_zum) return;
-    ziel.append(el('h3', {}, 'Abrechnung übergeben'));
+    ziel.append(el('h3', {}, 'Vertrag auf neuen Admin übertragen'));
     if (V.uebergabe) {
       return ziel.append(el('p', {}, `Wartet auf ${V.uebergabe.an_name}. Bis zur Annahme bleibt alles bei dir.`),
         knopf('Zurückziehen', () => aktion(() => api.aufrufen('uebergabe_zurueckziehen', { p_revier: S.revierId }), 'Anfrage zurückgezogen.'), 'klein'));
     }
-    if (!admin()) return ziel.append(el('p', { class: 'leer' }, 'Zum Übergeben zuerst den Schalter „Revieradmin“ einschalten.'));
+    if (!admin()) return ziel.append(el('p', { class: 'leer' }, 'Zum Übertragen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'));
     const personen = [...new Map(V.mitglieder.filter(z => z.benutzer_id !== api.meineId()).map(z => [z.benutzer_id, z.name])).entries()];
-    if (!personen.length) return ziel.append(el('p', { class: 'leer' }, 'Lade zuerst unter „Einladen“ die Person ein, die übernehmen soll.'));
+    if (!personen.length) return ziel.append(el('p', { class: 'leer' }, 'Lade zuerst unter „Einladen“ die Person ein, die den Vertrag übernehmen soll.'));
     const wahl = el('select', {}, el('option', { value: '' }, 'Bitte wählen'), ...personen.map(([id, name]) => el('option', { value: id }, name)));
     const abgeben = el('input', { type: 'checkbox' });
     ziel.append(el('div', { class: 'tool' }, feld('An', wahl), el('label', { class: 'haken' }, abgeben, ' Danach meine Revieradmin-Rechte abgeben'),
-      knopf('Abrechnung übergeben', () => {
+      knopf('Vertrag übertragen', () => {
         if (!wahl.value) return;
         const name = wahl.selectedOptions[0].textContent;
-        if (!confirm(`${name} fragen, ob die Abrechnung übernommen wird?`)) return;
+        if (!confirm(`${name} fragen, ob der Vertrag übernommen wird?`)) return;
         aktion(() => api.aufrufen('uebergabe_anfragen', { p_revier: S.revierId, p_an: wahl.value, p_abgeben: abgeben.checked }), `Anfrage an ${name} gesendet. Sie erscheint beim Öffnen der App.`);
       })));
   }
@@ -389,8 +397,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       }, 'gefahr'));
     }
     uebergeben(ziel, s);
-    ziel.append(el('h3', {}, 'Daten des Reviers'), el('p', { class: 'leer' }, 'Alle Tabellen des Reviers als ZIP-Datei, ohne Fotos und persönliche Beobachtungen.'));
-    if (!admin()) ziel.append(el('p', { class: 'leer' }, 'Für den Export zuerst den Schalter „Revieradmin“ einschalten.'));
+    ziel.append(el('h3', {}, 'Export Revierdaten'), el('p', { class: 'leer' }, 'Alle Tabellen des Reviers als ZIP-Datei, ohne Fotos und persönliche Beobachtungen.'));
+    if (!admin()) ziel.append(el('p', { class: 'leer' }, 'Für den Export zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'));
     else ziel.append(knopf('Daten exportieren', ev => {
       ev.currentTarget.disabled = true;
       aktion(() => abr.revierExport(S.revierId, revierName()), 'Export gespeichert.');

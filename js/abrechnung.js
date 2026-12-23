@@ -92,7 +92,7 @@ export async function uebergabeFragen(el) {
   const u = offen[0];
   if (!u || document.querySelector('dialog.uebergabe[open]')) return;
   return new Promise(fertig => {
-    const dlg = el('dialog', { class: 'feedback zustimmung uebergabe', 'aria-label': 'Abrechnung übernehmen' });
+    const dlg = el('dialog', { class: 'feedback zustimmung uebergabe', 'aria-label': 'Vertrag übernehmen' });
     dlg.addEventListener('close', () => { dlg.remove(); fertig(); });
     const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Später' }, '✕');
     zu.addEventListener('click', () => dlg.close());
@@ -102,10 +102,14 @@ export async function uebergabeFragen(el) {
     const f = u.kostenlos ? {} : { name: eingabe('name'), strasse: eingabe('street-address'), plz: eingabe('postal-code', 'text', 10), ort: eingabe('address-level2'), email: eingabe('email', 'email', 160) };
     if (f.email) f.email.value = api.meineEmail() || '';
     const ok = el('input', { type: 'checkbox' }); ok.required = true;
+    // Die Jahresrechnung wird nicht geteilt: das muss der Nachfolger ausdrücklich bestätigen
+    const jahr = new Date().getFullYear();
+    const ganz = el('input', { type: 'checkbox' }); ganz.required = true;
     const ablehnen = el('button', { class: 'btn', type: 'button' }, 'Ablehnen');
     const annehmen = el('button', { class: 'btn pri', type: 'submit' }, u.kostenlos ? 'Übernehmen' : 'Zahlungspflichtig übernehmen');
     const form = el('form', { class: 'tool' },
       ...(u.kostenlos ? [] : [el('p', {}, PREISTEXT), feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email)]),
+      ...(u.kostenlos ? [] : [el('label', { class: 'zustimm' }, ganz, el('span', {}, `Ich übernehme die Abrechnung für das gesamte Jahr ${jahr}, auch für die Monate vor der Übertragung. Abgerechnet wird am 31.12.${jahr}.`))]),
       el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich stimme den ', recht.link('nutzung', 'Nutzungsbedingungen'), ' und dem ', recht.link('avv', 'Vertrag zur Auftragsverarbeitung'), ' zu und habe die ', recht.link('widerruf', 'Widerrufsbelehrung'), ' gelesen.')),
       fehler, el('div', { class: 'acts' }, annehmen, ablehnen));
     const tun = async aufgabe => {
@@ -115,13 +119,13 @@ export async function uebergabeFragen(el) {
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       tun(async () => {
-        await api.aufrufen('uebergabe_annehmen', { p_id: u.id, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), preisstand: PREISSTAND } });
+        await api.aufrufen('uebergabe_annehmen', { p_id: u.id, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), preisstand: PREISSTAND, ganzes_jahr: u.kostenlos ? null : jahr } });
         await recht.zustimmen('avv', u.revier_id).catch(() => {});  // sonst fragt die App beim nächsten Öffnen
       });
     });
     ablehnen.addEventListener('click', () => { if (confirm('Die Übernahme ablehnen?')) tun(() => api.aufrufen('uebergabe_ablehnen', { p_id: u.id })); });
-    dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, `${u.revier}: Abrechnung übernehmen`), zu),
-      el('p', {}, `${u.von_name} möchte dir die Abrechnung übergeben. Du wirst Revieradmin${u.abgeben ? ` und ersetzt ${u.von_name}` : ''}.`), form);
+    dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, `${u.revier}: Vertrag übernehmen`), zu),
+      el('p', {}, `${u.von_name} möchte den Vertrag auf dich übertragen. Du wirst Revieradmin${u.abgeben ? ` und ersetzt ${u.von_name}` : ''}.`), form);
     document.body.append(dlg);
     dlg.showModal();
   });

@@ -554,3 +554,5 @@ img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}
 .usrabo{margin:0;padding:6px 10px;border-radius:8px;font-weight:600;text-align:center;background:light-dark(#fff4d6,#4a3d12)}
 
 .uebergabe form label:not(.zustimm){display:flex;flex-direction:column;gap:4px;align-items:stretch}
+
+.haken.grau{color:light-dark(#8a8a8a,#777)}
