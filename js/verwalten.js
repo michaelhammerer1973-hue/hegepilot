@@ -162,7 +162,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         V.link = { code, name: wer, revier: revierName(), handy: nr };
       });
     });
-    ziel.append(form);
+    ziel.append(form, el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));
     if (V.einladungen.length) ziel.append(el('h3', {}, 'Offene Einladungen'));
     for (const e of V.einladungen) {
       const team = (S.teams.find(t => t.id === e.team_id) || {}).name;
@@ -182,7 +182,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const meine = seine.filter(darfFlaeche);
     const offen = V.landwirt === (l ? l.id : 0);
     const konten = l ? V.konten.filter(k => k.landwirt_id === l.id) : [];
-    const titel = knopf(`${l ? l.name : 'Ohne Landwirt'} · ${seine.length} Fläche${seine.length === 1 ? '' : 'n'}${konten.length ? ' · hat Zugang' : ''}`,
+    const titel = knopf(`${offen ? '▾' : '▸'} ${l ? l.name : 'Ohne Landwirt'} · ${seine.length} Fläche${seine.length === 1 ? '' : 'n'}${konten.length ? ' · hat Zugang' : ''}`,
       () => { V.landwirt = offen ? null : l ? l.id : 0; V.meldung = ''; V.link = null; zeichne(); }, 'breit');
     titel.setAttribute('aria-expanded', String(offen));
     const karte = el('div', { class: 'msg' }, titel);
