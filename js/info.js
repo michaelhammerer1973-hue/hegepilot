@@ -15,7 +15,7 @@ const BEREICHE = [
   ['kitz', 'Kitzsuche', [
     ['Mähtag', 'Oben das Datum wählen, dann die Fläche antippen und einplanen.'],
     ['Landwirt', 'Über die Suche wählen: seine Flächen werden pink, ein Tipp plant sie ein.'],
-    ['Team-Anmeldung', 'Je Mähtag im unteren Fenster das Team antippen und „Passt“ anhaken. Der Planer legt Uhrzeit und Treffpunkt fest und lädt per WhatsApp ein. Die Nadel „T“ auf der Karte antippen: Uhrzeit, wer dabei ist und Navigieren.'],
+    ['Team-Anmeldung', 'Je Mähtag im unteren Fenster das Team antippen und „Bin am Start!“ anhaken. Der Planer legt Uhrzeit und Treffpunkt fest und lädt per WhatsApp ein. Die Nadel „T“ auf der Karte antippen: Uhrzeit, wer dabei ist und Navigieren.'],
     ['Suche', 'Team übernimmt, „abgesucht“ (schraffiert) oder Kitzfund (rotes K).'],
     ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, der Stecknadelkopf wird grün.'],
     ['Landwirt benachrichtigen', 'Nachricht und Flächenkarte: am Handy unter „Nachrichten“, sonst unter der Karte.'],

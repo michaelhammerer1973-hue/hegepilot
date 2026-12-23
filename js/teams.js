@@ -86,7 +86,7 @@ export function erzeugeTeams(c) {
           const haken = el('input', { type: 'checkbox' });
           haken.checked = ichHier.team_id === t.id;
           haken.addEventListener('change', () => anmelden(haken.checked ? t.id : null));
-          inhalt.append(el('label', { class: 'chk' }, haken, 'Passt'));
+          inhalt.append(el('label', { class: 'chk' }, haken, 'Bin am Start! 🦌'));
         }
         inhalt.append(el('div', { class: 'dabei' }, dabei.length ? `${dabei.length} dabei: ${dabei.map(l => l.name).join(', ')}` : 'noch niemand dabei'));
         if (planer) planerFeld(inhalt, t, z, mitglieder.filter(l => l.team_id !== t.id), { knopf, sichern, anmelden, treffpunktWaehlen, setzTeam });
