@@ -4,6 +4,7 @@
 import * as api from './api.js';
 import { erzeugeTeams, symbol, HIN } from './teams.js';
 import { erzeugeWarteschlange } from './offline.js';
+import { frage } from './dialog.js';
 
 const GELB = '#f4c430';
 // Symbol: Kasten mit Pfeil nach oben (teilen)
@@ -145,8 +146,8 @@ export function erzeugeKitz(c) {
     return alle.findIndex(x => x.id === o.id) + 1;
   }
   // Kitz aus der Box freigelassen: die Stecknadel bleibt, ihr Kopf wird grün. Am Stand der Fläche ändert sich nichts.
-  const freilassen = (o, frei) => {
-    if (frei && !confirm('Kitz aus dieser Box freigelassen? Die Stecknadel wird dann für alle grün.')) return;
+  const freilassen = async (o, frei) => {
+    if (frei && !await frage('Kitz aus dieser Box freigelassen? Die Stecknadel wird dann für alle grün.', 'Freigelassen')) return;
     aktion(() => api.aufrufen('kitz_freilassen', { p_standort: o.id, p_frei: frei }));
   };
   function speichereOrt(planId, lat, lng, zusatz = '') {
@@ -161,10 +162,10 @@ export function erzeugeKitz(c) {
   function meinStandort(f, plan) {
     if (!navigator.geolocation) { K.meldung = 'Dieses Gerät kann den Standort nicht bestimmen. Bitte auf die Karte setzen.'; return c.neuZeichnen(); }
     K.meldung = 'Standort wird bestimmt …'; c.neuZeichnen();
-    navigator.geolocation.getCurrentPosition(pos => {
+    navigator.geolocation.getCurrentPosition(async pos => {
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
       const weg = L.geoJSON(f.geometrie).getBounds().getCenter().distanceTo([lat, lng]);
-      if (weg > 500 && !confirm(`Du bist ${zahl(weg / 1000)} km von der Fläche entfernt. Trotzdem als Standort der Kitzbox speichern?`)) { K.meldung = ''; return c.neuZeichnen(); }
+      if (weg > 500 && !await frage(`Du bist ${zahl(weg / 1000)} km von der Fläche entfernt. Trotzdem als Standort der Kitzbox speichern?`, 'Speichern')) { K.meldung = ''; return c.neuZeichnen(); }
       speichereOrt(plan.id, lat, lng, ` Genauigkeit etwa ${Math.round(accuracy)} m.`);
     }, () => {
       K.meldung = 'Standort nicht verfügbar. Bitte die Standortfreigabe erlauben oder auf die Karte setzen.'; c.neuZeichnen();
@@ -192,7 +193,7 @@ export function erzeugeKitz(c) {
     liste.forEach(o => {
       const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, el('b', {}, `📍 Kitzbox ${kitzboxNr(f, o)}`), ` ${o.name}, ${uhr(o.erstellt_am)} Uhr`), ...ortLinks(f, o));
       if (!o.wartet && o.id < 1e12 && (darfTeams(f) || o.gespeichert_von === api.meineId())) {
-        const weg = knopf('✕', () => { if (confirm('Diesen Standort löschen?')) aktion(() => api.loeschen('kitz_standorte', `id=eq.${o.id}`)); }, 'klein icon');
+        const weg = knopf('✕', async () => { if (await frage('Diesen Standort löschen?', 'Löschen')) aktion(() => api.loeschen('kitz_standorte', `id=eq.${o.id}`)); }, 'klein loeschen');
         weg.setAttribute('aria-label', 'Standort löschen'); acts.append(weg);
       }
       p.append(acts);
@@ -410,9 +411,9 @@ export function erzeugeKitz(c) {
     const acts = el('div', { class: 'acts zwei' });
     if (darfPlanen() && !f.gesperrt) acts.append(knopf(plan ? 'Aus Planung nehmen' : 'Für diesen Tag einplanen',
       () => aktion(() => (plan ? ausplanen(f) : einplanen(f))), plan ? '' : 'pri'));
-    if (plan && darfTeams(f) && plan.team_id) acts.append(knopf('Kein Team', () => {
+    if (plan && darfTeams(f) && plan.team_id) acts.append(knopf('Kein Team', async () => {
       // Ohne Team verfallen auch Absuche und Kitzfund
-      if (plan.abgesucht_am && !confirm('Die Fläche ist schon abgesucht. Team wirklich entfernen?')) return;
+      if (plan.abgesucht_am && !await frage('Die Fläche ist schon abgesucht. Team wirklich entfernen?', 'Entfernen')) return;
       aktion(() => api.aufrufen('team_zuteilen', { p_plan: plan.id, p_team: null }));
     }));
     if (acts.children.length) p.append(acts);
@@ -447,9 +448,9 @@ export function erzeugeKitz(c) {
       if (darfTeams(f) || c.flaechen.darf(f)) sperre(mehr, f);
       if (c.flaechen.darf(f)) {
         const acts = el('div', { class: 'acts zwei' });
-        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f)));
+        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f), 'aendern'));
         // Entfernen nur bei selbst gezeichneten Flächen (iBALIS-Flächen gehören zum Betrieb und werden nur gelöst)
-        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; })));
+        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; }), 'loeschen'));
         if (acts.children.length) mehr.append(acts);
         const wechsel = c.flaechen.landwirtWahl(f.landwirt_id);
         mehr.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
@@ -470,8 +471,8 @@ export function erzeugeKitz(c) {
     const landwirt = c.flaechen.darf(f) && S.landwirte.find(l => l.id === f.landwirt_id);
     const reihe = el('div', { class: 'acts' });
     if (darfTeams(f)) reihe.append(f.gesperrt ? knopf('Sperre aufheben', () => setzen(false), 'pri') : knopf('Fläche sperren', () => setzen(true, grund.value)));
-    if (landwirt) reihe.append(knopf('Fläche lösen', () => {
-      if (!confirm(`Fs. ${f.nummer} ${f.name} von ${landwirt.name} lösen? Die Fläche bleibt im Revier.`)) return;
+    if (landwirt) reihe.append(knopf('Fläche lösen', async () => {
+      if (!await frage(`Fs. ${f.nummer} ${f.name} von ${landwirt.name} lösen? Die Fläche bleibt im Revier.`, 'Lösen')) return;
       aktion(async () => { await c.flaechen.zuordnen([f], null); K.meldung = 'Vom Bewirtschafter gelöst.'; });
     }));
     if (!reihe.children.length) return;
@@ -484,8 +485,8 @@ export function erzeugeKitz(c) {
     const abgesucht = an => markieren(f, plan, 'abgesucht', an, an ? 'abgesucht' : 'Absuche zurücknehmen');
     const setzeKitze = n => markieren(f, plan, 'kitz', n, n ? 'Kitzfund' : 'Kitzfund zurücknehmen');
     if (!plan.abgesucht_am) acts.append(knopf('Abgesucht – mähbar', () => abgesucht(true), 'pri'));
-    else if (darfZurueck(f, plan)) acts.append(knopf('Absuche zurücknehmen', () => {
-      if (kitze && !confirm('Der Kitzfund auf dieser Fläche wird dabei mit gelöscht. Fortfahren?')) return;
+    else if (darfZurueck(f, plan)) acts.append(knopf('Absuche zurücknehmen', async () => {
+      if (kitze && !await frage('Der Kitzfund auf dieser Fläche wird dabei mit gelöscht. Fortfahren?', 'Löschen und zurücknehmen')) return;
       abgesucht(false);
     }));
     if (!kitze) acts.append(knopf('Kitz gefunden', () => setzeKitze(1), 'warn'));

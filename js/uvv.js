@@ -1,6 +1,7 @@
 // HegePilot – UVV: jede Ansitzeinrichtung einzeln prüfen, Mängel, Sperre, Nachweis je Jahr.
 // Ändern darf nur der Admin des Revierbogens (die Datenbank setzt das durch), alle anderen sehen nur.
 import * as api from './api.js';
+import { frage, eingabe } from './dialog.js';
 
 const datum = s => new Date(String(s).length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const datum2 = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -107,19 +108,19 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     if (offen(e).length) k.append(el('ul', {}, ...offen(e).map(m => el('li', {}, `${m.text} (${datum(m.erfasst_am)}) `,
       ...(chef ? [knopf('Behoben', () => aktion(() => api.aufrufen('uvv_behoben', { p_mangel: m.id })), 'klein')] : [])))));
     if (chef) {
-      const geprueft = knopf('👍 Geprüft', () => {
-        if (confirm(`„${e.name}“ heute als geprüft dokumentieren? (${offen(e).length || e.gesperrt ? zustand(e) : 'in Ordnung'})`)) {
+      const geprueft = knopf('👍 Geprüft', async () => {
+        if (await frage(`„${e.name}“ heute als geprüft dokumentieren? (${offen(e).length || e.gesperrt ? zustand(e) : 'in Ordnung'})`, 'Geprüft')) {
           aktion(() => api.aufrufen('uvv_pruefen', { p_einr: e.id }), `„${e.name}“: Prüfung gespeichert.`);
         }
       }, 'pri klein');
-      const mangel = knopf('Mangel', () => {
-        const text = (prompt(`Mangel an „${e.name}“:`) || '').trim().slice(0, 500);
+      const mangel = knopf('Mangel', async () => {
+        const text = (await eingabe(`Mangel an „${e.name}“:`) || '').trim().slice(0, 500);
         if (text) aktion(() => api.aufrufen('uvv_mangel', { p_einr: e.id, p_text: text }));
       }, 'klein');
       const sperre = e.gesperrt
-        ? knopf('Freigeben', () => { if (confirm(`„${e.name}“ wieder freigeben? Sie kann dann belegt werden.`)) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: false })); }, 'klein')
-        : knopf('Sperren', () => {
-          const grund = prompt(`„${e.name}“ sperren. Künftige Belegungen werden aufgehoben.\nGrund:`, offen(e).map(m => m.text).join(', '));
+        ? knopf('Freigeben', async () => { if (await frage(`„${e.name}“ wieder freigeben? Sie kann dann belegt werden.`, 'Freigeben')) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: false })); }, 'klein')
+        : knopf('Sperren', async () => {
+          const grund = await eingabe(`„${e.name}“ sperren. Künftige Belegungen werden aufgehoben.\nGrund:`, offen(e).map(m => m.text).join(', '), 'Sperren');
           if (grund !== null) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: true, p_grund: grund }), `„${e.name}“ ist gesperrt.`);
         }, 'klein warn');
       k.append(el('div', { class: 'acts' }, geprueft, mangel, sperre));

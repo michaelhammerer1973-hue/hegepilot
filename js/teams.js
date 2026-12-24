@@ -129,7 +129,7 @@ export function erzeugeTeams(c) {
     });
     zeit.addEventListener('blur', () => { if (zeit.isConnected) speichern(); });
     const weg = (label, neu) => {
-      const b = knopf('✕', () => sichern(() => speichereTermin(t.id, neu)), 'icon klein');
+      const b = knopf('✕', () => sichern(() => speichereTermin(t.id, neu)), 'klein loeschen');
       b.setAttribute('aria-label', label); b.title = label;
       return b;
     };

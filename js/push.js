@@ -1,6 +1,7 @@
 // Push-Nachrichten: je Gerät einmal erlauben; Planer lösen den Versand mit einem Knopf aus.
 // Verschickt wird von der Serverfunktion "push" (supabase/functions/push), die Rechte prüft die Datenbank.
 import * as api from './api.js';
+import { frage, hinweis } from './dialog.js';
 
 export const moeglich = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 // iPhone und iPad können es nur in der installierten App
@@ -43,12 +44,12 @@ export async function ausschalten() {
 export function sendeKnopf(el, wen, parameter) {
   const b = el('button', { class: 'btn', type: 'button' }, '🔔 Benachrichtigen');
   b.addEventListener('click', async () => {
-    if (!confirm(`Jetzt eine Benachrichtigung an ${wen} senden?`)) return;
+    if (!await frage(`Jetzt eine Benachrichtigung an ${wen} senden?`, 'Senden')) return;
     b.disabled = true;
     try {
       const r = await api.funktion('push', { aktion: 'senden', ...parameter });
-      alert(r.personen ? `Gesendet an ${r.personen} ${r.personen === 1 ? 'Person' : 'Personen'}.` : 'Noch niemand hier hat Benachrichtigungen eingeschaltet.');
-    } catch (e) { alert(e.message); }
+      await hinweis(r.personen ? `Gesendet an ${r.personen} ${r.personen === 1 ? 'Person' : 'Personen'}.` : 'Noch niemand hier hat Benachrichtigungen eingeschaltet.');
+    } catch (e) { await hinweis(e.message); }
     b.disabled = false;
   });
   return b;

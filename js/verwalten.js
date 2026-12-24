@@ -7,6 +7,7 @@ import { linkKasten, rolleText } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
 import { polygon, ecken, hektar } from './zeichnen.js';
+import { frage, hinweis } from './dialog.js';
 
 // Umrisse aus einer KML-Datei (z. B. aus dem BayernAtlas exportiert)
 export function leseKml(text) {
@@ -124,12 +125,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       // Den Admin eines Bogens ändert nur der Admin Gesamt
       const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
       if (!gesperrt && meineBoegen().length) {
-        const auf = knopf(V.offen === p.id ? 'Schließen' : 'Rechte ändern', () => { V.offen = V.offen === p.id ? null : p.id; zeichne(); }, 'klein');
+        const auf = knopf(V.offen === p.id ? 'Schließen' : 'Rechte ändern', () => { V.offen = V.offen === p.id ? null : p.id; zeichne(); }, V.offen === p.id ? 'klein' : 'klein aendern');
         const acts = el('div', { class: 'acts' }, auf);
         // Sich selbst und Revieradmins kann man nicht archivieren
-        if (p.id !== api.meineId() && !p.revierAdmin) acts.append(knopf('Archivieren und Rechte entziehen', () => {
+        if (p.id !== api.meineId() && !p.revierAdmin) acts.append(knopf('Archivieren und Rechte entziehen', async () => {
           const nur = admin() ? '' : ' in deinem Revierbogen';
-          if (!confirm(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`)) return;
+          if (!await frage(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`, 'Archivieren')) return;
           aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
         }, 'klein gefahr'));
         karte.append(acts);
@@ -254,7 +255,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     karte.append(el('b', {}, 'Ansicht für den Landwirt'));
     for (const k of konten) {
       karte.append(el('div', { class: 'vzeile' }, el('span', {}, `Zugang: ${k.name}`),
-        knopf('Entfernen', () => { if (confirm(`Zugang von ${k.name} entfernen?`)) aktion(() => geprueft(api.loeschen('landwirt_zugaenge', `benutzer_id=eq.${k.benutzer_id}&landwirt_id=eq.${l.id}`)), 'Zugang entfernt.'); }, 'klein')));
+        knopf('Entfernen', async () => { if (await frage(`Zugang von ${k.name} entfernen?`, 'Entfernen')) aktion(() => geprueft(api.loeschen('landwirt_zugaenge', `benutzer_id=eq.${k.benutzer_id}&landwirt_id=eq.${l.id}`)), 'Zugang entfernt.'); }, 'klein loeschen')));
     }
     if (V.link && V.link.landwirt === l.id) karte.append(linkKasten(el, V.link));
     karte.append(knopf('Einladungslink erstellen', () => aktion(async () => {
@@ -262,8 +263,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       V.link = { code, name: l.name, revier: revierName(), handy: l.handy, landwirt: l.id };
     }), 'klein'));
 
-    if (!seine.length) karte.append(knopf('Landwirt löschen', () => {
-      if (!confirm(`${l.name} löschen? Zugang und offene Einladungen verfallen.`)) return;
+    if (!seine.length) karte.append(knopf('Landwirt löschen', async () => {
+      if (!await frage(`${l.name} löschen? Zugang und offene Einladungen verfallen.`, 'Löschen')) return;
       aktion(async () => {
         // Auch früher entfernte Flächen dürfen nicht mehr auf ihn zeigen
         await api.aendern('feldstuecke', `landwirt_id=eq.${l.id}&aktiv=eq.false`, { landwirt_id: null });
@@ -272,7 +273,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         });
         V.landwirt = null;
       }, 'Landwirt gelöscht.');
-    }, 'klein gefahr'));
+    }, 'klein loeschen'));
     return karte;
   }
 
@@ -295,7 +296,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       formular: (punkte, ende, zurueck) => {
         const meldung = el('p', { class: 'meldung', role: 'status' });
         return el('div', { class: 'tool' }, el('p', { class: 'leer' }, `${Math.round(hektar(punkte))} ha. Die bisherige Grenze wird ersetzt.`), meldung,
-          el('div', { class: 'acts zwei' }, knopf('Ecken ändern', zurueck), knopf('Grenze speichern', async () => {
+          el('div', { class: 'acts zwei' }, knopf('Ecken ändern', zurueck, 'aendern'), knopf('Grenze speichern', async () => {
             try {
               await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: polygon(punkte) }] } }));
               ende(); await neuLaden(true);
@@ -317,7 +318,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       const karte = el('div', { class: 'msg' },
         el('div', { class: 'vzeile' }, name, farbe, knopf('Speichern', () => aktion(() => geprueft(api.aendern('boegen', `id=eq.${b.id}`, { name: name.value.trim(), farbe: farbe.value })), 'Gespeichert.'), 'klein speichern')),
         el('p', { class: 'leer' }, b.geometrie.features && b.geometrie.features.length ? 'Grenze vorhanden.' : 'Noch keine Grenze.'),
-        el('div', { class: 'acts' }, knopf(ecken(b.geometrie) ? 'Grenze ändern' : 'Grenze zeichnen', () => zeichneGrenze(b), 'klein')),
+        el('div', { class: 'acts' }, knopf(ecken(b.geometrie) ? 'Grenze ändern' : 'Grenze zeichnen', () => zeichneGrenze(b), ecken(b.geometrie) ? 'klein aendern' : 'klein')),
         feld('oder Grenze aus KML-Datei', kml),
         el('b', {}, 'Teams'));
       for (const t of [...teams(b.id), null]) {
@@ -326,8 +327,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         const zeile = el('div', { class: 'vzeile' }, tn, tf);
         if (t) {
           zeile.append(knopf('Speichern', () => aktion(() => geprueft(api.aendern('teams', `id=eq.${t.id}`, { name: tn.value.trim(), farbe: tf.value })), 'Gespeichert.'), 'klein speichern'));
-          const weg = knopf('✕', () => { if (confirm(`Team ${t.name} löschen?`)) aktion(() => geprueft(api.loeschen('teams', `id=eq.${t.id}`)).catch(e => {
-            throw e.code === '23503' ? new Error('Das Team hat noch Mitglieder oder Einsätze und kann nicht gelöscht werden.') : e; }), 'Team gelöscht.'); }, 'klein icon');
+          const weg = knopf('✕', async () => { if (await frage(`Team ${t.name} löschen?`, 'Löschen')) aktion(() => geprueft(api.loeschen('teams', `id=eq.${t.id}`)).catch(e => {
+            throw e.code === '23503' ? new Error('Das Team hat noch Mitglieder oder Einsätze und kann nicht gelöscht werden.') : e; }), 'Team gelöscht.'); }, 'klein loeschen');
           weg.setAttribute('aria-label', 'Team löschen'); zeile.append(weg);
         } else zeile.append(knopf('Anlegen', () => { if (tn.value.trim()) aktion(() => api.einfuegen('teams', { revier_id: S.revierId, bogen_id: b.id, name: tn.value.trim(), farbe: tf.value }), 'Team angelegt.'); }, 'klein'));
         karte.append(zeile);
@@ -373,10 +374,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const wahl = el('select', {}, el('option', { value: '' }, 'Bitte wählen'), ...personen.map(([id, name]) => el('option', { value: id }, name)));
     const abgeben = el('input', { type: 'checkbox' });
     ziel.append(el('div', { class: 'tool' }, feld('An', wahl), el('label', { class: 'haken' }, abgeben, ' Danach meine Revieradmin-Rechte abgeben'),
-      knopf('Vertrag übertragen', () => {
+      knopf('Vertrag übertragen', async () => {
         if (!wahl.value) return;
         const name = wahl.selectedOptions[0].textContent;
-        if (!confirm(`${name} fragen, ob der Vertrag übernommen wird?`)) return;
+        if (!await frage(`${name} fragen, ob der Vertrag übernommen wird?`, 'Fragen')) return;
         aktion(() => api.aufrufen('uebergabe_anfragen', { p_revier: S.revierId, p_an: wahl.value, p_abgeben: abgeben.checked }), `Anfrage an ${name} gesendet. Sie erscheint beim Öffnen der App.`);
       })));
   }
@@ -401,23 +402,23 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         ...(!offen ? [el('p', { class: 'leer' }, `Bestellt am ${new Date(d.bestellt_am).toLocaleDateString('de-DE')} von ${d.bestellt_name}.`)]
           : [el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich bestelle zu den ', link('nutzung', 'Nutzungsbedingungen'), ' und habe die ', link('widerruf', 'Widerrufsbelehrung'), ' gelesen.'))]),
         el('button', { class: offen ? 'btn pri' : 'btn pri speichern', type: 'submit' }, offen ? 'Zahlungspflichtig bestellen' : 'Speichern'));
-      form.addEventListener('submit', ev => {
+      form.addEventListener('submit', async ev => {
         ev.preventDefault();
         // Paketwechsel nach der Bestellung: die Folge vorher nennen
         const neu = abr.paket(paket.value), alt = abr.paket(s.paket);
-        if (!offen && alt && neu.id !== alt.id && !confirm(neu.cent > alt.cent
+        if (!offen && alt && neu.id !== alt.id && !await frage(neu.cent > alt.cent
           ? `Auf „${neu.name}“ wechseln? Gilt sofort.${s.vertrag_bis ? ` Du bekommst eine Rechnung über die Differenz ab diesem Monat: ${abr.euro(abr.anteil(alt.id, neu.id, new Date().toLocaleDateString('sv-SE'), s.vertrag_bis))} €.` : ''}`
-          : `Auf „${neu.name}“ wechseln?${s.vertrag_bis ? ` Gilt ab dem nächsten Vertragsjahr.` : ' Gilt sofort.'}`)) return;
+          : `Auf „${neu.name}“ wechseln?${s.vertrag_bis ? ` Gilt ab dem nächsten Vertragsjahr.` : ' Gilt sofort.'}`, 'Wechseln')) return;
         aktion(() => api.aufrufen('bestellen', { p_revier: S.revierId, p: { ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), paket: paket.value, preisstand: abr.PREISSTAND, neu: offen } }),
           offen ? 'Bestellt. Du kannst jetzt Jagd-Nutzer anlegen.' : 'Gespeichert.');
       });
       ziel.append(form);
       if (s.gekuendigt_zum) ziel.append(el('p', {}, el('b', {}, `Gekündigt zum ${tag(s.gekuendigt_zum)}.`), ' Eine neue Bestellung hebt das auf.'));
-      else if (V.rechnung) ziel.append(knopf('Verträge hier kündigen', () => {
-        if (!confirm(`Die Bestellung ${s.vertrag_bis ? `zum Ende des Vertragsjahres (${tag(s.vertrag_bis)})` : 'zum Ende der kostenlosen Zeit'} kündigen? Ab sofort lassen sich keine neuen Jagd-Nutzer mehr anlegen.`)) return;
+      else if (V.rechnung) ziel.append(knopf('Verträge hier kündigen', async () => {
+        if (!await frage(`Die Bestellung ${s.vertrag_bis ? `zum Ende des Vertragsjahres (${tag(s.vertrag_bis)})` : 'zum Ende der kostenlosen Zeit'} kündigen? Ab sofort lassen sich keine neuen Jagd-Nutzer mehr anlegen.`, 'Kündigen')) return;
         aktion(async () => {
           const [k] = await api.aufrufen('kuendigen', { p_revier: S.revierId });
-          alert(`Kündigung eingegangen am ${new Date(k.eingegangen_am).toLocaleString('de-DE')}. Sie gilt zum ${tag(k.gilt_zum)}. Die Bestätigung per E-Mail folgt.`);
+          await hinweis(`Kündigung eingegangen am ${new Date(k.eingegangen_am).toLocaleString('de-DE')}. Sie gilt zum ${tag(k.gilt_zum)}. Die Bestätigung per E-Mail folgt.`);
         }, 'Gekündigt.');
       }, 'gefahr'));
     }

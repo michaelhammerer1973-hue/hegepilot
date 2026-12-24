@@ -5,6 +5,7 @@ import './darstellung.js';
 import { linkKasten } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import * as abr from './abrechnung.js';
+import { frage } from './dialog.js';
 
 const el = (tag, attrs = {}, ...kinder) => {
   const e = document.createElement(tag);
@@ -51,7 +52,7 @@ function sperre(r) {
   const box = el('input', { type: 'checkbox' });
   box.checked = r.zahlsperre;
   box.addEventListener('change', async () => {
-    if (box.checked && !confirm(`Jagd, Kasse, UVV und Nachweise für „${r.name}“ wegen Zahlungsverzugs sperren?`)) { box.checked = false; return; }
+    if (box.checked && !await frage(`Jagd, Kasse, UVV und Nachweise für „${r.name}“ wegen Zahlungsverzugs sperren?`, 'Sperren')) { box.checked = false; return; }
     try { await api.aufrufen('revier_sperren', { p_revier: r.id, p_an: box.checked }); melde('Gespeichert.'); } catch (e) { melde(e.message); }
     await zeichne();
   });
@@ -85,7 +86,7 @@ function abrechnungsTeil(liste) {
   for (const r of liste) {
     const fertig = el('button', { class: 'btn', type: 'button' }, 'Als berechnet abhaken');
     fertig.addEventListener('click', async () => {
-      if (!confirm(`Rechnung über ${abr.euro(r.cent)} € an ${r.rechnung_name} als geschrieben abhaken?`)) return;
+      if (!await frage(`Rechnung über ${abr.euro(r.cent)} € an ${r.rechnung_name} als geschrieben abhaken?`, 'Abhaken')) return;
       try { await api.aufrufen('rechnung_buchen', { p_revier: r.revier_id, p_jahr_ab: r.jahr_ab }); melde('Gespeichert.'); }
       catch (e) { melde(e.message); }
       await zeichne();
@@ -113,9 +114,9 @@ function kuendigungsTeil(liste, reviere) {
     const acts = el('div', { class: 'acts' });
     if (!k.gilt_zum) {
       const wahl = el('select', { 'aria-label': 'Revier' }, ...reviere.map(r => el('option', { value: r.id }, r.name)));
-      const ja = el('button', { class: 'btn pri', type: 'button' }, 'Annehmen'), nein = el('button', { class: 'btn', type: 'button' }, 'Verwerfen');
+      const ja = el('button', { class: 'btn pri', type: 'button' }, 'Annehmen'), nein = el('button', { class: 'btn loeschen', type: 'button', title: 'Verwerfen' }, 'Verwerfen');
       ja.addEventListener('click', () => tun('kuendigung_annehmen', { p_id: k.id, p_revier: Number(wahl.value) }));
-      nein.addEventListener('click', () => { if (confirm('Diese Meldung löschen? Nur bei Unsinn oder Doppelungen.')) tun('kuendigung_verwerfen', { p_id: k.id }); });
+      nein.addEventListener('click', async () => { if (await frage('Diese Meldung löschen? Nur bei Unsinn oder Doppelungen.', 'Löschen')) tun('kuendigung_verwerfen', { p_id: k.id }); });
       acts.append(wahl, ja, nein);
     } else {
       const text = `Hallo ${k.name},\n\ndeine Kündigung von HegePilot für das Revier „${k.revier}“ ist am ${zeit(k.eingegangen_am)} eingegangen und gilt zum ${tag(k.gilt_zum)}.\n\nViele Grüße\nMichael Hammerer`;

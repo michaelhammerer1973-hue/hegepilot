@@ -2,6 +2,7 @@
 import * as api from './api.js';
 import { imBogen } from './jagd.js';
 import { hektar, polygon, ecken } from './zeichnen.js';
+import { frage } from './dialog.js';
 
 // Nummer in die Form für wa.me bringen: 0151… -> 49151…
 export function handyNummer(text) {
@@ -37,7 +38,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
       wahl.addEventListener('change', () => { neu.hidden = !!wahl.value; });
       const meldung = el('p', { class: 'meldung', role: 'status' });
       const speichern = el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern');
-      const ecke = el('button', { class: 'btn', type: 'button' }, 'Ecken ändern');
+      const ecke = el('button', { class: 'btn aendern', type: 'button', title: 'Ecken ändern' }, 'Ecken ändern');
       ecke.addEventListener('click', zurueck);
       const form = el('form', { class: 'tool' },
         el('p', { class: 'leer' }, `${hektar(punkte).toLocaleString('de-DE', { maximumFractionDigits: 2 })} ha`),
@@ -108,7 +109,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
     aenderbar: f => !f.fid && !!ecken(f.geometrie),
     aendern: f => zeichner.starte({ titel: `Fs. ${f.nummer} ändern`, punkte: ecken(f.geometrie), formular: formular(f) }),
     async entfernen(f) {
-      if (!confirm(`Fs. ${f.nummer} ${f.name} aus dem Revier entfernen? Frühere Einsätze bleiben in der Statistik.`)) return false;
+      if (!await frage(`Fs. ${f.nummer} ${f.name} aus dem Revier entfernen? Frühere Einsätze bleiben in der Statistik.`, 'Entfernen')) return false;
       const antwort = await api.aendern('feldstuecke', `id=eq.${f.id}`, { aktiv: false });
       if (!antwort.length) throw new Error('Nicht entfernt. Ist „Revieradmin“ noch eingeschaltet?');
       await fertig();

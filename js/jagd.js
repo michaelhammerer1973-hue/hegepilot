@@ -7,6 +7,7 @@ import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
+import { frage } from './dialog.js';
 
 export const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe', 'Biber'];
 // Standardarten; je Revier stehen sie in der Datenbank (Admin kann ergänzen). Kategorie „ansitz“ = belegbar.
@@ -527,7 +528,7 @@ export function erzeugeJagd(c) {
         a.id ? knopf('Entfernen', () => aktion(async () => {
           try { await api.loeschen('einrichtungsarten', `id=eq.${a.id}`); }
           catch (e) { throw e.code === '23503' ? new Error(`„${a.name}“ wird noch verwendet (auch von gelöschten Einrichtungen) und kann nicht entfernt werden.`) : e; }
-        }, `Art „${a.name}“ entfernt.`), 'klein') : ''));
+        }, `Art „${a.name}“ entfernt.`), 'klein loeschen') : ''));
     }
     const n = el('input', { type: 'text', placeholder: `Neue Art, z. B. ${J.neuKat === 'ansitz' ? 'Drückjagdbock' : 'Salzlecke'}`, maxlength: 40, 'aria-label': 'Name der neuen Art' });
     d.append(el('div', { class: 'zeile nowrap', style: 'margin-top:8px' }, n,
@@ -565,7 +566,7 @@ export function erzeugeJagd(c) {
          }, `„${e.name}“ gelöscht.`), 'klein gefahr'),
          knopf('Nein', () => { J.loeschFrage = null; c.neuZeichnen(); }, 'klein')]
       : [knopf('⌖', () => { J.sel = e.id; c.karte().setView([e.lat, e.lng], Math.max(c.karte().getZoom(), 17)); c.neuZeichnen(); }, 'klein icon'),
-         knopf('Löschen', () => { J.loeschFrage = e.id; c.neuZeichnen(); }, 'klein')];
+         knopf('Löschen', () => { J.loeschFrage = e.id; c.neuZeichnen(); }, 'klein loeschen')];
     if (J.loeschFrage !== e.id) rechts[0].title = 'Auf der Karte zeigen';
     return el('div', { class: 'pflegezeile' + (J.sel === e.id ? ' gewaehlt' : '') },
       el('span', { class: 'badge' + (t.belegbar ? '' : ' rund'), title: e.typ + ' · Bogen ' + c.bogenName(e.bogen_id) }),
@@ -597,7 +598,7 @@ export function erzeugeJagd(c) {
            await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: false });
            J.wegSel = null;
          }, `„${e.name}“ ist wieder da.`), 'klein'),
-         knopf('Endgültig löschen', () => { J.endFrage = e.id; c.neuZeichnen(); }, 'klein gefahr')];
+         knopf('Endgültig löschen', () => { J.endFrage = e.id; c.neuZeichnen(); }, 'klein loeschen')];
     const z = el('div', { class: 'wegzeile' + (J.wegSel === e.id ? ' gewaehlt' : '') }, zeige, el('div', { class: 'zeile' }, ...knoepfe));
     if (J.endFrage === e.id) z.append(el('span', { class: 'leer' }, 'Streckenliste und Prüfprotokoll behalten den Namen. Belegungen und offene Mängel werden mit gelöscht.'));
     return z;
@@ -675,9 +676,9 @@ export function erzeugeJagd(c) {
       const k = el('button', { class: klasse, type: 'button',
         title: !b ? 'Anklicken zum Belegen' : b.von_mir ? 'Anklicken zum Aufheben' : darf ? 'Fremde Belegung aufheben (Planer)' : 'Belegt' }, text);
       if (!darf) k.disabled = true;
-      k.addEventListener('click', () => {
+      k.addEventListener('click', async () => {
         if (!b) return belege(e, slot);
-        if (!b.von_mir && !confirm(`Belegung von ${b.name || 'anderem Jäger'} wirklich aufheben?`)) return;
+        if (!b.von_mir && !await frage(`Belegung von ${b.name || 'anderem Jäger'} wirklich aufheben?`, 'Aufheben')) return;
         hebeAuf(e, slot);
       });
       return k;
@@ -698,7 +699,7 @@ export function erzeugeJagd(c) {
 
     const beob = document.querySelector('#jbeob'); beob.replaceChildren();
     beob.append(J.beob.length ? tabelle(['Datum', 'Ansitz', 'Einrichtung', 'Beobachtung', ''], J.beob.map(b => {
-      const weg = knopf('✕', () => { if (confirm('Diese Beobachtung löschen?')) aktion(() => api.loeschen('beobachtungen', `id=eq.${b.id}`), 'Beobachtung gelöscht.'); }, 'klein icon');
+      const weg = knopf('✕', async () => { if (await frage('Diese Beobachtung löschen?', 'Löschen')) aktion(() => api.loeschen('beobachtungen', `id=eq.${b.id}`), 'Beobachtung gelöscht.'); }, 'klein loeschen');
       weg.setAttribute('aria-label', 'Beobachtung löschen');
       return zeile(datumKurz(b.datum), ANSITZ[b.ansitz], einrName(b), b.text, weg);
     })) : el('p', { class: 'leer' }, 'Noch keine Beobachtungen. Tippe auf eine Ansitzeinrichtung und wähle „Beobachtung“.'));
@@ -731,11 +732,11 @@ export function erzeugeJagd(c) {
         el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));
       if (!l.length) plan.append(el('p', { class: 'leer' }, 'Noch keine Abschüsse.'));
       else plan.append(tabelle(abschussKopf(true), l.map(a => abschussZeile(a, true, x => [
-        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' }); }),
-        knopf('Löschen', () => {
-          if (!confirm('Diesen Abschuss wirklich löschen?')) return;
+        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' }); }, 'klein aendern'),
+        knopf('Löschen', async () => {
+          if (!await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) return;
           aktion(async () => { await api.loeschen('abschuesse', `id=eq.${x.id}`); }, 'Abschuss gelöscht.');
-        }),
+        }, 'klein loeschen'),
       ]))));
       plan.append(el('h3', { style: 'margin:16px 0 8px' }, 'Für die Trophäenschau: Rehböcke mit Alter'));
       plan.append(tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>

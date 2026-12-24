@@ -2,6 +2,7 @@
 // Die Rechte prüft die Datenbank (Ausgaben sehen alle im Bogen, Einnahmen nur der Erfasser und der Admin des Bogens;
 // Änderungen nur per Antrag, den der Admin des Bogens bestätigt). Hier wird nur angezeigt, was dort erlaubt ist.
 import * as api from './api.js';
+import { frage } from './dialog.js';
 
 const euro = v => Number(v).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const datumKurz = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -141,8 +142,8 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
         const antrag = Q.antraege.find(a => a.buchung_id === b.id && a.status === 'offen');
         const aktionen = el('td', {});
         if (antrag) aktionen.append(el('span', { class: 'leer' }, 'Änderung beantragt'));
-        else if (admin) aktionen.append(knopf('Ändern', () => formular('aendern', b, bogen), 'klein'),
-          knopf('Löschen', () => { if (confirm('Diese Buchung wirklich löschen?')) aktion(() => api.loeschen('buchungen', `id=eq.${b.id}`), 'Buchung gelöscht.'); }, 'klein'));
+        else if (admin) aktionen.append(knopf('Ändern', () => formular('aendern', b, bogen), 'klein aendern'),
+          knopf('Löschen', async () => { if (await frage('Diese Buchung wirklich löschen?', 'Löschen')) aktion(() => api.loeschen('buchungen', `id=eq.${b.id}`), 'Buchung gelöscht.'); }, 'klein loeschen'));
         else if (b.erfasser_id === ich()) aktionen.append(knopf('Änderung beantragen', () => formular('antrag', b, bogen), 'klein'));
         const tr = el('tr', { class: b.art }, el('td', {}, datumKurz(b.datum)),
           el('td', { class: 'betrag' }, (b.art === 'einnahme' ? '+ ' : '− ') + euro(b.betrag)),

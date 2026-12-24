@@ -3,6 +3,7 @@
 import * as api from './api.js';
 import * as recht from './recht.js';
 import { zip } from './drohne.js';
+import { frage } from './dialog.js';
 
 export const PAKETE = [
   { id: 'klein', name: '2 Jagd-Nutzer', nutzer: 2, cent: 1990 },
@@ -122,7 +123,7 @@ export async function uebergabeFragen(el) {
         await recht.zustimmen('avv', u.revier_id).catch(() => {});  // sonst fragt die App beim nächsten Öffnen
       });
     });
-    ablehnen.addEventListener('click', () => { if (confirm('Die Übernahme ablehnen?')) tun(() => api.aufrufen('uebergabe_ablehnen', { p_id: u.id })); });
+    ablehnen.addEventListener('click', async () => { if (await frage('Die Übernahme ablehnen?', 'Ablehnen')) tun(() => api.aufrufen('uebergabe_ablehnen', { p_id: u.id })); });
     dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, `${u.revier}: Vertrag übernehmen`), zu),
       el('p', {}, `${u.von_name} möchte den Vertrag auf dich übertragen. Du wirst Revieradmin${u.abgeben ? ` und ersetzt ${u.von_name}` : ''}.`), form);
     document.body.append(dlg);

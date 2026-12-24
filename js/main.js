@@ -26,6 +26,7 @@ import { erzeugeZeichner } from './zeichnen.js';
 import { erzeugeFlaechen } from './flaechen.js';
 import { erzeugeVerwaltung } from './verwalten.js';
 import { codeAusLink, zeigeEinladung } from './einladung.js';
+import { frage, hinweis } from './dialog.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -67,7 +68,7 @@ $('#loginform').addEventListener('submit', async ev => {
 
 $('#abmelden').addEventListener('click', async () => {
   const n = kitz.wartend();
-  if (n && !confirm(`${n} Markierung${n > 1 ? 'en sind' : ' ist'} noch nicht übertragen. Sie ${n > 1 ? 'werden' : 'wird'} erst gesendet, wenn du dich wieder anmeldest. Trotzdem abmelden?`)) return;
+  if (n && !await frage(`${n} Markierung${n > 1 ? 'en sind' : ' ist'} noch nicht übertragen. Sie ${n > 1 ? 'werden' : 'wird'} erst gesendet, wenn du dich wieder anmeldest. Trotzdem abmelden?`, 'Abmelden')) return;
   await push.ausschalten().catch(() => {});
   api.abmelden(); location.reload();
 });
@@ -277,6 +278,7 @@ function zeichneKarte() {
   }
   setTimeout(() => karte.invalidateSize(), 0);
   if (S.ansicht === 'jagd') jagd.zeichneKarte();
+  arbeit.zeigeKarte(karte, S.ansicht === 'jagd');
   zeichner.zeichneKarte();
 }
 
@@ -373,7 +375,7 @@ async function wechsleAnsicht(neu) {
   if (S.ansicht === 'jagd' && karte) jagd.deaktivieren();
   S.ansicht = neu;
   try { localStorage.setItem('hegewerk.ansicht', neu); } catch { /* egal */ }
-  if (neu === 'jagd') { await jagd.laden(); if (karte) jagd.aktivieren(); }
+  if (neu === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (karte) jagd.aktivieren(); }
   else if (neu === 'kasse') await kasse.laden();
   else if (neu === 'uvv') await uvv.laden();
   else if (neu === 'jagdzeiten') await jagdzeiten.laden().catch(e => zeigeHinweis(e.message));
@@ -460,7 +462,7 @@ const scheine = erzeugeScheine({ S, el, adminModus, bogenAdminVon, bogenName, je
 const verwaltung = erzeugeVerwaltung({
   S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine, wechsleRevier,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
-  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await jagd.laden(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
+  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
 $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwaltung.oeffnen(); });
 const kitz = erzeugeKitz({
@@ -478,7 +480,7 @@ $('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine
 $('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
-const arbeit = erzeugeArbeit({ S, el, bogenName, heute });
+const arbeit = erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen: () => zeichneAlles() });
 $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
 
 // Benachrichtigungen je Gerät ein- oder ausschalten
@@ -488,11 +490,11 @@ async function zeigePush() {
   b.textContent = await push.an().catch(() => false) ? '🔔 Benachrichtigungen ausschalten' : '🔔 Benachrichtigungen einschalten';
 }
 $('#pushknopf').addEventListener('click', async () => {
-  if (push.erstInstallieren()) return alert('Auf dem iPhone oder iPad zuerst die App installieren („App installieren“), dann hier einschalten.');
+  if (push.erstInstallieren()) return hinweis('Auf dem iPhone oder iPad zuerst die App installieren („App installieren“), dann hier einschalten.');
   try {
     if (await push.an()) await push.ausschalten();
-    else { await push.einschalten(); alert('Benachrichtigungen sind auf diesem Gerät eingeschaltet.'); }
-  } catch (e) { alert(e.message); }
+    else { await push.einschalten(); await hinweis('Benachrichtigungen sind auf diesem Gerät eingeschaltet.'); }
+  } catch (e) { await hinweis(e.message); }
   zeigePush();
 });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
@@ -605,7 +607,7 @@ async function start() {
     S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne();
   }
   zeichneAlles();
-  if (S.ansicht === 'jagd') { await jagd.laden(); jagd.aktivieren(); } else await ansichtLaden();
+  if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); jagd.aktivieren(); } else await ansichtLaden();
   zeichneAlles();
   // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));

@@ -3,6 +3,7 @@
 import * as api from './api.js';
 import * as astro from './astro.js';
 import * as R from './jzregeln.js';
+import { frage } from './dialog.js';
 
 const QUELLE = 'https://www.gesetze-bayern.de/Content/Document/BayAVJG-19';
 const HINWEIS = 'Jeder Jäger ist selbst dafür verantwortlich, vor der Jagdausübung zu prüfen, ob die Jagdzeiten aktuell sind. Maßgeblich sind allein die geltenden Rechtsvorschriften, behördliche Anordnungen und der Abschussplan.';
@@ -122,7 +123,7 @@ function liste(bereich, ort, betreiber) {
           el('span', { class: 'jz-status ' + farbe }, R.statusText(s, e, nacht)),
           el('span', { class: 'jz-info' }, [R.zeitraumText(e), s.info && s.info !== 'ganzjährig' ? s.info : ''].filter(Boolean).join(' · ')));
         if (e.hinweis) z.append(el('span', { class: 'jz-hinweis' + (e.sonderregel ? ' jz-gelb' : '') }, e.hinweis));
-        if (betreiber) z.append(knopf('✎ Ändern', () => formular(e, bereich, ort, betreiber), 'klein jz-aendern'));
+        if (betreiber) z.append(knopf('Ändern', () => formular(e, bereich, ort, betreiber), 'klein jz-aendern aendern'));
         return z;
       }));
   };
@@ -170,7 +171,7 @@ function formular(e, bereich, ort, betreiber) {
     feld('gueltig_ab', 'gültig ab', heute(), 'date'), feld('gueltig_bis', 'gültig bis (leer = unbefristet)', e && e.gueltig_bis, 'date'),
     fehler,
     el('div', { class: 'zeile' }, el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern'), knopf('Abbrechen', () => dlg.close()),
-      ...(e ? [knopf('Eintrag beenden', () => { if (!confirm(`„${e.wildart}“ ab heute nicht mehr anzeigen?`)) return; dlg.close(); aendern(bereich, ort, betreiber, () => api.aufrufen('jagdzeit_beenden', { p_id: e.id }), 'Eintrag beendet.'); }, 'gefahr')] : [])));
+      ...(e ? [knopf('Eintrag beenden', async () => { if (!await frage(`„${e.wildart}“ ab heute nicht mehr anzeigen?`, 'Entfernen')) return; dlg.close(); aendern(bereich, ort, betreiber, () => api.aufrufen('jagdzeit_beenden', { p_id: e.id }), 'Eintrag beendet.'); }, 'gefahr')] : [])));
   form.addEventListener('submit', ev => {
     ev.preventDefault();
     try {

@@ -2,8 +2,9 @@
 // Die Datenbank prüft alle Rechte (supabase/37_arbeitseinsaetze.sql).
 import * as api from './api.js';
 import { kartenwahl } from './karten.js';
-import { hinLink } from './teams.js';
+import { hinLink, symbol, HIN } from './teams.js';
 import { sendeKnopf } from './push.js';
+import { frage, hinweis } from './dialog.js';
 
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 export const arbeitAusLink = (hash = location.hash) => hash === '#arbeit';
@@ -18,9 +19,9 @@ export function einladungsText(e, bogen, link) {
     link].filter(Boolean).join('\n');
 }
 
-export function erzeugeArbeit({ S, el, bogenName, heute }) {
-  let dlg = null, daten = null, form = null, meldung = '', karte = null;
-  const offen = new Set(), klappe = new Map();   // offen: „Planen“; klappe: auf- und zugeklappte Einsätze
+export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
+  let dlg = null, daten = null, form = null, meldung = '', karte = null, punkte = [], ebene = null;
+  const klappe = new Map();   // auf- und zugeklappte Einsätze
 
   const knopf = (text, fn, klasse = '') => {
     const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text);
@@ -33,11 +34,16 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
   async function laden() {
     try { daten = await api.aufrufen('arbeit_stand', { p_revier: S.revierId }); if (!daten || !daten.einsaetze) throw new Error('Noch nicht eingerichtet.'); }
     catch (e) { daten = { planen: [], einsaetze: [] }; meldung = e.message; }
+    daten.einsaetze.reverse();   // spätestes Datum zuoberst (Auftraggeber)
+    punkte = daten.einsaetze;
   }
   async function aktion(fn) {
     meldung = '';
-    try { await fn(); await laden(); } catch (e) { meldung = e.message; }
+    let fehler = '';
+    try { await fn(); await laden(); } catch (e) { fehler = e.message; }
     zeichne();
+    neuZeichnen();
+    if (fehler) await hinweis(fehler);   // als Fenster, sonst bleibt es weiter unten unbemerkt
   }
 
   function karteWeg() { if (karte) { karte.remove(); karte = null; } }
@@ -93,6 +99,12 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
     return { node: f, danach: () => { if (platz.isConnected) ortKarte(platz, e); } };
   }
 
+  const navKnopf = e => {
+    const a = el('a', { class: 'btn symbol', href: hinLink(e), target: '_blank', rel: 'noopener', 'aria-label': 'Zum Treffpunkt navigieren', title: 'Navigieren' });
+    a.append(symbol(HIN));
+    return a;
+  };
+
   function einsatz(e) {
     const planen = daten.planen.includes(e.bogen_id), ichId = api.meineId();
     const dabei = e.leute.filter(l => l.dabei), ohne = e.leute.filter(l => !l.dabei), ich = e.leute.find(l => l.benutzer_id === ichId);
@@ -104,10 +116,10 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
     kasten.open = klappe.has(e.id) ? klappe.get(e.id) : daten.einsaetze.length === 1;
     kasten.addEventListener('toggle', () => { if (kasten.isConnected) klappe.set(e.id, kasten.open); });
     if (e.treffpunkt || e.lat != null) kasten.append(el('p', {}, `Treffpunkt: ${e.treffpunkt || 'siehe Karte'} `,
-      ...(e.lat != null ? [el('a', { href: hinLink(e), target: '_blank', rel: 'noopener' }, 'Navigieren')] : [])));
+      ...(e.lat != null ? [navKnopf(e)] : [])));
     if (dabei.length) kasten.append(el('div', { class: 'namen' }, el('b', {}, 'Dabei:'), ...dabei.map(l => {
       if (!planen) return el('span', {}, l.name);
-      const b = knopf(`${l.name} ✕`, () => { if (confirm(`${l.name} wieder austragen?`)) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: false, p_benutzer: l.benutzer_id })); }, 'klein');
+      const b = knopf(`${l.name} ✕`, async () => { if (await frage(`${l.name} wieder austragen?`, 'Austragen')) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: false, p_benutzer: l.benutzer_id })); }, 'klein');
       b.setAttribute('aria-label', `${l.name} austragen`);
       return b;
     })));
@@ -119,18 +131,15 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
       kasten.append(el('label', { class: 'haken zusage' }, haken, ' Bin am Start! 🦌'));
     }
     if (planen) {
-      const mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Planen'));
-      mehr.open = offen.has(e.id);
-      mehr.addEventListener('toggle', () => { if (mehr.open) offen.add(e.id); else offen.delete(e.id); });
       const wahl = el('select', { 'aria-label': 'Person eintragen' }, el('option', { value: '' }, 'Person eintragen …'),
         ...ohne.map(l => el('option', { value: l.benutzer_id }, l.name)));
       wahl.addEventListener('change', () => { if (wahl.value) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: true, p_benutzer: wahl.value })); });
-      mehr.append(wahl, el('div', { class: 'acts' },
-        knopf('Ändern', () => { form = { ...e }; meldung = ''; zeichne(); }, 'klein'),
-        knopf('Löschen', () => { if (confirm('Diesen Arbeitseinsatz löschen?')) aktion(() => api.aufrufen('arbeit_loeschen', { p_id: e.id })); }, 'klein gefahr')));
+      const aendern = el('div', { class: 'acts' },
+        knopf('Ändern', () => { form = { ...e }; meldung = ''; zeichne(); }, 'klein aendern'),
+        knopf('Löschen', async () => { if (await frage('Diesen Arbeitseinsatz löschen?', 'Löschen')) aktion(() => api.aufrufen('arbeit_loeschen', { p_id: e.id })); }, 'klein loeschen'));
       kasten.append(el('div', { class: 'acts' }, el('a', { class: 'btn whatsapp', target: '_blank', rel: 'noopener',
         href: `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}` }, 'Einladung per WhatsApp'),
-        sendeKnopf(el, 'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id })), mehr);
+        sendeKnopf(el, 'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id })), ...(ohne.length ? [wahl] : []), aendern);
     }
     return kasten;
   }
@@ -156,12 +165,32 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
     for (const e of daten.einsaetze) dlg.append(einsatz(e));
   }
 
+  async function ladeKarte() {
+    try { punkte = (await api.aufrufen('arbeit_stand', { p_revier: S.revierId })).einsaetze || []; } catch { /* ohne Netz oder noch nicht eingerichtet: nichts Neues */ }
+  }
+  function zeigeKarte(landkarte, an) {
+    const L = window.L;
+    if (!ebene) ebene = L.layerGroup();
+    ebene.clearLayers();
+    if (!an) return ebene.remove();
+    ebene.addTo(landkarte);
+    for (const e of punkte) {
+      if (e.lat == null || e.datum !== S.datum) continue;   // nur am Tag des Einsatzes
+      L.marker([e.lat, e.lng], { keyboard: false, zIndexOffset: 500, title: 'Arbeitseinsatz',
+        icon: L.divIcon({ className: '', html: '<span class="treffmarke arbeitmarke">A</span>', iconSize: [30, 30], iconAnchor: [15, 15] }) })
+        .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, 'Arbeitseinsatz'),
+          el('span', {}, `${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr` : ''}`), el('span', {}, e.aufgabe),
+          el('span', {}, `${e.treffpunkt ? e.treffpunkt + ' · ' : ''}${e.leute.filter(l => l.dabei).length} dabei`), navKnopf(e)), { minWidth: 200 })
+        .addTo(ebene);
+    }
+  }
+
   async function oeffnen() {
     if (dlg) dlg.close();
     dlg = el('dialog', { class: 'feedback arbeit', 'aria-label': 'Arbeitseinsätze' });
     const dieser = dlg;
     dlg.addEventListener('close', () => { if (dlg === dieser) { karteWeg(); dlg = null; } dieser.remove(); });
-    daten = null; form = null; meldung = ''; offen.clear(); klappe.clear();
+    daten = null; form = null; meldung = ''; klappe.clear();
     document.body.append(dlg);
     zeichne();
     dlg.showModal();
@@ -169,5 +198,5 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
     zeichne();
   }
 
-  return { oeffnen };
+  return { oeffnen, ladeKarte, zeigeKarte };
 }

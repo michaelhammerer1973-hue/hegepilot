@@ -1,6 +1,7 @@
 // Einladungen: Link bauen, per WhatsApp verschicken und beim Öffnen einlösen.
 import * as api from './api.js';
 import * as recht from './recht.js';
+import { eingabe } from './dialog.js';
 
 const ROLLEN = { planer: 'Planer', team: 'Team-Mitglied', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
 
@@ -29,7 +30,7 @@ export function linkKasten(el, daten) {
   const senden = el('a', { class: 'btn pri', href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden');
   const kopieren = el('button', { class: 'btn', type: 'button' }, 'Link kopieren');
   kopieren.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(link); kopieren.textContent = 'Kopiert ✓'; } catch { prompt('Link zum Kopieren:', link); }
+    try { await navigator.clipboard.writeText(link); kopieren.textContent = 'Kopiert ✓'; } catch { await eingabe('Link zum Kopieren:', link, 'OK'); }
   });
   return el('div', { class: 'msg' }, el('b', {}, `Einladung für ${name}`), el('p', { class: 'leer' }, 'Den Link jetzt verschicken, er wird nicht noch einmal angezeigt.'),
     el('div', { class: 'acts' }, senden, kopieren));
