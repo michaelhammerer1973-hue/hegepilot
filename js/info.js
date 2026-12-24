@@ -25,6 +25,7 @@ const BEREICHE = [
     ['Drohne', 'Symbol mit dem Pfeil oben rechts auf der Karte: Flächen als KML-Dateien (Admin Revierbogen).'],
   ]],
   ['jagd', 'Jagd', [
+    ['Arbeitseinsätze', 'Im Menü ☰: ausschreiben (Planer), per WhatsApp einladen, mit „Bin am Start“ zusagen.'],
     ['Karte', 'Grüne Nadel mit Hochsitz = Ansitz (rot belegt, orange von dir, grau gesperrt), brauner Kreis = Sonstiges.'],
     ['Antippen', 'Morgen oder Abend belegen, Abschuss melden, Beobachtung notieren.'],
     ['Wind', 'Oben links. Antippen zeigt die nächsten Stunden. Vorhersage, vor Ort prüfen.'],

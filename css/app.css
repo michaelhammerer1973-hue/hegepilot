@@ -564,3 +564,11 @@ dialog.feedback > .zeile,dialog.feedback > .acts,dialog.feedback > .btn:last-chi
 
 /* Turnstile: nur sichtbar, wenn Cloudflare eine Eingabe verlangt */
 .captcha{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:5000}
+
+/* Arbeitseinsätze */
+dialog.arbeit{width:min(560px,calc(100vw - 24px))}
+.arbeit textarea{width:100%;font:inherit;box-sizing:border-box}
+.arbeit .einsatz{margin-top:12px}.arbeit .einsatz p{margin:6px 0}
+.arbeit .aufgabe{white-space:pre-line}
+.arbeit form{margin:0 0 10px}
+.arbeitkarte{height:240px;border-radius:10px;overflow:hidden}

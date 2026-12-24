@@ -2,6 +2,7 @@
 import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
+import { erzeugeArbeit, arbeitAusLink } from './arbeit.js';
 import { erzeugeScheine } from './scheine.js';
 import { mondKnopf } from './darstellung.js';
 import { willkommen } from './installieren.js';
@@ -197,6 +198,7 @@ function zeichneKopf() {
     t.setAttribute('aria-pressed', String(t.dataset.ansicht === S.ansicht));
     if (t.dataset.ansicht === S.ansicht) $('#navtitel').textContent = t.textContent;
   }
+  $('#arbeitknopf').hidden = !v.jagd;
   // In der Jagd-Ansicht steht das Datum erst bei der Ansitzeinrichtung und über der Belegungstabelle
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
   $('#datumlabel').textContent = 'Mähtag';
@@ -474,6 +476,8 @@ $('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine
 $('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
+const arbeit = erzeugeArbeit({ S, el, bogenName, heute });
+$('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
 setInterval(async () => {
   if (S.ansicht !== 'kitz' || zeichner.aktiv() || document.hidden || $('#app').hidden || !api.eingeloggt()) return;
@@ -598,6 +602,8 @@ async function start() {
   if (S.jagdGesperrt) zeigeGesperrt();
   else uvv.erinnern(() => wechsleAnsicht('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();
+  // Link aus der WhatsApp-Einladung zum Arbeitseinsatz
+  if (arbeitAusLink()) { history.replaceState(null, '', location.pathname); if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); }
   if (verfuegbareAnsichten().jagd) {
     jagdzeiten.meldeTermine();
     // Die installierte App bleibt oft offen: beim Zurückkehren erneut nachsehen
@@ -623,4 +629,4 @@ if (location.search.startsWith('?einladung=') && location.hash && codeAusLink())
   else if (codeAusLink()) einladen(); else starten();
 }
 // Einladungslink, während die App schon offen ist
-window.addEventListener('hashchange', () => { if (codeAusLink() || ausMail() || einsatzAusLink()) location.reload(); });
+window.addEventListener('hashchange', () => { if (codeAusLink() || ausMail() || einsatzAusLink() || arbeitAusLink()) location.reload(); });
