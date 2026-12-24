@@ -274,6 +274,12 @@ function zeichneKarte() {
   zeichner.zeichneKarte();
 }
 
+// Die geöffnete Legende klappt bei jedem Tipp außerhalb wieder ein
+document.addEventListener('pointerdown', ev => {
+  const l = document.querySelector('#legende');
+  if (l && l.open && !l.contains(ev.target)) l.open = false;
+}, true);
+
 function zeichneLegende() {
   const rahmen = $('#legende'), l = rahmen.querySelector('.legendeinhalt'); l.replaceChildren();
   // In der Jagd erklären die Schalter auf der Karte schon alles, die Legende entfällt
