@@ -613,8 +613,14 @@ async function start() {
 
 const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldung());
 vergessenKnopf(el);
-const mailLink = ausMail();
-if (mailLink) zeigeNeuesPasswort(el, mailLink, starten);
-else if (codeAusLink()) zeigeEinladung(el, codeAusLink(), starten); else starten();
+const einladen = () => zeigeEinladung(el, codeAusLink(), starten);
+// Nach dem Bestätigungslink ist man angemeldet; klappt das nicht, bleibt die Einladung mit „Ich habe schon ein Konto“
+if (location.search.startsWith('?einladung=') && location.hash && codeAusLink()) {
+  api.sitzungAusLink().catch(() => {}).then(() => { history.replaceState(null, '', location.pathname + location.search); einladen(); });
+} else {
+  const mailLink = ausMail();
+  if (mailLink) zeigeNeuesPasswort(el, mailLink, starten);
+  else if (codeAusLink()) einladen(); else starten();
+}
 // Einladungslink, während die App schon offen ist
 window.addEventListener('hashchange', () => { if (codeAusLink() || ausMail() || einsatzAusLink()) location.reload(); });

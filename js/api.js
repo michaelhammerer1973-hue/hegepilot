@@ -2,6 +2,7 @@
 // Gesprochen wird nur die Standard-Schnittstelle (GoTrue-Anmeldung und PostgREST). Beides lässt sich
 // auch auf einem eigenen Server (z. B. Hetzner) betreiben; dann ändert sich nur config.js.
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js';
+import { captchaToken } from './captcha.js';
 
 const SESSION_KEY = 'hegewerk.session';
 let session = null;
@@ -70,15 +71,25 @@ async function authed(method, path, body, zusatz, zeit) {
   }
 }
 
+// Anmeldung, neues Konto und Passwort-Link tragen das Turnstile-Token mit, falls eingeschaltet
+async function mitPruefung(body) {
+  const token = await captchaToken();
+  return token ? { ...body, gotrue_meta_security: { captcha_token: token } } : body;
+}
+const pruefungFehlt = e => /captcha/i.test(e.message);
+const PRUEFTEXT = 'Die Sicherheitsprüfung hat nicht geklappt. Bitte die App neu laden und noch einmal versuchen.';
+
 export const eingeloggt = () => !!session;
 export const meineId = () => session && session.user.id;
 export const meineEmail = () => session && session.user.email;
 
 export async function anmelden(email, passwort) {
   try {
-    const t = await call('POST', '/auth/v1/token?grant_type=password', { body: { email, password: passwort }, auth: false });
+    const t = await call('POST', '/auth/v1/token?grant_type=password', { body: await mitPruefung({ email, password: passwort }), auth: false });
     saveSession(fromToken(t));
   } catch (e) {
+    if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
+    if (/not confirmed/i.test(e.message)) throw new ApiError('Bitte bestätige zuerst deine E-Mail-Adresse über den Link in unserer E-Mail (auch im Spam-Ordner nachsehen).', e.status);
     if (e.status === 400 || e.status === 401) throw new ApiError('E-Mail oder Passwort stimmt nicht.', e.status);
     throw e;
   }
@@ -87,29 +98,45 @@ export async function anmelden(email, passwort) {
 // Funktion ohne Anmeldung aufrufen (Einladung ansehen)
 export const anonym = (funktion, parameter = {}) => call('POST', `/rest/v1/rpc/${funktion}`, { body: parameter, auth: false });
 
-// Neues Konto, nur über eine Einladung genutzt
-export async function registrieren(email, passwort) {
+// Neues Konto, nur über eine Einladung genutzt. Verlangt Supabase eine Bestätigung, kommt false zurück;
+// der Link in der E-Mail führt dann wieder zu dieser Einladung.
+export async function registrieren(email, passwort, code) {
+  const ziel = location.origin + location.pathname.replace(/[^/]*$/, '') + (code ? `?einladung=${code}` : '');
   let t;
   try {
-    t = await call('POST', '/auth/v1/signup', { body: { email, password: passwort }, auth: false });
+    t = await call('POST', '/auth/v1/signup?redirect_to=' + encodeURIComponent(ziel), { body: await mitPruefung({ email, password: passwort }), auth: false });
   } catch (e) {
     if (e.offline) throw e;
+    if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
+    if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
     if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Ich habe schon ein Konto“ wählen.', e.status);
     if (/signups? not allowed|disabled/i.test(e.message)) throw new ApiError('Neue Konten sind derzeit abgeschaltet. Bitte sag deinem Admin Bescheid.', e.status);
     if (/password/i.test(e.message)) throw new ApiError('Das Passwort ist zu kurz oder zu einfach.', e.status);
     throw e;
   }
-  if (!t || !t.access_token) throw new ApiError('Das Konto muss noch per E-Mail bestätigt werden. Bitte sag deinem Admin Bescheid.', 0);
+  if (!t || !t.access_token) return false;
   saveSession(fromToken(t));
+  return true;
+}
+
+// Rückkehr über den Bestätigungslink: die Angaben stehen hinter dem # der Adresse
+export async function sitzungAusLink(hash = location.hash) {
+  const p = new URLSearchParams(hash.replace(/^#/, ''));
+  if (p.get('type') !== 'signup' || !p.get('access_token')) return false;
+  const user = await call('GET', '/auth/v1/user', { auth: false, zusatz: { Authorization: 'Bearer ' + p.get('access_token') } });
+  vergissDaten();
+  saveSession(fromToken({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600, user }));
+  return true;
 }
 
 // Link zum Zurücksetzen per E-Mail; er führt zurück auf diese Seite
 export async function passwortAnfordern(email) {
   const ziel = location.origin + location.pathname.replace(/[^/]*$/, '');
   try {
-    await call('POST', '/auth/v1/recover?redirect_to=' + encodeURIComponent(ziel), { body: { email }, auth: false });
+    await call('POST', '/auth/v1/recover?redirect_to=' + encodeURIComponent(ziel), { body: await mitPruefung({ email }), auth: false });
   } catch (e) {
     if (e.offline) throw e;
+    if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
     if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
     throw new ApiError('Die E-Mail konnte nicht gesendet werden. Bitte sag deinem Admin Bescheid.', e.status);
   }

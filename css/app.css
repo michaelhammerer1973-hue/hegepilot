@@ -561,3 +561,6 @@ img.scheinfoto{display:block;width:100%;height:auto;border-radius:10px}
 dialog.feedback > .zeile,dialog.feedback > .acts,dialog.feedback > .btn:last-child{margin-top:16px}
 
 .installmeldung dt{font-weight:700;margin-top:10px}.installmeldung dd{margin:2px 0 0}.installmeldung .leer{margin-top:12px}
+
+/* Turnstile: nur sichtbar, wenn Cloudflare eine Eingabe verlangt */
+.captcha{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:5000}

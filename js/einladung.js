@@ -5,7 +5,8 @@ import * as recht from './recht.js';
 const ROLLEN = { planer: 'Planer', team: 'Team-Mitglied', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
 
 export const einladungsLink = code => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#einladung=${code}`;
-export const codeAusLink = () => (location.hash.match(/^#einladung=([0-9a-f]{32})$/) || [])[1] || null;
+// #einladung=… aus der WhatsApp-Nachricht; ?einladung=… nach der Bestätigung der E-Mail
+export const codeAusLink = () => (location.hash.match(/^#einladung=([0-9a-f]{32})$/) || location.search.match(/^\?einladung=([0-9a-f]{32})$/) || [])[1] || null;
 
 // Der WhatsApp-Text je nach Empfänger: Revieradmin, Landwirt, Kitz-Helfer oder Jäger/Planer
 export function einladungsText({ name, revier, link, admin, landwirt, kitz, jagd }) {
@@ -95,7 +96,13 @@ export async function zeigeEinladung(el, code, fertig) {
   form.addEventListener('submit', ev => {
     ev.preventDefault();
     if (ohneHaken()) return;
-    ausfuehren(neu, async () => { await api.registrieren(email.value.trim(), pass.value); await einloesen(); });
+    ausfuehren(neu, async () => {
+      if (await api.registrieren(email.value.trim(), pass.value, code)) return einloesen();
+      // Erst die E-Mail bestätigen; ein schon vorhandenes Konto verrät Supabase dabei bewusst nicht
+      box.replaceChildren(...kopf, el('p', {}, el('b', {}, 'Fast geschafft: Bitte bestätige deine E-Mail-Adresse.')),
+        el('p', {}, `Wir haben an ${email.value.trim()} eine E-Mail mit einem Link geschickt. Tippe darauf, dann geht es hier weiter.`),
+        el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann die Einladung noch einmal öffnen und „Ich habe schon ein Konto“ wählen.'), recht.linkZeile());
+    });
   });
   habe.addEventListener('click', () => {
     if (!email.value.trim() || !pass.value) return zeige('Bitte E-Mail und Passwort deines Kontos eingeben.');
