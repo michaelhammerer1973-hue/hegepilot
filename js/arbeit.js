@@ -7,12 +7,14 @@ import { hinLink } from './teams.js';
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 export const arbeitAusLink = (hash = location.hash) => hash === '#arbeit';
 
+// Kurz, aber mit allem Wesentlichen (Wortlaut Auftraggeber)
 export function einladungsText(e, bogen, link) {
-  return [`Weidmannsheil! 🦌 Arbeitseinsatz am ${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr` : ''}${bogen ? ` (${bogen})` : ''}.`,
-    e.aufgabe,
+  return ['Weidmannsheil! 🦌',
+    `Am ${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr,` : ''} haben wir einen Revier-Arbeitseinsatz${bogen ? ` (${bogen})` : ''}: ${e.aufgabe}`,
+    e.personen ? `Wir sollten mindestens ${e.personen} ${e.personen === 1 ? 'Person' : 'Personen'} sein.` : '',
     e.treffpunkt ? `Treffpunkt: ${e.treffpunkt}` : '',
-    e.personen ? `Wir brauchen ${e.personen} ${e.personen === 1 ? 'Person' : 'Personen'}.` : '',
-    `Bist du dabei? Bitte hier melden:\n${link}`].filter(Boolean).join('\n');
+    'Wäre schön, wenn wir ein schlagkräftiges Team wären. Bitte um Rückmeldung:',
+    link].filter(Boolean).join('\n');
 }
 
 export function erzeugeArbeit({ S, el, bogenName, heute }) {
