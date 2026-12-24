@@ -95,8 +95,8 @@ export function erzeugeTeams(c) {
       }
       p.append(box);
 
-      // „Ohne Antwort“ zählt die Team-Mitglieder ohne Haken; Planer müssen sich nicht anmelden
-      const offen = mitglieder.filter(l => !l.team_id && l.rolle === 'team');
+      // „Ohne Antwort“ zählt alle mit Kitzsuche im Bogen ohne Haken, auch Planer und Admins (Auftraggeber)
+      const offen = mitglieder.filter(l => !l.team_id);
       const fuss = el('div', { class: 'teamfuss' });
       const acts = el('div', { class: 'acts' });
       if (planer) acts.append(el('a', { class: 'btn whatsapp', href: `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`, target: '_blank', rel: 'noopener' },

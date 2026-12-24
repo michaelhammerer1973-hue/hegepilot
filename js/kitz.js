@@ -320,7 +320,7 @@ export function erzeugeKitz(c) {
     }
     const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
     if (markiert) {
-      const weg = knopf('✕', () => { K.zeige = null; c.neuZeichnen(); }, 'zux');
+      const weg = knopf('✕', () => { K.zeige = K.landwirt = null; c.neuZeichnen(); }, 'zux');
       weg.setAttribute('aria-label', 'Markierung aufheben');
       leiste.append(el('div', { class: 'marke' }, el('i', { class: 'sw', style: `background:${MARKE}` }), el('span', {}, darfPlanen() && !K.modus ? `${markiert.name} · antippen plant ein` : markiert.name), weg));
     }
@@ -341,7 +341,6 @@ export function erzeugeKitz(c) {
 
     const f = S.feldstuecke.find(x => x.id === K.sel);
     K.mehrDa = false;
-    if (f && f.landwirt_id) K.landwirt = f.landwirt_id;
     if (f) detail(p, f);
 
     // Ohne gewählte Fläche: dritter Bereich unter den Teams mit Planung, Einladung und Flächenpflege
@@ -527,10 +526,10 @@ export function erzeugeKitz(c) {
 
     const mitFlaechen = S.landwirte.filter(l => S.feldstuecke.some(f => f.landwirt_id === l.id));
     if (mitFlaechen.length) {
-      if (!mitFlaechen.some(l => l.id === K.landwirt)) K.landwirt = mitFlaechen[0].id;
+      // Ohne Suche ist kein Landwirt gewählt
       const gewaehlt = mitFlaechen.find(l => l.id === K.landwirt);
       // Suchfeld: wenige Buchstaben tippen, ein Tipp wählt den Landwirt
-      const suche = el('input', { type: 'search', placeholder: `Landwirt suchen (gewählt: ${gewaehlt.name})`, 'aria-label': 'Landwirt suchen', autocomplete: 'off', enterkeyhint: 'search' });
+      const suche = el('input', { type: 'search', placeholder: gewaehlt ? `Landwirt suchen (gewählt: ${gewaehlt.name})` : 'Landwirt suchen', 'aria-label': 'Landwirt suchen', autocomplete: 'off', enterkeyhint: 'search' });
       const treffer = el('div', { class: 'treffer' });
       const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       const zeige = () => {
@@ -546,15 +545,17 @@ export function erzeugeKitz(c) {
         }
       };
       suche.addEventListener('input', zeige);
-      const anzahl = S.feldstuecke.filter(f => f.landwirt_id === gewaehlt.id && !f.gesperrt).length;
-      tool.append(suche, treffer, el('p', { class: 'kurzinfo' }, `${gewaehlt.name} · ${anzahl} Fläche${anzahl === 1 ? '' : 'n'}`),
-        );
-      if (!nurSuche) tool.append(alleKnoepfe(gewaehlt.id));
+      tool.append(suche, treffer);
+      if (gewaehlt) {
+        const anzahl = S.feldstuecke.filter(f => f.landwirt_id === gewaehlt.id && !f.gesperrt).length;
+        tool.append(el('p', { class: 'kurzinfo' }, `${gewaehlt.name} · ${anzahl} Fläche${anzahl === 1 ? '' : 'n'}`));
+        if (!nurSuche) tool.append(alleKnoepfe(gewaehlt.id));
+      }
     }
     p.append(tool);
   }
 
   // Aufruf über den Einladungslink: Anmeldung sofort sichtbar
   const oeffne = () => { K.sel = null; K.zu = false; };
-  return { oeffne, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = null; } };
+  return { oeffne, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = K.landwirt = null; } };
 }
