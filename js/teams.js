@@ -1,6 +1,7 @@
 // Team-Anmeldung je Mähtag: Mitglieder melden sich bei einem Team an, der Planer legt Uhrzeit und Treffpunkt fest
 // und lädt per WhatsApp ein. Die Datenbank prüft alle Rechte (supabase/22_team_anmeldung.sql).
 import * as api from './api.js';
+import { sendeKnopf } from './push.js';
 
 const zahl = n => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -100,7 +101,8 @@ export function erzeugeTeams(c) {
       const fuss = el('div', { class: 'teamfuss' });
       const acts = el('div', { class: 'acts' });
       if (planer) acts.append(el('a', { class: 'btn whatsapp', href: `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`, target: '_blank', rel: 'noopener' },
-        boegen.length > 1 ? `Einladung ${c.bogenName(bogen)}` : 'Einladung per WhatsApp'));
+        boegen.length > 1 ? `Einladung ${c.bogenName(bogen)}` : 'Einladung per WhatsApp'),
+        sendeKnopf(el, `alle Helfer (${c.bogenName(bogen)})`, { art: 'kitz', revier_id: S.revierId, bogen_id: bogen, datum: S.datum }));
       if (acts.children.length) fuss.append(acts);
       if (offen.length && kuenftig) fuss.append(el('div', { class: 'dabei' }, `${offen.length} ohne Antwort: ${offen.map(wer).join(', ')}`));
       if (fuss.children.length) fuesse.push(fuss);

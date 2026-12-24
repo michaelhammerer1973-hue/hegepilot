@@ -3,6 +3,7 @@
 import * as api from './api.js';
 import { kartenwahl } from './karten.js';
 import { hinLink } from './teams.js';
+import { sendeKnopf } from './push.js';
 
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 export const arbeitAusLink = (hash = location.hash) => hash === '#arbeit';
@@ -19,7 +20,7 @@ export function einladungsText(e, bogen, link) {
 
 export function erzeugeArbeit({ S, el, bogenName, heute }) {
   let dlg = null, daten = null, form = null, meldung = '', karte = null;
-  const offen = new Set();
+  const offen = new Set(), klappe = new Map();   // offen: „Planen“; klappe: auf- und zugeklappte Einsätze
 
   const knopf = (text, fn, klasse = '') => {
     const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text);
@@ -95,13 +96,21 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
   function einsatz(e) {
     const planen = daten.planen.includes(e.bogen_id), ichId = api.meineId();
     const dabei = e.leute.filter(l => l.dabei), ohne = e.leute.filter(l => !l.dabei), ich = e.leute.find(l => l.benutzer_id === ichId);
-    const kasten = el('div', { class: 'msg einsatz' },
-      el('b', {}, `${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr` : ''}${S.boegen.length > 1 ? ` · ${bogenName(e.bogen_id)}` : ''}`),
+    // Über das Datum auf- und zuklappen; ein einzelner Einsatz ist gleich offen
+    const kasten = el('details', { class: 'msg einsatz' },
+      el('summary', {}, el('b', {}, `${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr` : ''}${S.boegen.length > 1 ? ` · ${bogenName(e.bogen_id)}` : ''}`),
+        el('span', { class: 'leer' }, e.personen ? `${dabei.length} von ${e.personen} dabei` : `${dabei.length} dabei`)),
       el('p', { class: 'aufgabe' }, e.aufgabe));
+    kasten.open = klappe.has(e.id) ? klappe.get(e.id) : daten.einsaetze.length === 1;
+    kasten.addEventListener('toggle', () => { if (kasten.isConnected) klappe.set(e.id, kasten.open); });
     if (e.treffpunkt || e.lat != null) kasten.append(el('p', {}, `Treffpunkt: ${e.treffpunkt || 'siehe Karte'} `,
       ...(e.lat != null ? [el('a', { href: hinLink(e), target: '_blank', rel: 'noopener' }, 'Navigieren')] : [])));
-    kasten.append(el('p', {}, el('b', {}, e.personen ? `${dabei.length} von ${e.personen} dabei` : `${dabei.length} dabei`),
-      dabei.length ? `: ${dabei.map(l => l.name).join(', ')}` : ''));
+    if (dabei.length) kasten.append(el('div', { class: 'namen' }, el('b', {}, 'Dabei:'), ...dabei.map(l => {
+      if (!planen) return el('span', {}, l.name);
+      const b = knopf(`${l.name} ✕`, () => { if (confirm(`${l.name} wieder austragen?`)) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: false, p_benutzer: l.benutzer_id })); }, 'klein');
+      b.setAttribute('aria-label', `${l.name} austragen`);
+      return b;
+    })));
     if (ohne.length) kasten.append(el('p', { class: 'leer' }, `${ohne.length} ohne Antwort: ${ohne.map(l => l.name).join(', ')}`));
     if (ich) {
       const haken = el('input', { type: 'checkbox' });
@@ -120,7 +129,8 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
         knopf('Ändern', () => { form = { ...e }; meldung = ''; zeichne(); }, 'klein'),
         knopf('Löschen', () => { if (confirm('Diesen Arbeitseinsatz löschen?')) aktion(() => api.aufrufen('arbeit_loeschen', { p_id: e.id })); }, 'klein gefahr')));
       kasten.append(el('div', { class: 'acts' }, el('a', { class: 'btn whatsapp', target: '_blank', rel: 'noopener',
-        href: `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}` }, 'Einladung per WhatsApp')), mehr);
+        href: `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}` }, 'Einladung per WhatsApp'),
+        sendeKnopf(el, 'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id })), mehr);
     }
     return kasten;
   }
@@ -151,7 +161,7 @@ export function erzeugeArbeit({ S, el, bogenName, heute }) {
     dlg = el('dialog', { class: 'feedback arbeit', 'aria-label': 'Arbeitseinsätze' });
     const dieser = dlg;
     dlg.addEventListener('close', () => { if (dlg === dieser) { karteWeg(); dlg = null; } dieser.remove(); });
-    daten = null; form = null; meldung = ''; offen.clear();
+    daten = null; form = null; meldung = ''; offen.clear(); klappe.clear();
     document.body.append(dlg);
     zeichne();
     dlg.showModal();

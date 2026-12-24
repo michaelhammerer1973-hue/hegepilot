@@ -6,6 +6,7 @@ import { erzeugeArbeit, arbeitAusLink } from './arbeit.js';
 import { erzeugeScheine } from './scheine.js';
 import { mondKnopf } from './darstellung.js';
 import { willkommen } from './installieren.js';
+import * as push from './push.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import * as dank from './dank.js';
 import * as recht from './recht.js';
@@ -64,9 +65,10 @@ $('#loginform').addEventListener('submit', async ev => {
   }
 });
 
-$('#abmelden').addEventListener('click', () => {
+$('#abmelden').addEventListener('click', async () => {
   const n = kitz.wartend();
   if (n && !confirm(`${n} Markierung${n > 1 ? 'en sind' : ' ist'} noch nicht übertragen. Sie ${n > 1 ? 'werden' : 'wird'} erst gesendet, wenn du dich wieder anmeldest. Trotzdem abmelden?`)) return;
+  await push.ausschalten().catch(() => {});
   api.abmelden(); location.reload();
 });
 
@@ -478,6 +480,21 @@ $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statist
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
 const arbeit = erzeugeArbeit({ S, el, bogenName, heute });
 $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
+
+// Benachrichtigungen je Gerät ein- oder ausschalten
+async function zeigePush() {
+  const b = $('#pushknopf'), v = verfuegbareAnsichten();
+  b.hidden = !(v.kitz || v.jagd) || !(push.moeglich() || push.erstInstallieren());
+  b.textContent = await push.an().catch(() => false) ? '🔔 Benachrichtigungen ausschalten' : '🔔 Benachrichtigungen einschalten';
+}
+$('#pushknopf').addEventListener('click', async () => {
+  if (push.erstInstallieren()) return alert('Auf dem iPhone oder iPad zuerst die App installieren („App installieren“), dann hier einschalten.');
+  try {
+    if (await push.an()) await push.ausschalten();
+    else { await push.einschalten(); alert('Benachrichtigungen sind auf diesem Gerät eingeschaltet.'); }
+  } catch (e) { alert(e.message); }
+  zeigePush();
+});
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
 setInterval(async () => {
   if (S.ansicht !== 'kitz' || zeichner.aktiv() || document.hidden || $('#app').hidden || !api.eingeloggt()) return;
@@ -602,6 +619,7 @@ async function start() {
   if (S.jagdGesperrt) zeigeGesperrt();
   else uvv.erinnern(() => wechsleAnsicht('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();
+  push.auffrischen().catch(() => {}).then(zeigePush);
   // Link aus der WhatsApp-Einladung zum Arbeitseinsatz
   if (arbeitAusLink()) { history.replaceState(null, '', location.pathname); if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); }
   if (verfuegbareAnsichten().jagd) {

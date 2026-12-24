@@ -572,3 +572,6 @@ dialog.arbeit{width:min(560px,calc(100vw - 24px))}
 .arbeit .aufgabe{white-space:pre-line}
 .arbeit form{margin:0 0 10px}
 .arbeitkarte{height:240px;border-radius:10px;overflow:hidden}
+.arbeit .einsatz>summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.arbeit .einsatz>summary::before{content:'▸'}.arbeit .einsatz[open]>summary::before{content:'▾'}
+.arbeit .namen{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}

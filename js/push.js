@@ -1,0 +1,55 @@
+// Push-Nachrichten: je Gerät einmal erlauben; Planer lösen den Versand mit einem Knopf aus.
+// Verschickt wird von der Serverfunktion "push" (supabase/functions/push), die Rechte prüft die Datenbank.
+import * as api from './api.js';
+
+export const moeglich = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+// iPhone und iPad können es nur in der installierten App
+export const erstInstallieren = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !moeglich();
+
+const roh = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+let schluessel = null;
+const holeSchluessel = async () => (schluessel ||= (await api.funktion('push', { aktion: 'schluessel' })).schluessel);
+const abo = async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription());
+const melden = a => { const j = a.toJSON(); return api.aufrufen('push_anmelden', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }); };
+
+export const an = async () => moeglich() && Notification.permission === 'granted' && !!(await abo());
+
+// Beim Start: vorhandenes Gerät der angemeldeten Person zuordnen, Schlüssel für den Knopf bereitlegen
+export async function auffrischen() {
+  if (!moeglich()) return;
+  const a = await abo();
+  if (a && Notification.permission === 'granted') await melden(a); else await holeSchluessel();
+}
+
+export async function einschalten() {
+  if (await Notification.requestPermission() !== 'granted') {
+    throw new Error('Benachrichtigungen sind blockiert. Bitte in den Einstellungen des Geräts für HegePilot erlauben.');
+  }
+  const key = roh(await holeSchluessel());
+  const reg = await navigator.serviceWorker.ready;
+  const a = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await melden(a);
+}
+
+export async function ausschalten() {
+  if (!moeglich()) return;
+  const a = await abo();
+  if (!a) return;
+  await api.aufrufen('push_abmelden', { p_endpoint: a.endpoint }).catch(() => {});
+  await a.unsubscribe();
+}
+
+// Knopf „Benachrichtigen“ für Planer (mit Rückfrage, damit nichts versehentlich rausgeht)
+export function sendeKnopf(el, wen, parameter) {
+  const b = el('button', { class: 'btn', type: 'button' }, '🔔 Benachrichtigen');
+  b.addEventListener('click', async () => {
+    if (!confirm(`Jetzt eine Benachrichtigung an ${wen} senden?`)) return;
+    b.disabled = true;
+    try {
+      const r = await api.funktion('push', { aktion: 'senden', ...parameter });
+      alert(r.personen ? `Gesendet an ${r.personen} ${r.personen === 1 ? 'Person' : 'Personen'}.` : 'Noch niemand hier hat Benachrichtigungen eingeschaltet.');
+    } catch (e) { alert(e.message); }
+    b.disabled = false;
+  });
+  return b;
+}
