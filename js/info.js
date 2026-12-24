@@ -14,6 +14,7 @@ const BEREICHE = [
     ['8. Foto-Pflicht', 'Unter „Revier verwalten → Foto-Pflicht“ festlegen, für welches Wild beim Abschuss ein Foto nötig ist (Admin Revierbogen).'],
   ]],
   ['kitz', 'Kitzsuche', [
+    ['(P)', 'Hinter dem Namen: Drohnenpilot.'],
     ['Mähtag', 'Oben das Datum wählen, dann die Fläche antippen und einplanen.'],
     ['Landwirt', 'Über die Suche wählen: seine Flächen werden pink, ein Tipp plant sie ein.'],
     ['Team-Anmeldung', 'Je Mähtag im unteren Fenster das Team antippen und „Bin am Start!“ anhaken. Der Planer legt Uhrzeit und Treffpunkt fest und lädt per WhatsApp ein. Die Nadel „T“ auf der Karte antippen: Uhrzeit, wer dabei ist und Navigieren.'],

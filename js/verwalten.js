@@ -49,7 +49,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     [V.mitglieder, V.einladungen, V.konten, V.archiv, V.regeln] = await Promise.all([
       api.aufrufen('mitglieder', { p_revier: S.revierId }),
       api.abfragen('einladungen', `revier_id=eq.${S.revierId}&eingeloest_am=is.null&revier_admin=is.false&order=erstellt_am.desc`
-        + '&select=id,name,bogen_id,kitz_rolle,team_id,jagd_rolle,revier_admin,gueltig_bis,landwirt_id'),
+        + '&select=id,name,bogen_id,kitz_rolle,team_id,jagd_rolle,revier_admin,gueltig_bis,landwirt_id,drohnenpilot'),
       api.aufrufen('landwirt_konten', { p_revier: S.revierId }),
       api.aufrufen('archiv_liste', { p_revier: S.revierId }).catch(() => []),
       api.abfragen('foto_regeln', `revier_id=eq.${S.revierId}&select=*`).catch(() => []),
@@ -116,7 +116,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
     if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
     for (const p of personen.values()) {
-      const karte = el('div', { class: 'msg' }, el('b', {}, p.name + (p.revierAdmin ? ' · Revieradmin' : '')));
+      const karte = el('div', { class: 'msg' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
       for (const [id, w] of p.boegen) {
         const team = (S.teams.find(t => t.id === w.team) || {}).name;
         karte.append(el('div', {}, `${bogenName(id)}: ${rolleText({ kitz_rolle: w.kitz, jagd_rolle: w.jagd, team })}`));
@@ -135,6 +135,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         karte.append(acts);
       }
       if (V.offen === p.id) {
+        const pilot = el('input', { type: 'checkbox' });
+        pilot.checked = S.piloten.has(p.id);
+        pilot.addEventListener('change', () => aktion(() => api.aufrufen('drohnenpilot_setzen', { p_revier: S.revierId, p_benutzer: p.id, p_an: pilot.checked }), 'Gespeichert.'));
+        karte.append(el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)'));
         const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd, team: w.team }; }, [...p.boegen.keys()][0]);
         karte.append(felder.node, el('p', { class: 'leer' }, '„keine“ bei beiden entfernt die Person aus diesem Bogen.'),
           knopf('Rechte speichern', () => aktion(() => api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() }), 'Rechte gespeichert.'), 'pri speichern'));
@@ -155,7 +159,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     d.addEventListener('toggle', () => { V.archivOffen = d.open; });
     for (const a of V.archiv) {
       const team = (S.teams.find(t => t.id === a.team_id) || {}).name;
-      d.append(el('div', { class: 'msg' }, el('b', {}, a.name),
+      d.append(el('div', { class: 'msg' }, el('b', {}, a.name + (S.piloten.has(a.benutzer_id) ? ' (P)' : '')),
         el('div', {}, `${bogenName(a.bogen_id)}: ${rolleText({ kitz_rolle: a.kitz_rolle, jagd_rolle: a.jagd_rolle, team })}`),
         el('div', { class: 'leer' }, `Archiviert am ${new Date(a.archiviert_am).toLocaleDateString('de-DE')} von ${a.archiviert_von_name || 'unbekannt'}`),
         el('div', { class: 'acts' }, knopf('Zurückholen', () => aktion(() => api.aufrufen('mitglied_zurueckholen', { p_revier: S.revierId, p_benutzer: a.benutzer_id, p_bogen: a.bogen_id }), `${a.name} hat wieder die früheren Rechte.`), 'klein'))));
@@ -171,7 +175,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (V.link) ziel.append(linkKasten(el, V.link));
     const name = el('input', { type: 'text', maxlength: 80, required: '' }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const felder = rechteFelder();
+    const pilot = el('input', { type: 'checkbox' });
     const form = el('form', { class: 'tool' }, feld('Name', name), feld('Handynummer (freiwillig, für WhatsApp)', handy), felder.node,
+      el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)'),
       el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen'));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
@@ -179,6 +185,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         const nr = handyNummer(handy.value), w = felder.werte(), wer = name.value.trim();
         if (!w.p_kitz && !w.p_jagd) throw new Error('Bitte eine Rolle für Kitzsuche oder Jagd wählen.');
         const code = await api.aufrufen('einladung_anlegen', { p_revier: S.revierId, p_name: wer, ...w });
+        // Fehlt das Kennzeichen, bleibt die Einladung gültig; es lässt sich unter „Mitglieder“ nachholen
+        if (pilot.checked) await api.aufrufen('einladung_drohnenpilot', { p_code: code }).catch(() => {});
         V.link = { code, name: wer, revier: revierName(), handy: nr, kitz: w.p_kitz, jagd: w.p_jagd };
       });
     });
@@ -197,7 +205,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     for (const e of V.einladungen) {
       const team = (S.teams.find(t => t.id === e.team_id) || {}).name;
       const bis = new Date(e.gueltig_bis);
-      ziel.append(el('div', { class: 'msg' }, el('b', {}, e.name),
+      ziel.append(el('div', { class: 'msg' }, el('b', {}, e.name + (e.drohnenpilot ? ' (P)' : '')),
         el('div', {}, `${e.bogen_id ? bogenName(e.bogen_id) + ': ' : ''}${rolleText({ ...e, team })}`),
         el('p', { class: 'leer' }, bis < new Date() ? 'abgelaufen' : `gültig bis ${bis.toLocaleDateString('de-DE')}`),
         el('div', { class: 'acts' }, knopf('Zurückziehen', () => aktion(() => geprueft(api.loeschen('einladungen', `id=eq.${e.id}`)), 'Einladung zurückgezogen.'), 'klein'))));

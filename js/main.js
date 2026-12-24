@@ -115,7 +115,7 @@ async function ladeMeins() {
 }
 
 async function ladeRevier() {
-  if (!S.revierId) { S.boegen = S.teams = S.feldstuecke = S.landwirte = []; return; }
+  if (!S.revierId) { S.boegen = S.teams = S.feldstuecke = S.landwirte = []; S.piloten = new Set(); return; }
   const q = `revier_id=eq.${S.revierId}`;
   [S.boegen, S.teams, S.feldstuecke, S.landwirte] = await Promise.all([
     api.abfragen('boegen', `${q}&select=*&order=name`),
@@ -125,6 +125,8 @@ async function ladeRevier() {
       .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
     api.abfragen('landwirte', `${q}&select=id,name,handy&order=name`),
   ]);
+  // Drohnenpiloten bekommen überall „(P)“ hinter den Namen
+  S.piloten = new Set((await api.abfragen('drohnenpiloten', `${q}&select=benutzer_id`).catch(() => [])).map(z => z.benutzer_id));
   // Nach abgelaufener Kündigung ist die Jagd gesperrt (die Datenbank setzt das durch)
   const stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0];
   S.abo = stand || null;
@@ -183,7 +185,7 @@ function zeichneKopf() {
   $('#adminwrap').hidden = !adminZeile();
   $('#statistikknopf').hidden = !(adminModus() || bogenAdminVon());
   $('#adminmodus').checked = adminModus();
-  $('#usrname').textContent = S.benutzer.name;
+  $('#usrname').textContent = S.benutzer.name + (S.piloten && S.piloten.has(api.meineId()) ? ' (P)' : '');
   $('#usrrevier').textContent = revier() ? revier().name : '';
   const rt = rollenText(); const ul = $('#usrrollen'); ul.replaceChildren(); const abo = adminZeile() ? recht.aboText(S.abo, heute()) : ''; $('#usrabo').textContent = abo; $('#usrabo').hidden = !abo;
   for (const x of rt.length ? rt : ['Noch keine Rolle']) ul.append(el('li', {}, x));

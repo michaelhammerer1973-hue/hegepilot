@@ -26,6 +26,7 @@ export function erzeugeTeams(c) {
   const { S, el } = c;
   const T = { daten: null, offen: new Set(), warten: new Map() };   // offen: aufgeklappte Teams; warten: Uhrzeiten vor dem Speichern
 
+  const wer = l => (S.piloten && S.piloten.has(l.benutzer_id) ? `${l.name} (P)` : l.name);
   const rolle = () => c.meineRolle('kitz');
   const admin = () => c.adminModus();
   const darfPlanen = bogen => admin() || !!(rolle() && rolle().rolle === 'planer' && rolle().bogen_id === bogen);
@@ -88,7 +89,7 @@ export function erzeugeTeams(c) {
           haken.addEventListener('change', () => anmelden(haken.checked ? t.id : null));
           inhalt.append(el('label', { class: 'chk' }, haken, 'Bin am Start! 🦌'));
         }
-        inhalt.append(el('div', { class: 'dabei' }, dabei.length ? `${dabei.length} dabei: ${dabei.map(l => l.name).join(', ')}` : 'noch niemand dabei'));
+        inhalt.append(el('div', { class: 'dabei' }, dabei.length ? `${dabei.length} dabei: ${dabei.map(wer).join(', ')}` : 'noch niemand dabei'));
         if (planer) planerFeld(inhalt, t, z, mitglieder.filter(l => l.team_id !== t.id), { knopf, sichern, anmelden, treffpunktWaehlen, setzTeam });
         box.append(karte);
       }
@@ -101,7 +102,7 @@ export function erzeugeTeams(c) {
       if (planer) acts.append(el('a', { class: 'btn whatsapp', href: `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`, target: '_blank', rel: 'noopener' },
         boegen.length > 1 ? `Einladung ${c.bogenName(bogen)}` : 'Einladung per WhatsApp'));
       if (acts.children.length) fuss.append(acts);
-      if (offen.length && kuenftig) fuss.append(el('div', { class: 'dabei' }, `${offen.length} ohne Antwort: ${offen.map(l => l.name).join(', ')}`));
+      if (offen.length && kuenftig) fuss.append(el('div', { class: 'dabei' }, `${offen.length} ohne Antwort: ${offen.map(wer).join(', ')}`));
       if (fuss.children.length) fuesse.push(fuss);
     }
     return fuesse;
@@ -139,7 +140,7 @@ export function erzeugeTeams(c) {
     ziel.append(reihe);
     if (andere.length) {
       const wahl = el('select', { 'aria-label': `Person in ${t.name} eintragen` }, el('option', { value: '' }, 'Person eintragen …'),
-        ...andere.map(l => el('option', { value: l.benutzer_id }, l.name)));
+        ...andere.map(l => el('option', { value: l.benutzer_id }, wer(l))));
       wahl.addEventListener('change', () => { if (wahl.value) anmelden(t.id, wahl.value); });
       ziel.append(wahl);
     }
@@ -154,7 +155,7 @@ export function erzeugeTeams(c) {
       L.marker([z.lat, z.lng], { keyboard: false, zIndexOffset: 500, title: `Treffpunkt ${team.name}`,
         icon: L.divIcon({ className: '', html: `<span class="treffmarke" style="background:${team.farbe}">T</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, `Treffpunkt ${team.name}`), el('span', {}, z.uhrzeit ? `${z.uhrzeit} Uhr` : ''),
-          el('div', {}, dabei.length ? `Dabei: ${dabei.map(l => l.name).join(', ')}` : 'noch niemand dabei'), navKnopf(z, 'Navigieren')),
+          el('div', {}, dabei.length ? `Dabei: ${dabei.map(wer).join(', ')}` : 'noch niemand dabei'), navKnopf(z, 'Navigieren')),
           { minWidth: 200, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20] })
         .on('popupopen', () => beimOeffnen && beimOeffnen())
         .addTo(ebene);
