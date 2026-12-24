@@ -228,8 +228,8 @@ a.btn{text-decoration:none}
 .teamzeile{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-size:15px}
 .teamzeile span{color:var(--muted)}
 
-/* Gesperrte Flächen: rotes X; Feedback-Fenster */
-.sperrzeichen{color:#c92a2a;font-weight:900;font-size:18px;width:18px;text-align:center;line-height:1}
+/* Gesperrte Flächen: rot umrandet; Feedback-Fenster */
+.sw.sperrzeichen{background:#fff;border:2px solid #c92a2a}
 dialog.feedback{width:min(92vw,520px);max-height:88dvh;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card);color:var(--ink)}
 dialog.feedback::backdrop{background:#0008}
 dialog.feedback h2{font-size:22px;margin-bottom:10px}

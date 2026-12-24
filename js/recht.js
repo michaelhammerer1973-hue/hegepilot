@@ -2,7 +2,7 @@
 // Die Texte selbst liegen als eigene Seiten unter recht/. Ändert sich ein Text inhaltlich, hier die Version erhöhen.
 import * as api from './api.js';
 
-export const VERSION = { nutzung: '2026-12-24', avv: '2026-12-23' };
+export const VERSION = { nutzung: '2026-12-24', avv: '2026-12-24' };
 
 const el = (tag, attrs = {}, ...kinder) => {
   const e = document.createElement(tag);

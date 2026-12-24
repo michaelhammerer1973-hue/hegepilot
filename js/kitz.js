@@ -228,7 +228,7 @@ export function erzeugeKitz(c) {
     if (p && p.abgesucht_am) Object.assign(stil, { fillColor: schraffur(farbe), fillOpacity: 0.95, weight: gewaehlt ? 4 : 2.5 });
     if (!imBogen(f) && !istPlaner()) stil.fillOpacity *= 0.5;   // fremder Bogen blass
     else if (!imBogen(f)) stil.fillOpacity *= 0.65;
-    if (f.gesperrt) Object.assign(stil, { color: '#c92a2a', weight: gewaehlt ? 4 : 2, fillColor: '#fff', fillOpacity: 0.12, dashArray: '6 4' });
+    if (f.gesperrt) Object.assign(stil, { color: '#c92a2a', weight: gewaehlt ? 4 : 2.5, fillColor: '#fff', fillOpacity: 0.12 });
     if (K.zeige && f.landwirt_id === K.zeige) {
       Object.assign(stil, { color: gewaehlt ? '#14201a' : MARKE, weight: 5 });
       if (!p && !f.gesperrt) Object.assign(stil, { fillColor: MARKE, fillOpacity: 0.45 });
@@ -252,13 +252,6 @@ export function erzeugeKitz(c) {
       }
     });
     flaeche.addTo(ebene);
-    if (f.gesperrt) {
-      // rotes X in der Mitte, bewusst kleiner als die Fläche (Breite in Metern gleichgesetzt mit der Höhe)
-      const b = flaeche.getBounds(), m = b.getCenter(), kos = Math.cos(m.lat * Math.PI / 180);
-      const h = Math.min(b.getNorth() - b.getSouth(), (b.getEast() - b.getWest()) * kos) * 0.28, w = h / kos;
-      for (const linie of [[[m.lat - h, m.lng - w], [m.lat + h, m.lng + w]], [[m.lat - h, m.lng + w], [m.lat + h, m.lng - w]]])
-        L.polyline(linie, { color: '#c92a2a', weight: 3, opacity: 0.9, interactive: false }).addTo(ebene);
-    }
     if (kitzeAuf(f)) {
       const icon = L.divIcon({ className: 'kitzicon', iconSize: [34, 34], iconAnchor: [17, 17], html: 'K' });
       L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
@@ -290,7 +283,7 @@ export function erzeugeKitz(c) {
     l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, 'Mahd geplant, noch kein Team'),
       punkt('repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'schraffiert = abgesucht, mähbar'),
       el('span', {}, el('b', { class: 'kitzicon klein' }, 'K'), 'Kitz gefunden'),
-      el('span', {}, el('b', { class: 'sperrzeichen' }, '✕'), 'gesperrt, wird nicht gemäht')));
+      el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'gesperrt, wird nicht gemäht')));
   }
 
   /* ---------- Seitenleiste ---------- */
