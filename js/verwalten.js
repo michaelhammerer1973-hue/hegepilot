@@ -122,7 +122,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
     if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
     for (const p of personen.values()) {
-      const karte = el('div', { class: 'msg' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
+      // Kopfzeile je Mitglied: Name links, beim Ändern rechts das ✕
+      const kopf = el('div', { class: 'mkopf' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
+      const karte = el('div', { class: V.offen === p.id ? 'msg mitglied offen' : 'msg mitglied' }, kopf);
       for (const [id, w] of p.boegen) {
         const team = (S.teams.find(t => t.id === w.team) || {}).name;
         karte.append(el('div', {}, `${bogenName(id)}: ${rolleText({ kitz_rolle: w.kitz, jagd_rolle: w.jagd, team })}`));
@@ -130,15 +132,17 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       // Den Admin eines Bogens ändert nur der Admin Gesamt
       const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
       if (!gesperrt && meineBoegen().length) {
-        const auf = knopf(V.offen === p.id ? 'Schließen' : 'Rechte ändern', () => { V.offen = V.offen === p.id ? null : p.id; zeichne(); }, V.offen === p.id ? 'klein' : 'klein aendern');
-        const acts = el('div', { class: 'acts' }, auf);
+        const acts = el('div', { class: 'acts' });
+        if (V.offen === p.id) {
+          const zu = knopf('✕', () => { V.offen = null; zeichne(); }, 'zux'); zu.setAttribute('aria-label', 'Schließen'); kopf.append(zu);
+        } else acts.append(knopf('Rechte ändern', () => { V.offen = p.id; zeichne(); }, 'klein aendern'));
         // Sich selbst und Revieradmins kann man nicht archivieren
         if (p.id !== api.meineId() && !p.revierAdmin) acts.append(knopf('Archivieren und Rechte entziehen', async () => {
           const nur = admin() ? '' : ' in deinem Revierbogen';
           if (!await frage(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`, 'Archivieren')) return;
           aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
-        }, 'klein gefahr'));
-        karte.append(acts);
+        }, 'klein archivknopf'));
+        if (acts.children.length) karte.append(acts);
       }
       if (V.offen === p.id) {
         const pilot = el('input', { type: 'checkbox' });
