@@ -340,7 +340,7 @@ export function erzeugeJagd(c) {
     const fertig = () => { J.formular = null; };
     const foto = document.querySelector('#f-foto') && document.querySelector('#f-foto').files[0];
     const hatFoto = !!foto || (f.abschuss && f.abschuss.foto_pfad);
-    if (f.art !== 'antrag' && fotoPflicht(bogenDerEinr(wert.einrichtung_id) || (f.abschuss && f.abschuss.bogen_id), wert.wildart, wert.geschlecht) && !hatFoto && (f.art === 'neu' || f.abschuss.erleger_id === api.meineId() || !f.abschuss.foto_pfad)) {
+    if (f.art !== 'antrag' && fotoPflicht(bogenDerEinr(wert.einrichtung_id) || (f.abschuss && f.abschuss.bogen_id), wert.wildart, wert.geschlecht) && !hatFoto && !(f.abschuss && f.abschuss.foto_geloescht) && (f.art === 'neu' || f.abschuss.erleger_id === api.meineId() || !f.abschuss.foto_pfad)) {
       J.meldung = f.art === 'neu' || f.abschuss.erleger_id === api.meineId()
         ? 'Für diesen Abschuss ist ein Foto Pflicht. Bitte zuerst ein Foto auswählen.'
         : 'Dieser Abschuss braucht ein Foto. Das kann nur der Erleger hochladen.';

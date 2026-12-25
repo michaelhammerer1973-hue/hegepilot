@@ -47,6 +47,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   async function laden() {
     V.stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0] || null;
     V.rechnung = revierAdmin() ? (await api.abfragen('rechnungsdaten', `revier_id=eq.${S.revierId}&select=*`).catch(() => []))[0] || null : null;
+    V.speicher = revierAdmin() ? (await api.aufrufen('speicher_stand', { p_revier: S.revierId }).catch(() => []))[0] || null : null;
+    // Reste eines abgebrochenen Löschens entfernen, dann die Fotos je Jagdjahr
+    if (V.speicher && admin()) await abr.fotoLoeschen(S.revierId, null).catch(() => {});
+    V.jahre = V.speicher && admin() ? await api.aufrufen('fotos_jahre', { p_revier: S.revierId }).catch(() => []) : [];
     V.uebergabe = revierAdmin() ? (await api.aufrufen('uebergaben_offen').catch(() => [])).find(u => u.revier_id === S.revierId && !u.an_mich) || null : null;
     [V.mitglieder, V.einladungen, V.konten, V.archiv, V.regeln] = await Promise.all([
       api.aufrufen('mitglieder', { p_revier: S.revierId }),
@@ -442,6 +446,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         }, 'Gekündigt.');
       }, 'gefahr'));
     }
+    speicher(ziel);
     uebergeben(ziel, s);
     ziel.append(el('h3', {}, 'Export Revierdaten'), el('p', { class: 'leer' }, 'Alle Tabellen des Reviers als ZIP-Datei, ohne Fotos und persönliche Beobachtungen.'));
     if (!admin()) ziel.append(el('p', { class: 'leer' }, 'Für den Export zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'));
@@ -449,6 +454,54 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       ev.currentTarget.disabled = true;
       aktion(() => abr.revierExport(S.revierId, revierName()), 'Export gespeichert.');
     }));
+  }
+
+  // Fotospeicher: 500 MB sind dabei, erweitern kann man erst, wenn es eng wird
+  function speicher(ziel) {
+    const s = V.speicher;
+    if (!s) return;
+    ziel.append(el('h3', {}, 'Fotospeicher'), el('p', {}, `${abr.mb(s.bytes)} MB von ${abr.mb(s.grenze)} MB belegt (Abschussfotos und Jagdscheine).`),
+      el('progress', { class: 'speicherbalken', max: s.grenze, value: Math.min(s.bytes, s.grenze), 'aria-label': 'Belegter Fotospeicher' }));
+    if (s.erweiterungen) ziel.append(el('p', { class: 'leer' }, `Zusatzspeicher: ${s.erweiterungen} × ${abr.ZUSATZ.mb} MB${s.kostenlos ? '' : `, ${abr.euro(s.erweiterungen * abr.ZUSATZ.cent)} € im Jahr`}.`));
+    freiraeumen(ziel);
+    if (s.endet) ziel.append(el('p', {}, `Ein Zusatzspeicher ist abbestellt und läuft noch bis ${new Date(s.endet + 'T12:00:00').toLocaleDateString('de-DE')}.`),
+      knopf('Doch behalten', () => aktion(() => api.aufrufen('speicher_erweitern', { p_revier: S.revierId }), 'Der Zusatzspeicher bleibt.'), 'klein'));
+    else if (s.erweiterungen && s.bytes <= s.grenze - abr.ZUSATZ.mb * 1048576) ziel.append(knopf('Zusatzspeicher abbestellen', async () => {
+      if (!await frage(`${abr.ZUSATZ.mb} MB Zusatzspeicher abbestellen?${s.kostenlos ? '' : ' Gilt zum Ende des Vertragsjahres.'}`, 'Abbestellen')) return;
+      aktion(() => api.aufrufen('speicher_abbestellen', { p_revier: S.revierId }), 'Abbestellt.');
+    }, 'klein'));
+    if (!abr.fastVoll(s) || s.endet) return;
+    const preis = s.kostenlos ? 'Für dieses Revier kostenlos.'
+      : `${abr.euro(abr.ZUSATZ.cent)} € je Vertragsjahr zusätzlich zum Paket, im laufenden Jahr anteilig ab diesem Monat. Verlängert sich mit dem Paket.`;
+    ziel.append(el('p', {}, el('b', {}, s.bytes >= s.grenze ? 'Der Speicher ist voll.' : 'Der Speicher ist fast voll.'), ` Weitere ${abr.ZUSATZ.mb} MB: ${preis}`),
+      knopf(s.kostenlos ? `Um ${abr.ZUSATZ.mb} MB erweitern` : 'Zahlungspflichtig erweitern', async () => {
+        if (!await frage(`Speicher um ${abr.ZUSATZ.mb} MB erweitern? ${preis}`, s.kostenlos ? 'Erweitern' : 'Zahlungspflichtig erweitern')) return;
+        aktion(() => api.aufrufen('speicher_erweitern', { p_revier: S.revierId }), 'Speicher erweitert.');
+      }, 'pri'));
+  }
+
+  // Alte Abschussfotos herunterladen und löschen; die Abschüsse bleiben in der Streckenliste
+  function freiraeumen(ziel) {
+    if (!admin()) { ziel.append(el('p', { class: 'leer' }, 'Zum Freiräumen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.')); return; }
+    if (!V.jahre || !V.jahre.length) return;
+    ziel.append(el('p', { class: 'leer' }, 'Abschussfotos je Jagdjahr. Beim Löschen bleiben die Abschüsse in der Streckenliste.'));
+    for (const j of V.jahre) {
+      const titel = abr.jagdjahrText(j.jahr);
+      const laden = knopf('Herunterladen', () => aktion(() => abr.fotoExport(S.revierId, j.jahr, revierName()), 'Fotos gespeichert.'), 'klein');
+      const zeile = el('div', { class: 'fotojahr' }, el('span', {}, el('b', {}, titel + (j.laufend ? ' (läuft)' : '')), el('small', {}, `${j.anzahl} Fotos · ${abr.mb(j.bytes)} MB`)), laden);
+      if (!j.laufend) {
+        const weg = knopf('Löschen', async () => {
+          if (!await frage(`${j.anzahl} Fotos aus ${titel} endgültig löschen? Sie verschwinden auch bei den Erlegern. Die Abschüsse bleiben.`, 'Löschen')) return;
+          aktion(async () => {
+            const rest = await abr.fotoLoeschen(S.revierId, j.jahr);
+            if (rest) throw new Error(`${rest} Fotos konnten noch nicht entfernt werden. Bitte später noch einmal öffnen.`);
+          }, 'Fotos gelöscht.');
+        }, 'loeschen');
+        weg.title = 'Fotos löschen'; weg.setAttribute('aria-label', `Fotos ${titel} löschen`);
+        zeile.append(weg);
+      }
+      ziel.append(zeile);
+    }
   }
 
   function zeichne() {
@@ -470,9 +523,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     dialog.scrollTop = oben;
   }
 
-  async function oeffnen() {
+  async function oeffnen(start) {
     if (!dialog) { dialog = el('dialog', { class: 'feedback verwaltung' }); document.body.append(dialog); }
     V.meldung = ''; V.link = null; V.offen = null;
+    if (typeof start === 'string') V.reiter = start;
     if (!S.boegen.length) V.reiter = 'boegen';
     dialog.replaceChildren(el('p', { class: 'leer' }, 'Lädt …'));
     dialog.showModal();

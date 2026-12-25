@@ -35,6 +35,7 @@ const BEREICHE = [
     ['Jagduhr', 'Knopf über der Karte: Sonne, Mond, Nachtzeit, „Heute frei“.'],
     ['Knöpfe', 'Unten links die Kartenart, unten rechts anlegen und bearbeiten (Planer).'],
     ['Abschuss ändern', 'Unter „Meine“ mit ✎ eine Änderung beantragen oder die Meldung nach links wischen (Streichung beantragen); der Admin Revierbogen entscheidet.'],
+    ['Fotospeicher', 'Je Revier sind 500 MB für Fotos dabei. Den Stand sieht der Revieradmin unter „Revier verwalten → Abrechnung“; wird es eng, kann er dort alte Abschussfotos je Jagdjahr herunterladen und löschen oder um 500 MB erweitern (5 € im Jahr).'],
     ['Jagdschein', 'Benutzer-Symbol → „Jagdschein“: Deckblatt, Blatt mit Foto und (falls vorhanden) Verlängerungsblatt fotografieren, „gültig bis“ angeben. Jeder mit Jagd-Rolle; vier Wochen vor Ablauf kommt eine Erinnerung. Ohne gültigen Jagdschein kein Begehungsschein. Der Admin Revierbogen erfährt in der App von neuen Jagdscheinen (bei unentgeltlichen Begehungsscheinen).'],
     ['Begehungsschein', 'Im Original mitführen. Der Admin Revierbogen trägt unter „Revier verwalten → Mitglieder“ ein, bis wann er gilt. Vier Wochen vor Ablauf kommt eine Erinnerung.'],
   ]],

@@ -13,6 +13,10 @@ export const PAKETE = [
 export const PREISSTAND = '2026-12-24';
 export const PREISTEXT = 'Jahrespreis je Revier, im Voraus. In jedem Paket sind Kitz-Helfer und Landwirte unbegrenzt dabei. Die ersten 6 Monate eines Reviers sind kostenlos.';
 export const paket = id => PAKETE.find(p => p.id === id) || null;
+// Fotospeicher: 500 MB je Revier sind dabei, jede Erweiterung um 500 MB kostet 5 € im Jahr (supabase/55_speicher.sql)
+export const ZUSATZ = { mb: 500, cent: 500 };
+export const mb = bytes => Math.round(bytes / 1048576);
+export const fastVoll = s => !!s && s.bytes >= s.grenze * 0.9;
 // Kleinstes Paket, in das so viele Jagd-Nutzer passen
 export const passendesPaket = anzahl => PAKETE.find(p => anzahl <= p.nutzer).id;
 export const euro = cent => (cent / 100).toFixed(2).replace('.', ',');
@@ -37,9 +41,9 @@ export function csv(zeilen) {
 }
 
 export const rechnungsliste = offen => csv([
-  ['Revier', 'Rechnung an', 'Straße', 'PLZ', 'Ort', 'E-Mail', 'Zeitraum von', 'bis', 'Paket', 'Art', 'Betrag in Euro'],
+  ['Revier', 'Rechnung an', 'Straße', 'PLZ', 'Ort', 'E-Mail', 'Zeitraum von', 'bis', 'Paket', 'Art', 'Betrag in Euro', 'Zusatzspeicher'],
   ...offen.map(r => [r.revier, r.rechnung_name, r.strasse, r.plz, r.ort, r.email, datum(r.jahr_ab), datum(r.jahr_bis),
-    paket(r.paket).name, r.nachberechnung ? 'Differenz Paketwechsel' : 'Jahresbetrag', euro(r.cent)]),
+    paket(r.paket).name, r.nachberechnung ? 'Nachberechnung' : 'Jahresbetrag', euro(r.cent), r.speicher ? `${r.speicher} x ${ZUSATZ.mb} MB` : '']),
 ]);
 
 export function speichern(name, inhalt) {
@@ -84,6 +88,27 @@ export async function revierExport(revierId, revierName) {
   dateien.push({ name: 'LIESMICH.txt', text: `HegePilot-Export: ${revierName}\r\nErstellt am ${datum(new Date())}\r\nTabellen als CSV (Semikolon, UTF-8). Fotos sind nicht enthalten.\r\n${fehlt.length ? 'Nicht abrufbar: ' + fehlt.join(', ') + '\r\n' : ''}` });
   speichern(`HegePilot_${revierName.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g, '_')}.zip`, zip(dateien));
   return fehlt;
+}
+
+// Abschussfotos eines Jagdjahres (1.4.–31.3.) als ZIP
+export const jagdjahrText = j => `${j}/${String(j + 1).slice(2)}`;
+export async function fotoExport(revierId, jahr, revierName) {
+  const liste = await api.aufrufen('fotos_liste', { p_revier: revierId, p_jahr: jahr });
+  const sauber = t => String(t || '').replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g, '_');
+  const dateien = [];
+  for (const [i, f] of liste.entries()) {
+    const blob = await api.fotoLaden(f.pfad);
+    dateien.push({ name: `${f.datum}_${sauber(f.wildart)}_${sauber(f.geschlecht)}_${sauber(f.erleger)}_${i + 1}.jpg`, daten: new Uint8Array(await blob.arrayBuffer()) });
+  }
+  if (!dateien.length) throw new Error('In diesem Jagdjahr gibt es keine Fotos.');
+  speichern(`HegePilot_Fotos_${sauber(revierName)}_${jahr}.zip`, zip(dateien));
+}
+// Entfernt die vorgemerkten Dateien; gibt zurück, wie viele nicht weggingen (die holt der nächste Aufruf nach)
+export async function fotoLoeschen(revierId, jahr) {
+  const pfade = await api.aufrufen('fotos_loeschen', { p_revier: revierId, p_jahr: jahr });
+  let rest = 0;
+  for (const p of pfade) if (!await api.dateiEntfernen('abschussfotos', p)) rest++;
+  return rest;
 }
 
 /* ---------- Übergabe: Fenster beim Empfänger. Erst seine Annahme macht sie gültig ---------- */

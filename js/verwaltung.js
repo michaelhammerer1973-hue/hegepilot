@@ -29,6 +29,8 @@ function einladen(revier) {
       await api.aufrufen('einladung_namen', { p_code: code, p_vorname: namen.werte().vorname, p_nachname: namen.werte().nachname }).catch(() => {});
       link = { code, name: wer, revier: revier.name, handy: nr, admin: true }; offen = null; melde('');
       await zeichne();
+      // Der Kasten mit dem WhatsApp-Knopf steht oben: hinscrollen, sonst übersieht man ihn
+      inhalt.querySelector('.msg')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) { melde(e.message); }
   });
   return form;
@@ -120,14 +122,40 @@ async function dateienAufraeumen() {
   return rest;
 }
 
+// Offene Einladungen zum Revieradmin (ohne SQL 57 nur ihre Zahl)
+function offeneTeil(r) {
+  if (!r.einladungen) return r.offen ? [el('p', { class: 'leer' }, `${r.offen} Einladung(en) noch offen`)] : [];
+  if (!r.einladungen.length) return [];
+  return [el('p', { class: 'leer' }, 'Offene Einladungen'), ...r.einladungen.map(e => {
+    const abgelaufen = new Date(e.gueltig_bis) < new Date();
+    const neu = el('button', { class: 'btn', type: 'button' }, 'Neuer Link');
+    neu.addEventListener('click', async () => {
+      try {
+        const code = await api.aufrufen('admin_einladung_erneuern', { p_id: e.id });
+        link = { code, name: e.name, revier: r.name, handy: '', admin: true }; melde('');
+        await zeichne();
+        inhalt.querySelector('.msg')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (f) { melde(f.message); }
+    });
+    const weg = el('button', { class: 'btn loeschen', type: 'button', title: 'Einladung löschen', 'aria-label': `Einladung für ${e.name} löschen` }, 'Löschen');
+    weg.addEventListener('click', async () => {
+      if (!await frage(`Die Einladung für ${e.name} löschen? Ihr Link gilt dann nicht mehr.`, 'Löschen')) return;
+      try { await api.aufrufen('admin_einladung_loeschen', { p_id: e.id }); link = null; await zeichne(); } catch (f) { melde(f.message); }
+    });
+    return el('div', { class: 'gzeile' }, el('div', {}, el('b', {}, e.name),
+      el('div', { class: 'leer' }, abgelaufen ? `Abgelaufen am ${tag(e.gueltig_bis)}` : `Gültig bis ${tag(e.gueltig_bis)}`)), neu, weg);
+  })];
+}
+
 function details(r) {
   const knopf = el('button', { class: offen === r.id ? 'btn zux' : 'btn', type: 'button' }, offen === r.id ? '✕' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
   if (offen === r.id) knopf.setAttribute('aria-label', 'Abbrechen');
   knopf.addEventListener('click', () => { offen = offen === r.id ? null : r.id; zeichne(); });
   return el('div', { class: 'msg' }, el('b', {}, r.name),
     ...probeTeil(r),
-    ...(r.offen ? [el('p', { class: 'leer' }, `${r.offen} Einladung(en) noch offen`)] : []),
+    ...offeneTeil(r),
     ...(r.bestellt && r.bestellt_am ? [el('p', { class: 'leer' }, `Bestellt am ${tag(r.bestellt_am)}`)] : []),
+    ...(r.speicher ? [el('p', { class: 'leer' }, `Fotos: ${abr.mb(r.speicher.bytes)} MB${r.speicher.erweiterungen ? `, Zusatzspeicher ${r.speicher.erweiterungen} × ${abr.ZUSATZ.mb} MB` : ''}`)] : []),
     frei(r), el('div', { class: 'acts' }, knopf), ...(offen === r.id ? [einladen(r)] : []), ...('loesch_ab' in r ? [loeschTeil(r)] : []));
 }
 
@@ -135,7 +163,7 @@ function tabelle(reviere) {
   const rumpf = el('tbody', {}), kopf = el('tr', {});
   const fuellen = () => {
     const worte = suche.toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
-    const passt = r => { const text = [r.name, ...zellen(r)].join(' ').toLocaleLowerCase('de'); return worte.every(w => text.includes(w)); };
+    const passt = r => { const text = [r.name, ...zellen(r), ...(r.einladungen || []).map(e => e.name)].join(' ').toLocaleLowerCase('de'); return worte.every(w => text.includes(w)); };
     const liste = reviere.filter(passt).sort(vergleich);
     rumpf.replaceChildren(...liste.map(r => {
       const name = el('button', { class: 'zeilenknopf', type: 'button', 'aria-expanded': String(auswahl === r.id) }, (probeOffen(r) || faellig(r) ? '⚠ ' : '') + r.name);
@@ -217,7 +245,7 @@ function abrechnungsTeil(liste) {
       await zeichne();
     });
     teil.append(el('div', { class: 'msg' }, el('b', {}, r.revier),
-      el('div', {}, `${abr.paket(r.paket).name} · ${tag(r.jahr_ab)} bis ${tag(r.jahr_bis)} · ${abr.euro(r.cent)} €${r.nachberechnung ? ' (Differenz)' : ''}`),
+      el('div', {}, `${abr.paket(r.paket).name} · ${tag(r.jahr_ab)} bis ${tag(r.jahr_bis)} · ${abr.euro(r.cent)} €${r.nachberechnung ? ' (Nachberechnung)' : ''}${r.speicher ? ` · inkl. Zusatzspeicher ${r.speicher} × ${abr.ZUSATZ.mb} MB` : ''}`),
       el('p', { class: 'leer' }, `${r.rechnung_name}, ${r.strasse}, ${r.plz} ${r.ort}, ${r.email}`), el('div', { class: 'acts' }, fertig)));
   }
   const csv = el('button', { class: 'btn pri', type: 'button' }, 'Rechnungsliste (CSV)');
@@ -277,6 +305,10 @@ function geloeschtTeil(liste) {
 async function zeichne() {
   const kuendigungen = await api.aufrufen('kuendigungen_liste').catch(() => []);
   const reviere = await api.aufrufen('reviere_uebersicht');
+  const speicher = await api.aufrufen('speicher_uebersicht').catch(() => []);
+  for (const r of reviere) r.speicher = speicher.find(x => x.revier_id === r.id) || null;
+  const einladungen = await api.aufrufen('admin_einladungen').catch(() => null);
+  for (const r of reviere) r.einladungen = einladungen && einladungen.filter(e => e.revier_id === r.id);
   const geloeschte = await api.aufrufen('geloeschte_liste').catch(() => []);
   const rechnungen = await api.aufrufen('rechnungen_offen').catch(() => null);
   const zahlungen = await api.aufrufen('zahlungen_offen').catch(() => null);

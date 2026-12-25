@@ -10,6 +10,7 @@ import * as push from './push.js';
 import * as jagdzeiten from './jagdzeiten.js';
 import * as dank from './dank.js';
 import * as recht from './recht.js';
+import * as abr from './abrechnung.js';
 import { uebergabeFragen } from './abrechnung.js';
 import { kartenwahl, setzeLand } from './karten.js';
 import * as api from './api.js';
@@ -748,6 +749,7 @@ async function start() {
   if (S.jagdGesperrt) zeigeGesperrt();
   else uvv.erinnern(() => oeffneAufgabe('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();
+  await speicherMelden();
   push.auffrischen().catch(() => {}).then(zeigePush);
   // Link aus der WhatsApp-Einladung zum Arbeitseinsatz
   const nachricht = await push.holeNachricht().catch(() => null);
@@ -768,6 +770,15 @@ async function start() {
   if (adminModus()) jagdzeiten.erinnern(() => wechsleAnsicht('jagdzeiten'));
 }
 
+// Der Fotospeicher wird eng: Der Revieradmin erfährt, dass eine Erweiterung Geld kostet
+async function speicherMelden() {
+  if (!S.admins.some(a => a.revier_id === S.revierId)) return;
+  const s = (await api.aufrufen('speicher_stand', { p_revier: S.revierId }).catch(() => []))[0];
+  if (!abr.fastVoll(s)) return;
+  const name = (S.reviere.find(r => r.id === S.revierId) || {}).name || 'Revier';
+  const kosten = s.kostenlos ? '' : ` Weitere ${abr.ZUSATZ.mb} MB kosten ${abr.euro(abr.ZUSATZ.cent)} € im Jahr.`;
+  if (await frage(`Der Fotospeicher für „${name}“ ist zu ${Math.min(100, Math.round(s.bytes / s.grenze * 100))} % belegt.${kosten}`, 'Speicher ansehen')) verwaltung.oeffnen('abrechnung');
+}
 function nachrichtAnsehen(ziel) {
   if (ziel === '#feedback') return feedback.oeffnen();
   if (arbeitAusLink(ziel)) { if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); } else location.hash = ziel;

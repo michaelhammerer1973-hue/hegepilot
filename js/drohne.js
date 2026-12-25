@@ -61,7 +61,7 @@ export function zip(liste, wann = new Date()) {
   const tag = ((wann.getFullYear() - 1980) << 9) | ((wann.getMonth() + 1) << 5) | wann.getDate();
   const teile = [], verzeichnis = []; let ort = 0;
   for (const d of liste) {
-    const name = new TextEncoder().encode(d.name), inhalt = new TextEncoder().encode(d.text);
+    const name = new TextEncoder().encode(d.name), inhalt = d.daten || new TextEncoder().encode(d.text);
     const gemeinsam = [[2, 20], [2, 0x800], [2, 0], [2, zeit], [2, tag], [4, crc(inhalt)], [4, inhalt.length], [4, inhalt.length], [2, name.length], [2, 0]];
     const lokal = kopf([[4, 0x04034b50], ...gemeinsam]);
     teile.push(lokal, name, inhalt);
