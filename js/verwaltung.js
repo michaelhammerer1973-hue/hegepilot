@@ -33,6 +33,23 @@ function einladen(revier) {
   return form;
 }
 
+const tag = s => new Date(s.length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
+
+// Seit wann und wie viele (nur Anzahlen; die Spalten gibt es ab SQL 45)
+function aboZeilen(r) {
+  if (!('jagd' in r)) return [];
+  const beginnt = new Date(r.pflichtig_ab + 'T12:00:00');
+  const stand = r.kostenlos ? `Probeabo seit ${tag(r.angelegt_am)}`
+    : beginnt > new Date() ? `Kostenlos seit ${tag(r.angelegt_am)}, berechnet ab ${tag(r.pflichtig_ab)}`
+    : r.bestellt ? `Abo läuft seit ${tag(r.pflichtig_ab)}` : `Kostenpflichtig seit ${tag(r.pflichtig_ab)}`;
+  const p = abr.paket(r.paket);
+  const jagd = `Jagd-Nutzer: ${r.jagd}${p && p.nutzer !== Infinity ? ' von ' + p.nutzer : ''}${r.jagd_eingeladen ? `, ${r.jagd_eingeladen} eingeladen` : ''}`;
+  return [el('div', {}, stand),
+    ...(r.kostenlos ? [] : [el('p', { class: 'leer' }, r.bestellt ? `Bestellt am ${tag(r.bestellt_am)}${p ? ' · Paket ' + p.name : ''}` : 'Noch nicht bestellt.')]),
+    el('div', {}, jagd),
+    el('p', { class: 'leer' }, `Nur Kitzsuche: ${r.nur_kitz} · Landwirte: ${r.landwirte}`)];
+}
+
 function frei(r) {
   if (!('kostenlos' in r)) return '';
   const box = el('input', { type: 'checkbox' });
@@ -43,7 +60,7 @@ function frei(r) {
     await zeichne();
   });
   return el('div', {}, el('label', { class: 'haken' }, box, ' Probeabo kostenlos (keine Rechnung)'),
-    el('p', { class: 'leer' }, r.kostenlos ? '' : `${r.pflichtig_ab ? 'Berechnet ab ' + new Date(r.pflichtig_ab + 'T12:00:00').toLocaleDateString('de-DE') + '. ' : ''}${r.bestellt ? 'Bestellt.' : 'Noch nicht bestellt.'}`),
+    ...('jagd' in r || r.kostenlos ? [] : [el('p', { class: 'leer' }, `${r.pflichtig_ab ? 'Berechnet ab ' + tag(r.pflichtig_ab) + '. ' : ''}${r.bestellt ? 'Bestellt.' : 'Noch nicht bestellt.'}`)]),
     ...('zahlsperre' in r && !r.kostenlos ? [sperre(r)] : []),
     ...(r.hinweis_gelesen ? [el('p', { class: 'leer' }, 'Kostenhinweis gelesen: ' + r.hinweis_gelesen)] : []));
 }
@@ -142,7 +159,7 @@ async function zeichne() {
     inhalt.append(el('div', { class: 'msg' }, el('b', {}, r.name),
       el('div', {}, r.admins ? `Admin: ${r.admins}` : 'Noch kein Admin'),
       ...(r.offen ? [el('p', { class: 'leer' }, `${r.offen} Einladung(en) noch offen`)] : []),
-      frei(r), el('div', { class: 'acts' }, knopf), ...(offen === r.id ? [einladen(r)] : [])));
+      ...aboZeilen(r), frei(r), el('div', { class: 'acts' }, knopf), ...(offen === r.id ? [einladen(r)] : [])));
   }
   const name = el('input', { type: 'text', maxlength: 60, required: '', 'aria-label': 'Name des neuen Reviers', placeholder: 'z. B. GJR Musterdorf' });
   const form = el('form', { class: 'vzeile' }, name, el('button', { class: 'btn pri', type: 'submit' }, 'Anlegen'));
