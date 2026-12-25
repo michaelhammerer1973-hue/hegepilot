@@ -10,7 +10,7 @@ function bau(tag, klasse, text) {
 }
 
 // wert() liefert das Ergebnis bei Bestätigung; bei ✕, Abbrechen oder Esc gilt "ohne"
-function fenster({ text, ja, nein, feld, wert, ohne }) {
+function fenster({ text, ja, nein, feld, wert, ohne, ohneX }) {
   return new Promise(fertig => {
     const d = bau('dialog', 'feedback frage');
     const form = bau('form');
@@ -22,7 +22,7 @@ function fenster({ text, ja, nein, feld, wert, ohne }) {
     const zu = knopf('✕', 'btn zux', () => d.close());
     zu.setAttribute('aria-label', 'Schließen');
     const kopf = bau('div', 'vkopf');
-    kopf.append(bau('p', 'fragetext', text), zu);
+    kopf.append(bau('p', 'fragetext', text), ...(ohneX ? [] : [zu]));
     // Speichern und Löschen auch hier als Diskette und Mülltonne
     const zeichen = ja === 'Speichern' ? ' speichern' : ja === 'Löschen' ? ' loeschen' : '';
     const ok = bau('button', 'btn ' + (HEIKEL.test(ja) ? 'gefahr' : 'pri') + zeichen, ja);
@@ -42,8 +42,9 @@ function fenster({ text, ja, nein, feld, wert, ohne }) {
   });
 }
 
-export const frage = (text, ja = 'Ja') => fenster({ text, ja, nein: 'Abbrechen', wert: () => true, ohne: false });
-export const hinweis = text => fenster({ text, ja: 'OK', wert: () => true, ohne: true });
+export const frage = (text, ja = 'Ja', mehr = {}) => fenster({ text, ja, nein: 'Abbrechen', wert: () => true, ohne: false, ...mehr });
+// Hinweise haben nur „OK“: ein ✕ daneben hätte keine eigene Funktion
+export const hinweis = text => fenster({ text, ja: 'OK', wert: () => true, ohne: true, ohneX: true });
 export function eingabe(text, vorgabe = '', ja = 'Speichern') {
   const feld = bau('input');
   feld.type = 'text'; feld.value = vorgabe; feld.maxLength = 500; feld.setAttribute('aria-label', text);

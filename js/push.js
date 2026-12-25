@@ -40,16 +40,19 @@ export async function ausschalten() {
   await a.unsubscribe();
 }
 
-// Beim ersten Öffnen einmal je Person und Gerät fragen. Der Tipp auf „Erlauben“ ist zugleich die Geste,
-// die der Browser für seine eigene Nachfrage verlangt. Ohne Unterstützung (iPhone ohne App) später erneut.
+// Beim ersten Öffnen einmal je Person und Gerät: Es erscheint nur die Abfrage des Geräts, kein eigenes Fenster davor
+// (Auftraggeber: keine Doppelung). Die Browser erlauben sie nur nach einem Tipp, daher beim ersten Tipp in der App.
 export async function einmalFragen(person) {
   const ablage = `hegepilot.pushgefragt.${person}`;
-  if (!moeglich() || localStorage.getItem(ablage) || Notification.permission === 'denied' || await an()) return false;
-  localStorage.setItem(ablage, '1');
-  if (!await frage('Möchtest du Benachrichtigungen erhalten, z. B. bei Mähtagen und Arbeitseinsätzen?', 'Erlauben')) return false;
-  try { await einschalten(); await hinweis('Benachrichtigungen eingeschaltet.'); }
-  catch (e) { await hinweis(e.message); }
-  return true;
+  if (!moeglich() || localStorage.getItem(ablage) || Notification.permission === 'denied' || await an()) return;
+  await holeSchluessel();   // vorab, damit nach dem Erlauben sofort angemeldet werden kann
+  const beimTipp = ev => {
+    if (ev.target.closest('#pushknopf')) return;   // die Glocke schaltet selbst
+    document.removeEventListener('click', beimTipp, true);
+    localStorage.setItem(ablage, '1');
+    einschalten().then(() => document.dispatchEvent(new Event('pushstand'))).catch(() => {});
+  };
+  document.addEventListener('click', beimTipp, true);
 }
 
 // Angetippte Nachricht: der Service Worker hat sie auf dem Gerät hinterlegt. Einmal abholen, dann ist sie weg.
@@ -67,7 +70,7 @@ export async function zeigeNachricht(n, ansehen) {
   const ziel = new URL(n.url || './', location.href).hash;
   const text = `${n.titel}\n\n${n.text}`;
   if (!ziel) return hinweis(text);
-  if (await frage(text, 'Ansehen')) ansehen(ziel);
+  if (await frage(text, 'Ansehen', { nein: 'Schließen', ohneX: true })) ansehen(ziel);
 }
 
 // Knopf „Benachrichtigen“ für Planer (mit Rückfrage, damit nichts versehentlich rausgeht)

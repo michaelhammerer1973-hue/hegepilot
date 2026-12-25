@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HegePilot">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=82">
+<link rel="stylesheet" href="css/app.css?v=83">
 </head>
 <body>
 
@@ -42,7 +42,6 @@
           <button class="tab" data-ansicht="kitz">Kitzsuche</button>
           <button class="navgruppe" id="jagdgruppe" type="button" aria-expanded="false" aria-controls="jagdmenue">Jagd <span class="pfeil" aria-hidden="true">▸</span></button>
           <div class="navunter" id="jagdmenue" role="group" aria-label="Jagd" hidden>
-            <button class="tab" data-ansicht="jagd" data-jreiter="karte">Karte</button>
             <button class="tab" data-ansicht="jagd" data-jreiter="belegung">Belegung</button>
             <button class="tab" data-ansicht="jagd" data-jreiter="meine">Meine</button>
             <button class="tab" data-ansicht="jagd" data-jreiter="strecke">Strecke</button>
@@ -108,12 +107,13 @@
 
   <section id="kitzbereich" class="bereich" hidden></section>
 
-  <section id="kassebereich" class="bereich" hidden></section>
-
-  <section id="uvvbereich" class="bereich uvv" hidden></section>
-
   <section id="jzbereich" class="bereich jz" hidden></section>
 
+  <dialog id="aufgabe" class="aufgabe" aria-label="Aufgabe">
+  <div class="fkopf"><button type="button" class="btn zux" id="aufgabezu" aria-label="Schließen" title="Schließen">✕</button></div>
+  <p id="fhinweis" class="meldung" role="status" hidden></p>
+  <section id="kassebereich" class="bereich" hidden></section>
+  <section id="uvvbereich" class="bereich uvv" hidden></section>
   <section id="jagdbereich" class="bereich" hidden>
     <p id="jmeldung" class="meldung" role="status" hidden></p>
     <div data-reiter="belegung">
@@ -121,20 +121,21 @@
       <div id="jbel"></div>
     </div>
     <div data-reiter="meine">
-      <h2>Meine Abschüsse</h2>
-      <div id="jmine"></div>
-      <h2 style="margin-top:22px">Meine Beobachtungen</h2>
-      <p class="leer">Nur du siehst diese Einträge.</p>
-      <div id="jbeob"></div>
+      <details class="klapp" open><summary><h2>Meine Abschüsse</h2></summary>
+        <div id="jmine"></div></details>
+      <details class="klapp" open><summary><h2>Meine Beobachtungen</h2></summary>
+        <p class="leer">Nur du siehst diese Einträge.</p>
+        <div id="jbeob"></div></details>
     </div>
     <div data-reiter="strecke" id="jplaner"></div>
   </section>
+  </dialog>
   </div>
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/astronomy/astronomy.browser.min.js"></script>
-<script type="importmap">{"imports":{"./config.js":"./config.js?v=82","./js/api.js":"./js/api.js?v=82","./js/captcha.js":"./js/captcha.js?v=82","./js/arbeit.js":"./js/arbeit.js?v=82","./js/push.js":"./js/push.js?v=82","./js/dialog.js":"./js/dialog.js?v=82","./js/teams.js":"./js/teams.js?v=82","./js/installieren.js":"./js/installieren.js?v=82","./js/dank.js":"./js/dank.js?v=82","./js/recht.js":"./js/recht.js?v=82","./js/abrechnung.js":"./js/abrechnung.js?v=82","./js/darstellung.js":"./js/darstellung.js?v=82","./js/astro.js":"./js/astro.js?v=82","./js/bericht.js":"./js/bericht.js?v=82","./js/einladung.js":"./js/einladung.js?v=82","./js/feedback.js":"./js/feedback.js?v=82","./js/flaechen.js":"./js/flaechen.js?v=82","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=82","./js/fotos.js":"./js/fotos.js?v=82","./js/ibalis.js":"./js/ibalis.js?v=82","./js/jagd.js":"./js/jagd.js?v=82","./js/jagduhr.js":"./js/jagduhr.js?v=82","./js/karten.js":"./js/karten.js?v=82","./js/kasse.js":"./js/kasse.js?v=82","./js/kitz.js":"./js/kitz.js?v=82","./js/landwirt.js":"./js/landwirt.js?v=82","./js/main.js":"./js/main.js?v=82","./js/offline.js":"./js/offline.js?v=82","./js/statistik.js":"./js/statistik.js?v=82","./js/uvv.js":"./js/uvv.js?v=82","./js/verwalten.js":"./js/verwalten.js?v=82","./js/verwaltung.js":"./js/verwaltung.js?v=82","./js/zeichnen.js":"./js/zeichnen.js?v=82","./js/wind.js":"./js/wind.js?v=82","./js/info.js":"./js/info.js?v=82","./js/hochsitz.js":"./js/hochsitz.js?v=82","./js/drohne.js":"./js/drohne.js?v=82","./js/passwort.js":"./js/passwort.js?v=82","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=82","./js/jzregeln.js":"./js/jzregeln.js?v=82","./js/windfahne.js":"./js/windfahne.js?v=82","./js/wetter.js":"./js/wetter.js?v=82","./js/scheine.js":"./js/scheine.js?v=82"}}</script>
-<script type="module" src="js/main.js?v=82"></script>
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=83","./js/api.js":"./js/api.js?v=83","./js/captcha.js":"./js/captcha.js?v=83","./js/arbeit.js":"./js/arbeit.js?v=83","./js/push.js":"./js/push.js?v=83","./js/dialog.js":"./js/dialog.js?v=83","./js/teams.js":"./js/teams.js?v=83","./js/installieren.js":"./js/installieren.js?v=83","./js/dank.js":"./js/dank.js?v=83","./js/recht.js":"./js/recht.js?v=83","./js/abrechnung.js":"./js/abrechnung.js?v=83","./js/darstellung.js":"./js/darstellung.js?v=83","./js/astro.js":"./js/astro.js?v=83","./js/bericht.js":"./js/bericht.js?v=83","./js/einladung.js":"./js/einladung.js?v=83","./js/feedback.js":"./js/feedback.js?v=83","./js/flaechen.js":"./js/flaechen.js?v=83","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=83","./js/fotos.js":"./js/fotos.js?v=83","./js/ibalis.js":"./js/ibalis.js?v=83","./js/jagd.js":"./js/jagd.js?v=83","./js/jagduhr.js":"./js/jagduhr.js?v=83","./js/karten.js":"./js/karten.js?v=83","./js/kasse.js":"./js/kasse.js?v=83","./js/kitz.js":"./js/kitz.js?v=83","./js/landwirt.js":"./js/landwirt.js?v=83","./js/main.js":"./js/main.js?v=83","./js/offline.js":"./js/offline.js?v=83","./js/statistik.js":"./js/statistik.js?v=83","./js/uvv.js":"./js/uvv.js?v=83","./js/verwalten.js":"./js/verwalten.js?v=83","./js/verwaltung.js":"./js/verwaltung.js?v=83","./js/zeichnen.js":"./js/zeichnen.js?v=83","./js/wind.js":"./js/wind.js?v=83","./js/info.js":"./js/info.js?v=83","./js/hochsitz.js":"./js/hochsitz.js?v=83","./js/drohne.js":"./js/drohne.js?v=83","./js/passwort.js":"./js/passwort.js?v=83","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=83","./js/jzregeln.js":"./js/jzregeln.js?v=83","./js/windfahne.js":"./js/windfahne.js?v=83","./js/wetter.js":"./js/wetter.js?v=83","./js/scheine.js":"./js/scheine.js?v=83"}}</script>
+<script type="module" src="js/main.js?v=83"></script>
 </body>
 </html>

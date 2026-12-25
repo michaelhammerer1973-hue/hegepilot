@@ -120,6 +120,7 @@ async function ladeMeins() {
 
 async function ladeRevier() {
   setzeLand((S.reviere.find(r => r.id === S.revierId) || {}).bundesland);
+  jagdzeiten.setzeRevier(S.revierId);
   if (!S.revierId) { S.boegen = S.teams = S.feldstuecke = S.landwirte = []; S.piloten = new Set(); return; }
   const q = `revier_id=eq.${S.revierId}`;
   [S.boegen, S.teams, S.feldstuecke, S.landwirte] = await Promise.all([
@@ -163,8 +164,6 @@ function rollenText() {
 
 function zeichneKopf() {
   document.body.classList.toggle('am', adminModus());
-  document.body.classList.toggle('kassenansicht', S.ansicht === 'kasse');
-  document.body.classList.toggle('uvvansicht', S.ansicht === 'uvv');
   document.body.classList.toggle('jzansicht', S.ansicht === 'jagdzeiten');
   document.body.classList.toggle('blatt', S.reviere.length > 0);
   const kitzan = S.ansicht === 'kitz' && S.reviere.length > 0;
@@ -213,11 +212,13 @@ function zeichneKopf() {
 function zeigeMenue({ reiter, planer, offen }) {
   for (const t of document.querySelectorAll('.tab[data-ansicht]')) {
     const k = t.dataset.jreiter;
-    const an = t.dataset.ansicht === S.ansicht && (!k || k === reiter);
+    const name = t.dataset.ansicht;
+    const an = S.fenster ? name === S.fenster : name === S.ansicht && (!k || k === reiter);
     t.setAttribute('aria-pressed', String(an));
     if (k === 'strecke') { t.hidden = !planer; t.textContent = offen ? `Strecke (${offen})` : 'Strecke'; }
-    if (an) $('#navtitel').textContent = k === 'karte' ? 'Jagd' : k === 'strecke' ? 'Strecke' : t.textContent;
+    if (an) $('#navtitel').textContent = k === 'strecke' ? 'Strecke' : t.textContent;
   }
+  if (S.ansicht === 'jagd' && reiter === 'karte' && !S.fenster) $('#navtitel').textContent = 'Jagd';
 }
 function jagdOffen(auf) {
   $('#jagdmenue').hidden = !auf;
@@ -359,16 +360,10 @@ function importFeld() {
 }
 
 function zeichneListen() {
-  $('#kassebereich').hidden = S.ansicht !== 'kasse';
-  if (S.ansicht === 'kasse') kasse.zeichne($('#kassebereich'));
-  $('#uvvbereich').hidden = S.ansicht !== 'uvv';
-  if (S.ansicht === 'uvv') uvv.zeichne($('#uvvbereich'));
   $('#jzbereich').hidden = S.ansicht !== 'jagdzeiten';
-  if (S.ansicht === 'jagdzeiten') jagdzeiten.zeichne($('#jzbereich'), { ort: reviermitte(), betreiber: !!S.benutzer.ist_betreiber, zurueck: () => wechsleAnsicht('jagd') });
+  if (S.ansicht === 'jagdzeiten') jagdzeiten.zeichne($('#jzbereich'), { ort: reviermitte(), pflege: adminModus(), zurueck: () => wechsleAnsicht('jagd') });
   else delete $('#jzbereich').dataset.bereit;
-  const j = S.ansicht === 'jagd' && S.reviere.length > 0;
-  $('#jagdbereich').hidden = !j;
-  if (j) jagd.zeichneListen();
+  zeichneAufgabe();
   const k = S.ansicht === 'kitz' && !!revier() && S.feldstuecke.length > 0;
   $('#kitzbereich').hidden = !k;
   if (k) {
@@ -378,9 +373,31 @@ function zeichneListen() {
   }
 }
 
+// Belegung, Meine, Strecke, Kasse und UVV erscheinen als Fenster mit ✕ über der Karte (Auftraggeber)
+function zeichneAufgabe() {
+  const jagdda = S.ansicht === 'jagd' && S.reviere.length > 0;
+  const reiter = jagdda ? jagd.menueStand().reiter : 'karte';
+  const art = S.fenster || (reiter !== 'karte' ? reiter : null);
+  const d = $('#aufgabe');
+  $('#kassebereich').hidden = art !== 'kasse';
+  if (art === 'kasse') kasse.zeichne($('#kassebereich'));
+  $('#uvvbereich').hidden = art !== 'uvv';
+  if (art === 'uvv') uvv.zeichne($('#uvvbereich'));
+  $('#jagdbereich').hidden = !jagdda || !!S.fenster || !art;
+  if (jagdda) jagd.zeichneListen();
+  if (art && !d.open) { d.showModal(); d.scrollTop = 0; }
+  else if (!art && d.open) d.close();
+}
+async function oeffneAufgabe(name) {
+  if (verfuegbareAnsichten().jagd && S.ansicht !== 'jagd') await wechsleAnsicht('jagd');
+  S.fenster = name; jagd.waehle('karte');
+  await (name === 'kasse' ? kasse : uvv).laden().catch(e => zeigeHinweis(e.message));
+  zeichneAlles();
+}
+
 function zeichneAlles() {
   zeichneKopf();
-  if (!['kasse', 'uvv', 'jagdzeiten'].includes(S.ansicht)) { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
+  if (S.ansicht !== 'jagdzeiten') { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
   zeichneListen();
 }
 
@@ -389,27 +406,42 @@ async function wechsleAnsicht(neu) {
   if (neu === S.ansicht && karte) return;
   zeichner.ende();
   if (S.ansicht === 'jagd' && karte) jagd.deaktivieren();
-  S.ansicht = neu;
+  S.ansicht = neu; S.fenster = null;
   try { localStorage.setItem('hegewerk.ansicht', neu); } catch { /* egal */ }
   if (neu === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (karte) jagd.aktivieren(); }
-  else if (neu === 'kasse') await kasse.laden();
-  else if (neu === 'uvv') await uvv.laden();
   else if (neu === 'jagdzeiten') await jagdzeiten.laden().catch(e => zeigeHinweis(e.message));
   else await kitz.laden();
   zeichneAlles();
 }
 
-function zeigeHinweis(text) { const h = $('#hinweis'); h.textContent = text || ''; h.hidden = !text; }
+function zeigeHinweis(text) {
+  // Ist ein Fenster offen, muss die Meldung dort stehen, sonst läge sie dahinter
+  for (const h of [$('#hinweis'), $('#fhinweis')]) { h.textContent = text || ''; h.hidden = !text; }
+}
 
 /* ---------- Bedienung ---------- */
 for (const t of document.querySelectorAll('.tab[data-ansicht]')) t.addEventListener('click', async () => {
-  navToggle(false);
-  if (!t.dataset.jreiter) return wechsleAnsicht(t.dataset.ansicht);
+  navToggle(false); zeigeHinweis('');
+  const ziel = t.dataset.ansicht;
+  if (ziel === 'kasse' || ziel === 'uvv') return oeffneAufgabe(ziel);
+  S.fenster = null;
+  if (!t.dataset.jreiter) return wechsleAnsicht(ziel);
   jagd.waehle(t.dataset.jreiter);
   if (S.ansicht !== 'jagd') await wechsleAnsicht('jagd'); else zeichneAlles();
-  $('#rollbereich').scrollTop = 0;
+  $('#aufgabe').scrollTop = 0;
 });
-$('#jagdgruppe').addEventListener('click', () => jagdOffen($('#jagdmenue').hidden));
+// „Jagd“ zeigt sofort die Karte und klappt die Aufgaben darunter auf; nochmal antippen schließt das Menü
+$('#jagdgruppe').addEventListener('click', async () => {
+  const kannKarte = verfuegbareAnsichten().jagd;
+  if (kannKarte && S.ansicht === 'jagd' && !$('#jagdmenue').hidden) return navToggle(false);
+  jagdOffen(kannKarte || $('#jagdmenue').hidden);
+  if (kannKarte && S.ansicht !== 'jagd') { await wechsleAnsicht('jagd'); jagdOffen(true); }
+});
+$('#aufgabezu').addEventListener('click', () => $('#aufgabe').close());
+$('#aufgabe').addEventListener('close', () => {
+  if ($('#aufgabe').open || (!S.fenster && (S.ansicht !== 'jagd' || jagd.menueStand().reiter === 'karte'))) return;
+  S.fenster = null; jagd.waehle('karte'); zeigeHinweis(''); zeichneAlles();
+});
 
 async function wechsleRevier(id) {
   zeichner.ende();
@@ -449,7 +481,7 @@ $('#tagvor').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, 1))
 $('#datum').addEventListener('change', ev => datumGeaendert(ev.target.value));
 
 // Burger-Menü (Ansichten)
-const navToggle = auf => { if (auf) jagdOffen(['jagd', 'kasse', 'uvv'].includes(S.ansicht)); $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
+const navToggle = auf => { if (auf) jagdOffen(S.ansicht === 'jagd'); $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
 $('#navknopf').addEventListener('click', () => navToggle($('#navbox').hidden));
 document.addEventListener('click', ev => { if (!ev.target.closest('.navmenu')) navToggle(false); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') navToggle(false); });
@@ -492,7 +524,7 @@ const kitz = erzeugeKitz({
 const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
 const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
-const ansichtLaden = () => ({ jagd, kasse, uvv, jagdzeiten }[S.ansicht] || kitz).laden();
+const ansichtLaden = () => ({ jagd, jagdzeiten }[S.ansicht] || kitz).laden();
 const uvv = erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
 const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
 $('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, { ...verfuegbareAnsichten(), start: !!(adminZeile() || bogenAdminVon()) }, S.ansicht); });
@@ -520,6 +552,7 @@ $('#pushknopf').addEventListener('click', async () => {
     await hinweis(an ? 'Benachrichtigungen ausgeschaltet.' : 'Benachrichtigungen eingeschaltet.');
   } catch (e) { await hinweis(e.message); zeigePush(); }
 });
+document.addEventListener('pushstand', zeigePush);
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
 setInterval(async () => {
   if (S.ansicht !== 'kitz' || zeichner.aktiv() || document.hidden || $('#app').hidden || !api.eingeloggt()) return;
@@ -635,7 +668,7 @@ async function start() {
   // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
   await willkommen(api.meineId());
-  if (verfuegbareAnsichten().kitz || verfuegbareAnsichten().jagd) await push.einmalFragen(api.meineId()).catch(() => {});
+  if (verfuegbareAnsichten().kitz || verfuegbareAnsichten().jagd) push.einmalFragen(api.meineId()).catch(() => {});
   await uebergabeFragen(el);
   // Hinweis vor Kostenbeginn: nur an den Revieradmin, denn er bezahlt
   if (!S.benutzer.ist_betreiber && S.admins.some(a => a.revier_id === S.revierId)) {
@@ -643,7 +676,7 @@ async function start() {
   }
   if (S.benutzer.ist_betreiber) betreiberErinnern();
   if (S.jagdGesperrt) zeigeGesperrt();
-  else uvv.erinnern(() => wechsleAnsicht('uvv'));
+  else uvv.erinnern(() => oeffneAufgabe('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();
   push.auffrischen().catch(() => {}).then(zeigePush);
   // Link aus der WhatsApp-Einladung zum Arbeitseinsatz
@@ -661,7 +694,7 @@ async function start() {
     danke();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && api.eingeloggt() && !document.querySelector('dialog[open]')) danke(); });
   }
-  if (S.benutzer.ist_betreiber) jagdzeiten.erinnern(() => wechsleAnsicht('jagdzeiten'));
+  if (adminModus()) jagdzeiten.erinnern(() => wechsleAnsicht('jagdzeiten'));
 }
 
 function nachrichtAnsehen(ziel) {

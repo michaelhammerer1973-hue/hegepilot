@@ -647,6 +647,36 @@ export function erzeugeJagd(c) {
   };
   const abschussKopf = mitErleger => ['Datum', 'Ansitz', 'Einrichtung', 'Wildart', 'Geschlecht', 'Alter', 'kg', ...(mitErleger ? ['Erleger'] : []), ''];
 
+  // „Meine Abschüsse“ kompakt: Datum, Wildart, Geschlecht; der Rest hinter ⓘ, ✎ beantragt eine Änderung
+  const offeneDetails = new Set();
+  const meineTabelle = liste => {
+    const tb = el('tbody');
+    for (const a of liste) {
+      const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
+      const offen = antrag && antrag.status === 'offen';
+      const paare = [['Ansitz', ANSITZ[a.ansitz]], ['Einrichtung', einrName(a)], ['Alter', `${a.alter_jahre} J.`],
+        ['Gewicht', a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'], ...(antrag ? [['Antrag', offen ? 'wartet auf Entscheidung' : antrag.status]] : [])];
+      const inhalt = el('td', { colspan: '4' }, ...paare.map(([k, v]) => el('div', {}, el('span', { class: 'leer' }, k + ': '), v)));
+      if (a.foto_pfad) inhalt.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${a.wildart}, ${a.geschlecht} – ${datumKurz(a.datum)}`), 'klein'));
+      const details = el('tr', { class: 'detail' }, inhalt);
+      details.hidden = !offeneDetails.has(a.id);
+      const info = knopf('ⓘ', () => { details.hidden = !details.hidden; offeneDetails[details.hidden ? 'delete' : 'add'](a.id); info.setAttribute('aria-expanded', String(!details.hidden)); }, 'klein icon');
+      info.setAttribute('aria-label', 'Details'); info.setAttribute('aria-expanded', String(!details.hidden));
+      const tasten = el('td', { class: 'tasten' }, info);
+      if (offen) tasten.append(el('span', { class: 'wartet', title: 'Änderung beantragt' }, '⏳'));
+      else {
+        const stift = knopf('✎', () => {
+          J.formular = { art: 'antrag', abschuss: a, werte: { ...a } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' });
+        }, 'klein icon');
+        stift.setAttribute('aria-label', 'Änderung beantragen'); stift.title = 'Änderung beantragen';
+        tasten.append(stift);
+      }
+      const kurz = new Date(a.datum + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+      tb.append(el('tr', {}, el('td', {}, kurz), el('td', {}, a.wildart), el('td', {}, a.geschlecht), tasten), details);
+    }
+    return el('table', { class: 'kurz' }, el('thead', {}, el('tr', {}, ...['Datum', 'Wildart', 'Geschlecht', ''].map(k => el('th', {}, k)))), tb);
+  };
+
   function zeichneListen() {
     reiter();
     const m = document.querySelector('#jmeldung'); m.textContent = J.meldung; m.hidden = !J.meldung || J.reiter === 'karte';
@@ -683,12 +713,7 @@ export function erzeugeJagd(c) {
 
     const meine = J.abs.filter(a => a.erleger_id === api.meineId());
     const mine = document.querySelector('#jmine'); mine.replaceChildren();
-    mine.append(meine.length ? tabelle(abschussKopf(false), meine.map(a => abschussZeile(a, false, (x, antrag) => {
-      if (antrag && antrag.status === 'offen') return [];
-      return [knopf('Änderung beantragen', () => {
-        J.formular = { art: 'antrag', abschuss: x, werte: { ...x } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' });
-      })];
-    }))) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
+    mine.append(meine.length ? meineTabelle(meine) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
 
     const beob = document.querySelector('#jbeob'); beob.replaceChildren();
     beob.append(J.beob.length ? tabelle(['Datum', 'Ansitz', 'Einrichtung', 'Beobachtung', ''], J.beob.map(b => {

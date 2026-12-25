@@ -264,7 +264,6 @@ dialog.foto{width:min(96vw,640px)}
 img.abschussfoto{width:100%;max-height:70dvh;object-fit:contain;border-radius:10px;background:#000}
 
 /* Kasse */
-body.kassenansicht .inhalt{display:none}
 .kassenkopf{flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .kassenkopf select{min-height:44px}
 table.kasse{width:100%;border-collapse:collapse;font-size:15px}
@@ -333,7 +332,6 @@ html,body{overscroll-behavior-y:none}
 @media(max-width:880px){.nurhandy{display:inline-flex}}
 .btn.symbol{justify-content:center;min-width:56px;text-decoration:none}
 /* UVV */
-body.uvvansicht .inhalt{display:none}
 .uvv .msg.gesperrt{border-color:var(--kitz);border-width:2px}
 .uvv .status{margin:0}
 .uvv ul{margin:0;padding-left:18px}.uvv li{margin:4px 0}
@@ -365,7 +363,6 @@ body.uvvansicht .inhalt{display:none}
 .reiter[hidden]{display:none}
 .reiter .btn{flex:1;justify-content:center;min-height:44px;padding-inline:4px;white-space:nowrap}
 .reiter .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-body[data-jr]:not([data-jr=karte]) .inhalt{display:none}
 .kschalter{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .kschalter .btn{background:var(--card);color:var(--ink);gap:6px;min-height:44px;box-shadow:0 1px 5px #0006}
 .kschalter .btn[aria-pressed=false]{opacity:.55;text-decoration:line-through}
@@ -610,3 +607,24 @@ details.mehr>*+*{margin-top:8px}
 .navtrenn{border-top:1px solid var(--line);border-radius:0 0 8px 8px}
 .kwahl-liste button[hidden]{display:none}
 dialog.frage p{white-space:pre-line}
+/* Meine Abschüsse: kleine Tabelle, Abschnitte einklappbar */
+.klapp>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}
+.klapp>summary::before{content:'▸'}.klapp[open]>summary::before{content:'▾'}
+.klapp>summary h2{margin:0}
+table.kurz th,table.kurz td{padding:6px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+table.kurz td.tasten{white-space:nowrap;text-align:right}
+table.kurz td.tasten .btn{min-width:44px;min-height:44px;justify-content:center;margin-left:4px}
+table.kurz .wartet{display:inline-block;min-width:44px;text-align:center}
+table.kurz tr[hidden]{display:none}
+.jz-kurz summary{display:block;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:24px}
+.jz-kurz summary::before{content:'▸ '}
+.jz-kurz[open] summary{white-space:normal}.jz-kurz[open] summary::before{content:'▾ '}
+/* Aufgaben als Fenster über der Karte, am Handy fast bildschirmfüllend */
+dialog.aufgabe{width:min(96vw,900px);max-width:96vw;height:fit-content;max-height:calc(100dvh - 24px);overflow:auto;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink)}
+dialog.aufgabe::backdrop{background:#0008}
+dialog.aufgabe .fkopf{position:sticky;top:0;z-index:2;height:0;display:flex;justify-content:flex-end}
+dialog.aufgabe .fkopf .zux{margin:8px 8px 0 0}
+dialog.aufgabe .bereich{padding:12px 12px 20px}
+dialog.aufgabe .bereich h2:first-child,dialog.aufgabe .klapp:first-child>summary,dialog.aufgabe .datumzeile{padding-right:52px}
+dialog.aufgabe .meldung{margin:12px 60px 0 12px}
+dialog.aufgabe .meldung[hidden]{display:none}
