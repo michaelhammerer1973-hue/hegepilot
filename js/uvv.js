@@ -20,7 +20,7 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
   const U = { einr: [], arten: [], maengel: [], checks: [], wahl: 0, meldung: '' };
 
   const knopf = (text, klick, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', klick); return b; };
-  const darf = bogen => bogenAdminVon() === bogen;
+  const darf = bogen => adminModus() || bogenAdminVon() === bogen;
   const meinBogen = () => bogenAdminVon() || (meineRolle('jagd') || {}).bogen_id || null;
   // Der Revieradmin sieht alle Bögen, alle anderen nur den eigenen
   const sichtbareBoegen = () => (adminModus() ? S.boegen.filter(b => !U.wahl || b.id === U.wahl) : S.boegen.filter(b => b.id === meinBogen()));
@@ -159,9 +159,9 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     }
   }
 
-  // Beim Öffnen der App: den Bogen-Admin an die fällige Prüfung erinnern
+  // Beim Öffnen der App: Revieradmin und Bogen-Admin an die fällige Prüfung erinnern
   async function erinnern(oeffnen) {
-    if (!S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin')) return;
+    if (!adminModus() && !S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin')) return;
     const faellig = await api.aufrufen('uvv_faellig', { p_revier: S.revierId }).catch(() => []);
     if (!faellig.length) return;
     const dlg = el('dialog', { class: 'feedback', 'aria-labelledby': 'uvvtitel' });

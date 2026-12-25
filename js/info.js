@@ -51,7 +51,7 @@ const BEREICHE = [
     ['Ändern', 'Per Antrag, der Admin Revierbogen bestätigt.'],
   ]],
   ['uvv', 'UVV', [
-    ['Prüfen', 'Jede Ansitzeinrichtung einzeln: Geprüft, Mangel oder Sperren (Admin Revierbogen).'],
+    ['Prüfen', 'Jede Ansitzeinrichtung einzeln: Geprüft, Mangel oder Sperren (Revieradmin und Admin Revierbogen).'],
     ['Fällig', 'Die erste Prüfung nach 3 Monaten, danach jährlich.'],
     ['Gesperrt', 'Lässt sich nicht belegen.'],
   ]],
