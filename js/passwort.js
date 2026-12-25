@@ -1,5 +1,6 @@
 // „Passwort vergessen“: Link anfordern und nach dem Klick in der E-Mail ein neues Passwort setzen.
 import * as api from './api.js';
+import { passwortFeld } from './dialog.js';
 
 // Kommt die Seite über den Link aus der E-Mail? Die Angaben stehen hinter dem # der Adresse.
 export function ausMail(hash = location.hash) {
@@ -24,7 +25,7 @@ export function vergessenKnopf(el) {
       meldung.textContent = 'Falls es zu dieser Adresse ein Konto gibt, kommt gleich eine E-Mail mit einem Link. Bitte auch im Spam-Ordner nachsehen.';
     } catch (e) { meldung.textContent = e.message; knopf.disabled = false; }
   });
-  form.append(knopf, meldung);
+  form.querySelector('#neurevier').before(knopf, meldung);
 }
 
 // Seite für das neue Passwort (ersetzt solange die Anmeldung). fertig() startet die App.
@@ -43,11 +44,10 @@ export function zeigeNeuesPasswort(el, link, fertig) {
     box.append(logo, el('p', { class: 'fehler' }, 'Der Link ist abgelaufen oder wurde schon benutzt. Bitte fordere einen neuen an.'), zurueck);
     return;
   }
-  const feld = () => el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8' });
-  const eins = feld(), zwei = feld();
+  const [einsBox, eins] = passwortFeld(), [zweiBox, zwei] = passwortFeld();
   const fehler = el('p', { class: 'fehler', role: 'alert' }); fehler.hidden = true;
   const taste = el('button', { class: 'btn pri speichern', type: 'submit', title: 'Passwort speichern' }, 'Passwort speichern');
-  const form = el('form', { class: 'einlform' }, el('label', {}, 'Neues Passwort (mindestens 8 Zeichen)', eins), el('label', {}, 'Passwort wiederholen', zwei), fehler, taste);
+  const form = el('form', { class: 'einlform' }, el('label', {}, 'Neues Passwort (mindestens 8 Zeichen)', einsBox), el('label', {}, 'Passwort wiederholen', zweiBox), fehler, taste);
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     const zeige = t => { fehler.textContent = t; fehler.hidden = false; };

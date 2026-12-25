@@ -2,6 +2,7 @@
 import * as api from './api.js';
 import * as recht from './recht.js';
 import * as abr from './abrechnung.js';
+import { passwortFeld } from './dialog.js';
 
 export const neuAusLink = () => new URLSearchParams(location.search).has('neu');
 
@@ -43,25 +44,24 @@ export async function zeigeNeuesRevier(el, fertig) {
 
   if (!api.eingeloggt()) {
     const email = el('input', { type: 'email', autocomplete: 'username', required: '', placeholder: 'E-Mail', 'aria-label': 'E-Mail' });
-    const pass = el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8', placeholder: 'Passwort (mindestens 8 Zeichen)', 'aria-label': 'Passwort, mindestens 8 Zeichen' });
+    const [passBox, pass] = passwortFeld({ placeholder: 'Passwort (min. 8 Zeichen)', 'aria-label': 'Passwort, mindestens 8 Zeichen' });
+    const [wdhBox, wdh] = passwortFeld({ placeholder: 'Passwort wiederholen', 'aria-label': 'Passwort wiederholen' });
     const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen');
-    const habe = el('button', { class: 'btn textknopf', type: 'button' }, 'Ich habe schon ein Konto');
-    const form = el('form', { class: 'einlform' }, email, pass, fehler, neu, habe,
+    const habe = el('button', { class: 'btn textknopf wechsel', type: 'button' }, 'Schon registriert? ', el('b', {}, 'Anmelden'));
+    const form = el('form', { class: 'einlform' }, email, passBox, wdhBox, fehler, neu, habe,
       el('p', { class: 'leer klein' }, 'Wie wir mit deinen Daten umgehen, steht in der ', recht.link('datenschutz', 'Datenschutzerklärung'), '.'));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
+      if (pass.value !== wdh.value) return zeige('Die beiden Passwörter sind verschieden.');
       ausfuehren(neu, async () => {
         if (await api.registrieren(email.value.trim(), pass.value, null, '?neu=1')) return zeigeNeuesRevier(el, fertig);
         box.replaceChildren(logo(), el('p', {}, el('b', {}, 'Fast geschafft: Bitte bestätige deine E-Mail-Adresse.')),
           el('p', {}, `Wir haben an ${email.value.trim()} eine E-Mail mit einem Link geschickt. Tippe darauf, dann geht es hier weiter.`),
-          el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann „Ich habe schon ein Konto“ wählen.'), zurueck, recht.linkZeile());
+          el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann einfach anmelden.'), zurueck, recht.linkZeile());
       });
     });
-    // Ohne Eingabe geht es zurück zur Anmeldung, mit Eingabe wird gleich angemeldet
-    habe.addEventListener('click', () => {
-      if (!email.value.trim() || !pass.value) { verlassen(); return; }
-      ausfuehren(habe, async () => { await api.anmelden(email.value.trim(), pass.value); await zeigeNeuesRevier(el, fertig); });
-    });
+    // Zur eigenen Anmeldeseite; wer dort ohne Revier ankommt, landet von selbst wieder beim Anlegen
+    habe.addEventListener('click', () => { history.replaceState(null, '', location.pathname); location.reload(); });
     box.replaceChildren(logo(), preise(), el('h2', {}, 'Neues Revier anlegen'), form, recht.linkZeile());
     return;
   }

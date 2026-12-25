@@ -830,7 +830,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldung());
 vergessenKnopf(el);
 const einladen = () => zeigeEinladung(el, codeAusLink(), starten);
-// Nach dem Bestätigungslink ist man angemeldet; klappt das nicht, bleibt die Einladung mit „Ich habe schon ein Konto“
+// Nach dem Bestätigungslink ist man angemeldet; klappt das nicht, bleibt die Einladung mit „Schon registriert? Anmelden“
 if (neuAusLink()) {
   api.sitzungAusLink().catch(() => {}).then(() => {
     history.replaceState(null, '', location.pathname + location.search);

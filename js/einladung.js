@@ -1,4 +1,5 @@
 // Einladungen: Link bauen, per WhatsApp verschicken und beim Öffnen einlösen.
+import { passwortFeld } from './dialog.js';
 import * as api from './api.js';
 import * as recht from './recht.js';
 import { eingabe } from './dialog.js';
@@ -99,25 +100,41 @@ export async function zeigeEinladung(el, code, fertig) {
     return;
   }
   const email = el('input', { type: 'email', autocomplete: 'username', required: '' });
-  const pass = el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8' });
-  const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen und beitreten');
-  const habe = el('button', { class: 'btn', type: 'button' }, 'Ich habe schon ein Konto');
-  const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort (mindestens 8 Zeichen)', pass), okZeile, datenschutz, fehler, neu, habe);
-  form.addEventListener('submit', ev => {
-    ev.preventDefault();
-    if (ohneHaken()) return;
-    ausfuehren(neu, async () => {
-      if (await api.registrieren(email.value.trim(), pass.value, code)) return einloesen();
-      // Erst die E-Mail bestätigen; ein schon vorhandenes Konto verrät Supabase dabei bewusst nicht
-      box.replaceChildren(...kopf, el('p', {}, el('b', {}, 'Fast geschafft: Bitte bestätige deine E-Mail-Adresse.')),
-        el('p', {}, `Wir haben an ${email.value.trim()} eine E-Mail mit einem Link geschickt. Tippe darauf, dann geht es hier weiter.`),
-        el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann die Einladung noch einmal öffnen und „Ich habe schon ein Konto“ wählen.'), recht.linkZeile());
+  const wechsel = (frage, wort, fn) => {
+    const b = el('button', { class: 'btn textknopf wechsel', type: 'button' }, frage + ' ', el('b', {}, wort));
+    b.addEventListener('click', () => { fehler.hidden = true; fn(); });
+    return b;
+  };
+  const registrieren = () => {
+    const [passBox, pass] = passwortFeld();
+    const [wdhBox, wdh] = passwortFeld();
+    const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen und beitreten');
+    const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort (mindestens 8 Zeichen)', passBox),
+      el('label', {}, 'Passwort wiederholen', wdhBox), okZeile, datenschutz, fehler, neu);
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      if (pass.value !== wdh.value) return zeige('Die beiden Passwörter sind verschieden.');
+      if (ohneHaken()) return;
+      ausfuehren(neu, async () => {
+        if (await api.registrieren(email.value.trim(), pass.value, code)) return einloesen();
+        // Erst die E-Mail bestätigen; ein schon vorhandenes Konto verrät Supabase dabei bewusst nicht
+        box.replaceChildren(...kopf, el('p', {}, el('b', {}, 'Fast geschafft: Bitte bestätige deine E-Mail-Adresse.')),
+          el('p', {}, `Wir haben an ${email.value.trim()} eine E-Mail mit einem Link geschickt. Tippe darauf, dann geht es hier weiter.`),
+          el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann die Einladung noch einmal öffnen und „Schon registriert? Anmelden“ wählen.'), recht.linkZeile());
+      });
     });
-  });
-  habe.addEventListener('click', () => {
-    if (!email.value.trim() || !pass.value) return zeige('Bitte E-Mail und Passwort deines Kontos eingeben.');
-    if (ohneHaken()) return;
-    ausfuehren(habe, async () => { await api.anmelden(email.value.trim(), pass.value); await einloesen(); });
-  });
-  box.replaceChildren(...kopf, form, recht.linkZeile());
+    box.replaceChildren(...kopf, form, wechsel('Schon registriert?', 'Anmelden', anmelden), recht.linkZeile());
+  };
+  const anmelden = () => {
+    const [passBox, pass] = passwortFeld({ autocomplete: 'current-password', minlength: '1' });
+    const los = el('button', { class: 'btn pri', type: 'submit' }, 'Anmelden und beitreten');
+    const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort', passBox), okZeile, datenschutz, fehler, los);
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      if (ohneHaken()) return;
+      ausfuehren(los, async () => { await api.anmelden(email.value.trim(), pass.value); await einloesen(); });
+    });
+    box.replaceChildren(...kopf, form, wechsel('Noch kein Konto?', 'Jetzt registrieren', registrieren), recht.linkZeile());
+  };
+  registrieren();
 }

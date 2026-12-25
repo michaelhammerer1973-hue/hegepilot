@@ -54,6 +54,24 @@ export function eingabe(text, vorgabe = '', ja = 'Speichern', mehr = {}) {
   return fenster({ text, ja, nein: 'Abbrechen', feld, wert: () => i.value, ohne: null });
 }
 
+// Passwortfeld mit Auge zum Anzeigen. Liefert [Hülle zum Einhängen, Eingabefeld].
+const AUGE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="durch" d="M4 4l16 16"/></svg>';
+export function passwortFeld(attr = {}) {
+  const i = bau('input');
+  for (const [k, v] of Object.entries({ type: 'password', autocomplete: 'new-password', required: '', minlength: '8', ...attr })) i.setAttribute(k, v);
+  const auge = bau('button', 'auge');
+  auge.type = 'button'; auge.innerHTML = AUGE;
+  const stelle = offen => {
+    i.type = offen ? 'text' : 'password';
+    auge.setAttribute('aria-pressed', String(offen)); auge.title = offen ? 'Passwort verbergen' : 'Passwort anzeigen'; auge.setAttribute('aria-label', auge.title);
+  };
+  auge.addEventListener('click', () => stelle(i.type === 'password'));
+  stelle(false);
+  const huelle = bau('span', 'passfeld');
+  huelle.append(i, auge);
+  return [huelle, i];
+}
+
 // Kurzer Hinweis, der oben auf der Karte schwebt; ohne Text verschwindet er
 export function kartenhinweis(text) {
   let h = document.querySelector('#kartenhinweis');

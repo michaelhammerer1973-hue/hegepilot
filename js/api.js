@@ -116,7 +116,7 @@ export async function registrieren(email, passwort, code, anhang) {
     if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
     if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
     if (falscheMail(e)) throw new ApiError(MAILTEXT, e.status);
-    if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Ich habe schon ein Konto“ wählen.', e.status);
+    if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Schon registriert? Anmelden“ wählen.', e.status);
     if (/signups? not allowed|disabled/i.test(e.message)) throw new ApiError('Neue Konten sind derzeit abgeschaltet. Bitte sag deinem Admin Bescheid.', e.status);
     if (/password/i.test(e.message)) throw new ApiError('Das Passwort ist zu kurz oder zu einfach.', e.status);
     throw new ApiError('Das hat nicht geklappt. Bitte später noch einmal versuchen.', e.status);

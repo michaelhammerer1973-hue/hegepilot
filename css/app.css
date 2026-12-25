@@ -874,3 +874,10 @@ body.setzt :is(.kartendatum,#legende,#juhr,.windbox,.kschalter,.kexport,#kleiste
 #assistent .btn.gemeinsam{border:2px solid var(--gelb)}
 .wegwahl small{font-weight:400;font-size:13px}.wegwahl em{font-style:normal;font-weight:700;font-size:19px;color:light-dark(#8a5a00,#f4c430)}
 .frage label.feld{display:grid;gap:4px;margin-top:12px;font-size:14px}
+/* Passwortfeld mit Auge */
+.passfeld{position:relative;display:block}
+.passfeld input{width:100%;box-sizing:border-box;padding-right:50px}
+.passfeld .auge{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:42px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:8px}
+.passfeld .auge[aria-pressed=false] .durch{display:none}
+.btn.textknopf.wechsel{justify-content:center;width:100%;background:none;border:0;text-decoration:none;font-weight:400}
+.btn.textknopf.wechsel b{text-decoration:underline}
