@@ -681,3 +681,15 @@ dialog.aufgabe .meldung[hidden]{display:none}
 #panel details.mehr>summary{margin:0;padding-inline:0}
 #panel details.mehr[open]{padding-bottom:10px}
 #panel .gemeldet{padding-inline:13px}
+
+/* Verwaltung: eine Zeile je Revier, am Handy seitlich wischbar; der Name bleibt stehen */
+.betreiber{max-width:1150px}
+.rtabelle{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.rtabelle table{width:100%;border-collapse:collapse;font-size:14px;border-radius:0}
+.rtabelle th,.rtabelle td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.rtabelle thead th{font-size:12px;color:var(--muted)}
+.rtabelle tbody th{position:sticky;left:0;background:var(--card);font-size:14px;color:var(--ink);text-transform:none}
+.rtabelle tbody tr{cursor:pointer}
+.rtabelle tr.gewaehlt th,.rtabelle tr.gewaehlt td{background:light-dark(#e7eee0,#22332a)}
+.zeilenknopf{font:inherit;font-weight:600;background:none;border:0;color:inherit;padding:0;min-height:30px;cursor:pointer;text-align:left}
+.paketliste{margin:0;padding-left:18px;font-size:14px}

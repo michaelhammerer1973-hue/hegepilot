@@ -2,7 +2,7 @@
 // Die Texte selbst liegen als eigene Seiten unter recht/. Ändert sich ein Text inhaltlich, hier die Version erhöhen.
 import * as api from './api.js';
 
-export const VERSION = { nutzung: '2026-12-24', avv: '2026-12-24' };
+export const VERSION = { nutzung: '2026-12-25', avv: '2026-12-24' };
 
 const el = (tag, attrs = {}, ...kinder) => {
   const e = document.createElement(tag);
@@ -68,7 +68,7 @@ export async function pruefe(reviere = []) {
 }
 
 /* ---------- Hinweis vor Kostenbeginn (Revieradmin), das Lesen wird als Nachweis gespeichert ---------- */
-const PAKETPREIS = { klein: '2 Jagd-Nutzer für 19,90 €', mittel: '6 Jagd-Nutzer für 39,90 €', gross: 'unbegrenzt Jagd-Nutzer für 49,90 €' };
+const PAKETPREIS = { klein: 'Small für 19,90 €', mittel: 'Medium für 39,90 €', gross: 'Unlimited für 49,90 €' };
 const tagDavor = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
 const deutsch = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -78,9 +78,9 @@ export function aboText(stand, heute) {
   if (stand.kostenlos) return 'Probeabo kostenlos';
   return stand.pflichtig_ab && heute < stand.pflichtig_ab ? `Probeabo kostenlos bis ${deutsch(tagDavor(stand.pflichtig_ab, 1))}` : '';
 }
-// Ab 3 Wochen vor dem ersten berechneten Tag, solange nicht gekündigt
+// Ab 4 Wochen vor dem ersten berechneten Tag, solange nicht gekündigt
 export const hinweisFaellig = (stand, heute) => !!(stand && !stand.kostenlos && !stand.gekuendigt_zum
-  && stand.pflichtig_ab && heute >= tagDavor(stand.pflichtig_ab, 21));
+  && stand.pflichtig_ab && heute >= tagDavor(stand.pflichtig_ab, 28));
 
 export async function kostenhinweis(revier, stand, heute) {
   if (!hinweisFaellig(stand, heute) || document.querySelector('dialog.kostenhinweis[open]')) return;
@@ -100,9 +100,51 @@ export async function kostenhinweis(revier, stand, heute) {
     } catch (e) { fehler.textContent = e.message; fehler.hidden = false; gelesen.disabled = false; }
   });
   dlg.append(el('h3', {}, `Ab ${deutsch(stand.pflichtig_ab)} kostenpflichtig`),
-    el('p', {}, `Das Probeabo für „${revier.name}“ endet am ${deutsch(tagDavor(stand.pflichtig_ab, 1))}. Danach gilt euer Jahrespaket (${PAKETPREIS[stand.paket] || '19,90 €, 39,90 € oder 49,90 €'}), jeweils im Voraus. Kitzsuche und Landwirte bleiben kostenlos.`),
-    el('p', { class: 'leer' }, stand.bestellt ? 'Kündigen kannst du unter „Revier verwalten → Abrechnung“.' : 'Noch nicht bestellt: Ohne Bestellung lassen sich keine neuen Jagd-Nutzer anlegen. Bestellen unter „Revier verwalten → Abrechnung“.'),
+    el('p', {}, `Das Probeabo für „${revier.name}“ endet am ${deutsch(tagDavor(stand.pflichtig_ab, 1))}. Danach gilt euer Jahrespaket (${PAKETPREIS[stand.paket] || '19,90 €, 39,90 € oder 49,90 €'}), jeweils im Voraus. Kitz-Helfer und Landwirte sind darin unbegrenzt dabei.`),
+    el('p', { class: 'leer' }, stand.bestellt ? 'Kündigen kannst du unter „Revier verwalten → Abrechnung“.' : 'Noch nicht bestellt. Ohne Bestellung sind danach Jagd und Kitzsuche gesperrt, auch wenn ihr nur die Kitzsuche nutzt. Bestellen unter „Revier verwalten → Abrechnung“.'),
     fehler, gelesen);
   document.body.append(dlg);
   dlg.showModal();
+}
+
+/* ---------- Gebiet hatte schon ein Probeabo: nur ein Hinweis, es geht sofort los ---------- */
+export async function probeHinweis(revier) {
+  if (document.querySelector('dialog.probehinweis[open]')) return;
+  let am;
+  try { am = await api.aufrufen('probe_hinweis', { p_revier: revier.id }); } catch { return; }
+  if (typeof am !== 'string') return;
+  const dlg = el('dialog', { class: 'feedback zustimmung probehinweis', 'aria-label': 'Hinweis zum Probeabo' });
+  dlg.addEventListener('cancel', e => e.preventDefault());
+  const gelesen = el('button', { class: 'btn pri', type: 'button' }, 'Gelesen');
+  gelesen.addEventListener('click', async () => {
+    try { await api.aufrufen('zustimmen', { p_dokument: 'probehinweis', p_version: am, p_revier: revier.id }); } catch { /* kommt beim nächsten Öffnen wieder */ }
+    dlg.close(); dlg.remove();
+  });
+  dlg.append(el('h3', {}, 'Probeabo wird geprüft'),
+    el('p', {}, `Für das Gebiet von „${revier.name}“ gab es in den letzten 3 Jahren schon ein Probeabo. Du kannst sofort loslegen.`),
+    el('p', {}, 'Wir prüfen das in den nächsten 4 Wochen und melden uns bei Rückfragen. Besteht kein Anspruch auf ein neues Probeabo, endet es frühestens 3 Wochen nach unserer Mitteilung.'),
+    gelesen);
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+/* ---------- Ablauf im Mai oder Juni: bis 30.06. ohne Aufpreis ---------- */
+export const verlaengerungFaellig = (zugang, heute) => !!(zugang && zugang.ende && /-0[56]-/.test(zugang.ende)
+  && zugang.ende !== zugang.bis && heute >= tagDavor(zugang.ende, 28) && heute <= zugang.bis);
+
+export async function verlaengerungHinweis(revier, zugang, heute) {
+  if (!verlaengerungFaellig(zugang, heute)) return;
+  const merker = `hegepilot.verlaengert.${revier.id}.${zugang.bis}`;
+  if (localStorage.getItem(merker) || document.querySelector('dialog.verlaengert[open]')) return;
+  await new Promise(fertig => {
+    const dlg = el('dialog', { class: 'feedback zustimmung verlaengert', 'aria-label': 'Kostenlos verlängert' });
+    dlg.addEventListener('cancel', e => e.preventDefault());
+    const gelesen = el('button', { class: 'btn pri', type: 'button' }, 'Gelesen');
+    gelesen.addEventListener('click', () => { localStorage.setItem(merker, '1'); dlg.close(); dlg.remove(); fertig(); });
+    dlg.append(el('h3', {}, `Bis ${deutsch(zugang.bis)} kostenlos verlängert`),
+      el('p', {}, `Euer Zugang würde am ${deutsch(zugang.ende)} enden. Damit die Kitzsuche nicht gefährdet ist, läuft er ohne Aufpreis bis ${deutsch(zugang.bis)} weiter.`),
+      gelesen);
+    document.body.append(dlg);
+    dlg.showModal();
+  });
 }

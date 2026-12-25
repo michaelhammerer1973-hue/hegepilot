@@ -6,17 +6,17 @@ import { zip } from './drohne.js';
 import { frage } from './dialog.js';
 
 export const PAKETE = [
-  { id: 'klein', name: '2 Jagd-Nutzer', nutzer: 2, cent: 1990 },
-  { id: 'mittel', name: '6 Jagd-Nutzer', nutzer: 6, cent: 3990 },
-  { id: 'gross', name: 'Unbegrenzt Jagd-Nutzer', nutzer: Infinity, cent: 4990 },
+  { id: 'klein', name: 'Small', umfang: 'bis 2 Jagd-Nutzer', nutzer: 2, cent: 1990, text: 'Für kleine Reviere. Zugleich die Schutzgebühr für Server und Aktualisierungen.' },
+  { id: 'mittel', name: 'Medium', umfang: 'bis 6 Jagd-Nutzer', nutzer: 6, cent: 3990, text: 'Für die Jagdrunde mit mehreren Begehungsscheinen.' },
+  { id: 'gross', name: 'Unlimited', umfang: 'unbegrenzt Jagd-Nutzer', nutzer: Infinity, cent: 4990, text: 'Für große Reviere und Jagdgemeinschaften.' },
 ];
 export const PREISSTAND = '2026-12-24';
-export const PREISTEXT = '2 Jagd-Nutzer 19,90 €, 6 Jagd-Nutzer 39,90 €, unbegrenzt 49,90 € im Jahr, im Voraus. Die ersten 6 Monate eines Reviers sind kostenlos, Kitzsuche und Landwirte immer.';
+export const PREISTEXT = 'Jahrespreis je Revier, im Voraus. In jedem Paket sind Kitz-Helfer und Landwirte unbegrenzt dabei. Die ersten 6 Monate eines Reviers sind kostenlos.';
 export const paket = id => PAKETE.find(p => p.id === id) || null;
 // Kleinstes Paket, in das so viele Jagd-Nutzer passen
 export const passendesPaket = anzahl => PAKETE.find(p => anzahl <= p.nutzer).id;
 export const euro = cent => (cent / 100).toFixed(2).replace('.', ',');
-export const paketText = id => { const p = paket(id); return p ? `${p.name} · ${euro(p.cent)} € im Jahr` : ''; };
+export const paketText = id => { const p = paket(id); return p ? `${p.name} · ${p.umfang} · ${euro(p.cent)} € im Jahr` : ''; };
 const datum = s => (s ? new Date(s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }) : '');
 
 // Differenz eines größeren Pakets ab dem laufenden Monat bis zum Ende des Vertragsjahres (wie in der Datenbank)

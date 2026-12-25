@@ -195,7 +195,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (V.stand && !V.stand.kostenlos) {
       const p = abr.paket(V.stand.paket);
       ziel.append(el('p', { class: 'leer' }, !p ? 'Für Jagd-Nutzer muss der Revieradmin zuerst unter „Abrechnung“ ein Paket bestellen.'
-        : p.nutzer === Infinity ? 'Paket: unbegrenzt Jagd-Nutzer.' : `Paket: ${V.stand.jagd_anzahl} von ${p.nutzer} Jagd-Nutzern belegt (offene Einladungen zählen mit).`));
+        : p.nutzer === Infinity ? 'Paket: Unlimited.' : `Paket ${p.name}: ${V.stand.jagd_anzahl} von ${p.nutzer} Jagd-Nutzern belegt (offene Einladungen zählen mit).`));
       // Paket voll: der Revieradmin kommt von hier direkt zum größeren Paket
       if (p && V.stand.jagd_anzahl >= p.nutzer) ziel.append(revierAdmin()
         ? knopf('Größeres Paket buchen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri')
@@ -405,7 +405,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       paket.value = s.paket_naechstes || s.paket || abr.passendesPaket(s.jagd_anzahl || 0);
       const tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
       const form = el('form', { class: 'tool' }, el('p', {}, abr.PREISTEXT), el('p', { class: 'leer' }, s.vertrag_bis ? `Laufendes Vertragsjahr bis ${tag(s.vertrag_bis)}.` : `Kostenpflichtig ab ${tag(s.pflichtig_ab)}.`),
-        feld('Paket', paket), el('p', { class: 'leer' }, `Zurzeit ${s.jagd_anzahl || 0} Jagd-Nutzer.`
+        feld('Paket', paket), el('ul', { class: 'paketliste leer' }, ...abr.PAKETE.map(p => el('li', {}, el('b', {}, p.name), ': ' + p.text))),
+        el('p', { class: 'leer' }, `Zurzeit ${s.jagd_anzahl || 0} Jagd-Nutzer.`
           + (s.paket_naechstes ? ` Ab ${tag(s.naechstes_ab)}: ${abr.paket(s.paket_naechstes).name}.` : '')),
         feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email),
         ...(!offen ? [el('p', { class: 'leer' }, `Bestellt am ${new Date(d.bestellt_am).toLocaleDateString('de-DE')} von ${d.bestellt_name}.`)]

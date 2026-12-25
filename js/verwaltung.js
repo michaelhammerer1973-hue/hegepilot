@@ -35,19 +35,58 @@ function einladen(revier) {
 
 const tag = s => new Date(s.length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
 
-// Seit wann und wie viele (nur Anzahlen; die Spalten gibt es ab SQL 45)
-function aboZeilen(r) {
-  if (!('jagd' in r)) return [];
-  const beginnt = new Date(r.pflichtig_ab + 'T12:00:00');
-  const stand = r.kostenlos ? `Probeabo seit ${tag(r.angelegt_am)}`
-    : beginnt > new Date() ? `Kostenlos seit ${tag(r.angelegt_am)}, berechnet ab ${tag(r.pflichtig_ab)}`
-    : r.bestellt ? `Abo läuft seit ${tag(r.pflichtig_ab)}` : `Kostenpflichtig seit ${tag(r.pflichtig_ab)}`;
-  const p = abr.paket(r.paket);
-  const jagd = `Jagd-Nutzer: ${r.jagd}${p && p.nutzer !== Infinity ? ' von ' + p.nutzer : ''}${r.jagd_eingeladen ? `, ${r.jagd_eingeladen} eingeladen` : ''}`;
-  return [el('div', {}, stand),
-    ...(r.kostenlos ? [] : [el('p', { class: 'leer' }, r.bestellt ? `Bestellt am ${tag(r.bestellt_am)}${p ? ' · Paket ' + p.name : ''}` : 'Noch nicht bestellt.')]),
-    el('div', {}, jagd),
-    el('p', { class: 'leer' }, `Nur Kitzsuche: ${r.nur_kitz} · Landwirte: ${r.landwirte}`)];
+// Eine Zeile je Revier; ein Tipp auf die Zeile öffnet darunter Einladen, Probeabo und Sperre
+const SPALTEN = ['Revier', 'Admin', 'Probeabo seit', 'Abo seit', 'Paket gebucht', 'Jagd-Nutzer', 'Kitzsuche', 'Landwirte', 'Paket berechnet', 'Bestätigt am'];
+let auswahl = null;
+
+function zellen(r) {
+  const heute = new Date().toLocaleDateString('sv-SE');
+  const abo = r.kostenlos ? '–' : !r.pflichtig_ab ? '–' : r.pflichtig_ab > heute ? 'ab ' + tag(r.pflichtig_ab) : tag(r.pflichtig_ab);
+  const gebucht = r.kostenlos ? 'kostenlos' : abr.paket(r.paket)?.name || '–';
+  const jagd = 'jagd' in r ? String(r.jagd) + (r.jagd_eingeladen ? ` (+${r.jagd_eingeladen})` : '') : '–';
+  return [r.admins || '–', r.angelegt_am ? tag(r.angelegt_am) : '–', abo, gebucht, jagd, r.kitz ?? '–', r.landwirte ?? '–',
+    r.kostenlos || !('jagd' in r) ? '–' : abr.paket(abr.passendesPaket(r.jagd + (r.jagd_eingeladen || 0))).name,
+    r.gelesen_am ? tag(r.gelesen_am) : '–'];
+}
+
+const probeOffen = r => !!r.probe_verdacht_zu && !r.probe_geprueft_am && !r.kostenlos;
+
+function probeTeil(r) {
+  if (!r.probe_verdacht_zu) return [];
+  if (!probeOffen(r)) return [el('p', { class: 'leer' }, r.probe_beendet_am ? `Probeabo beendet am ${tag(r.probe_beendet_am)}.` : r.probe_geprueft_am ? 'Wiederholtes Gebiet geprüft, in Ordnung.' : '')];
+  const entscheiden = beenden => async () => {
+    if (beenden && !await frage(`Das Probeabo von „${r.name}“ beenden? Berechnet wird dann frühestens in 3 Wochen.`, 'Beenden')) return;
+    try { await api.aufrufen('probe_entscheiden', { p_revier: r.id, p_beenden: beenden }); melde('Gespeichert.'); } catch (e) { melde(e.message); }
+    await zeichne();
+  };
+  const ok = el('button', { class: 'btn pri', type: 'button' }, 'In Ordnung'), ende = el('button', { class: 'btn', type: 'button' }, 'Probeabo beenden');
+  ok.addEventListener('click', entscheiden(false)); ende.addEventListener('click', entscheiden(true));
+  return [el('p', {}, el('b', {}, 'Probeabo prüfen: '), `Gleiches Gebiet wie ${r.probe_verdacht_zu}.`), el('div', { class: 'acts' }, ok, ende)];
+}
+
+function details(r) {
+  const knopf = el('button', { class: offen === r.id ? 'btn zux' : 'btn', type: 'button' }, offen === r.id ? '✕' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
+  if (offen === r.id) knopf.setAttribute('aria-label', 'Abbrechen');
+  knopf.addEventListener('click', () => { offen = offen === r.id ? null : r.id; zeichne(); });
+  return el('div', { class: 'msg' }, el('b', {}, r.name),
+    ...probeTeil(r),
+    ...(r.offen ? [el('p', { class: 'leer' }, `${r.offen} Einladung(en) noch offen`)] : []),
+    ...(r.bestellt && r.bestellt_am ? [el('p', { class: 'leer' }, `Bestellt am ${tag(r.bestellt_am)}`)] : []),
+    frei(r), el('div', { class: 'acts' }, knopf), ...(offen === r.id ? [einladen(r)] : []));
+}
+
+function tabelle(reviere) {
+  const rumpf = el('tbody', {});
+  for (const r of reviere) {
+    const auf = () => { auswahl = auswahl === r.id ? null : r.id; offen = null; zeichne(); };
+    const name = el('button', { class: 'zeilenknopf', type: 'button', 'aria-expanded': String(auswahl === r.id) }, (probeOffen(r) ? '⚠ ' : '') + r.name);
+    const zeile = el('tr', auswahl === r.id ? { class: 'gewaehlt' } : {}, el('th', { scope: 'row' }, name), ...zellen(r).map(w => el('td', {}, String(w))));
+    zeile.addEventListener('click', auf);
+    rumpf.append(zeile);
+  }
+  const blatt = el('div', { class: 'rtabelle' }, el('table', {}, el('thead', {}, el('tr', {}, ...SPALTEN.map(t => el('th', { scope: 'col' }, t)))), rumpf));
+  const r = reviere.find(x => x.id === auswahl);
+  return [blatt, el('p', { class: 'leer' }, 'Jagd-Nutzer: in Klammern offene Einladungen.'), ...(r ? [details(r)] : [])];
 }
 
 function frei(r) {
@@ -60,7 +99,6 @@ function frei(r) {
     await zeichne();
   });
   return el('div', {}, el('label', { class: 'haken' }, box, ' Probeabo kostenlos (keine Rechnung)'),
-    ...('jagd' in r || r.kostenlos ? [] : [el('p', { class: 'leer' }, `${r.pflichtig_ab ? 'Berechnet ab ' + tag(r.pflichtig_ab) + '. ' : ''}${r.bestellt ? 'Bestellt.' : 'Noch nicht bestellt.'}`)]),
     ...('zahlsperre' in r && !r.kostenlos ? [sperre(r)] : []),
     ...(r.hinweis_gelesen ? [el('p', { class: 'leer' }, 'Kostenhinweis gelesen: ' + r.hinweis_gelesen)] : []));
 }
@@ -152,15 +190,7 @@ async function zeichne() {
   const zahlungen = await api.aufrufen('zahlungen_offen').catch(() => null);
   inhalt.replaceChildren();
   if (link) inhalt.append(linkKasten(el, link));
-  for (const r of reviere) {
-    const knopf = el('button', { class: offen === r.id ? 'btn zux' : 'btn', type: 'button' }, offen === r.id ? '✕' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
-    if (offen === r.id) knopf.setAttribute('aria-label', 'Abbrechen');
-    knopf.addEventListener('click', () => { offen = offen === r.id ? null : r.id; zeichne(); });
-    inhalt.append(el('div', { class: 'msg' }, el('b', {}, r.name),
-      el('div', {}, r.admins ? `Admin: ${r.admins}` : 'Noch kein Admin'),
-      ...(r.offen ? [el('p', { class: 'leer' }, `${r.offen} Einladung(en) noch offen`)] : []),
-      ...aboZeilen(r), frei(r), el('div', { class: 'acts' }, knopf), ...(offen === r.id ? [einladen(r)] : [])));
-  }
+  inhalt.append(...tabelle(reviere));
   const name = el('input', { type: 'text', maxlength: 60, required: '', 'aria-label': 'Name des neuen Reviers', placeholder: 'z. B. GJR Musterdorf' });
   const form = el('form', { class: 'vzeile' }, name, el('button', { class: 'btn pri', type: 'submit' }, 'Anlegen'));
   form.addEventListener('submit', async ev => {

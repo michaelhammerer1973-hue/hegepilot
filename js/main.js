@@ -135,18 +135,21 @@ async function ladeRevier() {
   ]);
   // Drohnenpiloten bekommen überall „(P)“ hinter den Namen
   S.piloten = new Set((await api.abfragen('drohnenpiloten', `${q}&select=benutzer_id`).catch(() => [])).map(z => z.benutzer_id));
-  // Nach abgelaufener Kündigung ist die Jagd gesperrt (die Datenbank setzt das durch)
+  // Ohne Bestellung oder nach Kündigung sind Jagd und Kitzsuche gesperrt (die Datenbank setzt das durch)
   const stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0];
   S.abo = stand || null;
   S.zahlsperre = !!(stand && stand.zahlsperre);
-  S.jagdGesperrt = stand && !stand.kostenlos && (stand.zahlsperre ? 'zahlung' : stand.gekuendigt_zum && stand.gekuendigt_zum < heute() ? stand.gekuendigt_zum : null) || null;
+  const zugang = await api.aufrufen('zugang_stand', { p_revier: S.revierId }).catch(() => null);
+  S.zugang = zugang && typeof zugang === 'object' && !Array.isArray(zugang) ? zugang : null;
+  S.jagdGesperrt = S.zugang && S.zugang.jagd ? (S.zahlsperre ? 'zahlung' : S.zugang.bis) : null;
+  S.kitzGesperrt = !!(S.zugang && S.zugang.kitz);
   await scheine.laden();
 }
 
 /* ---------- Anzeige ---------- */
 function verfuegbareAnsichten() {
   const admin = adminModus();
-  if (S.jagdGesperrt) return { kitz: admin || !!meineRolle('kitz'), jagd: false, kasse: false, uvv: false, jagdzeiten: false };
+  if (S.jagdGesperrt) return { kitz: !S.kitzGesperrt && (admin || !!meineRolle('kitz')), jagd: false, kasse: false, uvv: false, jagdzeiten: false };
   return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'),
     // Die Kasse gehört zur Jagd: wer nur eine Kitzsuche-Rolle hat, sieht sie nicht (Admin Revierbogen immer)
     kasse: admin || S.rollen.some(r => r.revier_id === S.revierId && (r.bereich === 'jagd' || r.rolle === 'bogenadmin')),
@@ -346,6 +349,7 @@ function zeichnePanel() {
     p.append(el('p', { class: 'leer' }, 'Dein Konto gehört noch zu keinem Revier. Bitte den Admin des Reviers, dich zuzuordnen.'));
     return;
   }
+  if (S.kitzGesperrt) { p.append(el('p', {}, el('b', {}, 'Gesperrt.'), ' Der Revieradmin kann unter „Revier verwalten → Abrechnung“ bestellen.')); return; }
   kitz.zeichnePanel(p);
   const chef = adminModus() || bogenAdminVon();
   if (!S.boegen.length) p.append(el('p', { class: 'leer' }, 'Lege zuerst die Revierbögen an: Benutzer-Symbol oben rechts → Revier verwalten.'));
@@ -374,7 +378,7 @@ function zeichneListen() {
   if (S.ansicht === 'jagdzeiten') jagdzeiten.zeichne($('#jzbereich'), { ort: reviermitte(), pflege: adminModus(), zurueck: () => wechsleAnsicht('jagd') });
   else delete $('#jzbereich').dataset.bereit;
   zeichneAufgabe();
-  const k = S.ansicht === 'kitz' && !!revier() && S.feldstuecke.length > 0;
+  const k = S.ansicht === 'kitz' && !S.kitzGesperrt && !!revier() && S.feldstuecke.length > 0;
   $('#kitzbereich').hidden = !k;
   if (k) {
     zeichneBericht();
@@ -624,10 +628,12 @@ function zeigeGesperrt() {
   dlg.addEventListener('close', () => dlg.remove());
   const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen' }, '✕');
   zu.addEventListener('click', () => dlg.close());
-  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, 'Jagd gesperrt'), zu),
-    el('p', {}, `${S.zahlsperre ? 'Eine Rechnung ist noch offen.' : `Die Bestellung wurde zum ${new Date(S.jagdGesperrt + 'T12:00:00').toLocaleDateString('de-DE')} gekündigt.`} Jagd, Kasse und UVV sind gesperrt, die Kitzsuche läuft weiter.`),
+  const grund = S.zahlsperre ? 'Eine Rechnung ist noch offen.'
+    : `${S.zugang.bestellt ? 'Die Bestellung wurde gekündigt und endete' : 'Das Probeabo endete ohne Bestellung'} am ${new Date(S.zugang.bis + 'T12:00:00').toLocaleDateString('de-DE')}.`;
+  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, S.kitzGesperrt ? 'Gesperrt' : 'Jagd gesperrt'), zu),
+    el('p', {}, grund + (S.kitzGesperrt ? ' Jagd und Kitzsuche sind gesperrt.' : ' Jagd, Kasse und UVV sind gesperrt, die Kitzsuche läuft in der Mähzeit weiter.')),
     el('p', { class: 'leer' }, S.zahlsperre ? 'Nach Zahlungseingang wird wieder freigeschaltet. Der Revieradmin kann die Daten weiterhin exportieren.'
-      : 'Der Revieradmin kann unter „Revier verwalten → Abrechnung“ neu bestellen oder die Daten exportieren.'));
+      : 'Der Revieradmin kann unter „Revier verwalten → Abrechnung“ bestellen oder die Daten exportieren.'));
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -682,6 +688,8 @@ async function start() {
   await uebergabeFragen(el);
   // Hinweis vor Kostenbeginn: nur an den Revieradmin, denn er bezahlt
   if (!S.benutzer.ist_betreiber && S.admins.some(a => a.revier_id === S.revierId)) {
+    await recht.verlaengerungHinweis({ id: S.revierId }, S.zugang, heute());
+    await recht.probeHinweis({ id: S.revierId, name: (S.reviere.find(r => r.id === S.revierId) || {}).name || 'Revier' });
     await recht.kostenhinweis({ id: S.revierId, name: (S.reviere.find(r => r.id === S.revierId) || {}).name || 'Revier' }, S.abo, heute());
   }
   if (S.benutzer.ist_betreiber) betreiberErinnern();
