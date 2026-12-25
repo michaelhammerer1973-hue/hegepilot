@@ -826,7 +826,7 @@ dialog.bestellung .acts .zux{margin-right:auto}
 .neupakete>div{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#213329;border:2px solid transparent;border-radius:12px;padding:8px 12px}
 .neupakete>div.beste{border-color:var(--gelb)}
 .neupakete span{display:grid;line-height:1.35}.neupakete small{font-size:12px;color:var(--muted)}
-.neupakete .jejaeger{text-align:right}.neupakete strong{font-size:19px;white-space:nowrap}.neupakete .beste strong{color:var(--gelb)}
+.neupakete .jejaeger{text-align:right;flex:none;justify-items:end;white-space:nowrap}.neupakete strong{font-size:19px;white-space:nowrap}.neupakete .beste strong{color:var(--gelb)}
 .neuhinweis{font-size:14px;margin-top:6px!important}
 .neudanach{font-size:13px;color:var(--muted)}
 .neubox .einlform{display:grid;gap:10px;text-align:left}

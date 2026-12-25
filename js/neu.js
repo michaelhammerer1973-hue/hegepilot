@@ -40,7 +40,7 @@ export async function zeigeNeuesRevier(el, fertig) {
         el('span', { class: 'jejaeger' }, j.beispiel ? el('small', {}, j.beispiel) : '', el('strong', {}, `${abr.euro(Math.round(p.cent / j.teiler))}\u00a0€`), el('small', {}, 'je Jäger')));
     })),
     el('p', { class: 'neuhinweis' }, el('b', {}, 'Abrechnung: Paketpreis pro Jahr.')),
-    el('p', { class: 'neudanach' }, 'Jetzt wird nichts gebucht.'));
+    el('p', { class: 'neuhinweis' }, el('b', {}, 'Du musst jetzt noch kein Paket wählen.')));
 
   if (!api.eingeloggt()) {
     const email = el('input', { type: 'email', autocomplete: 'username', required: '', placeholder: 'E-Mail', 'aria-label': 'E-Mail' });
