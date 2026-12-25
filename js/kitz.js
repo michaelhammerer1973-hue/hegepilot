@@ -92,17 +92,20 @@ export function erzeugeKitz(c) {
     if (!S.revierId) return false;
     const nr = ++K.ladeNr, beginn = Date.now(), ohneNetzVorher = api.speicherTreffer();
     try {
-      const zeilen = await api.abfragen('maehplan', `revier_id=eq.${S.revierId}&datum=eq.${S.datum}&select=*&order=feldstueck_id`);
+      // Was nicht voneinander abhängt, gleichzeitig holen
+      const [zeilen, gemeldet, einsatz] = await Promise.all([
+        api.abfragen('maehplan', `revier_id=eq.${S.revierId}&datum=eq.${S.datum}&select=*&order=feldstueck_id`),
+        // Von Landwirten gemeldete Flächen ohne Team, an allen kommenden Tagen (ohne SQL-Skript 15 keine)
+        istPlaner()
+          ? api.abfragen('maehplan', `revier_id=eq.${S.revierId}&vom_landwirt=is.true&team_id=is.null&abgesucht_am=is.null&datum=gte.${c.heute()}&select=datum,feldstueck_id&order=datum`).catch(() => []) : [],
+        teams.laden(),
+      ]);
       // Kitzfunde liefert die Datenbank nur für den eigenen Bogen
       const funde = zeilen.length
         ? await api.abfragen('kitzfunde', `maehplan_id=in.(${zeilen.map(z => z.id).join(',')})&select=maehplan_id,anzahl&order=maehplan_id`) : [];
       // Ohne das SQL-Skript 12 gibt es die Kitzbox-Standorte noch nicht
       const orte = funde.length
         ? await api.abfragen('kitz_standorte', `maehplan_id=in.(${funde.map(z => z.maehplan_id).join(',')})&select=*&order=id`).catch(() => []) : [];
-      // Von Landwirten gemeldete Flächen ohne Team, an allen kommenden Tagen (ohne SQL-Skript 15 keine)
-      const gemeldet = istPlaner()
-        ? await api.abfragen('maehplan', `revier_id=eq.${S.revierId}&vom_landwirt=is.true&team_id=is.null&abgesucht_am=is.null&datum=gte.${c.heute()}&select=datum,feldstueck_id&order=datum`).catch(() => []) : [];
-      const einsatz = await teams.laden();
       if (nr !== K.ladeNr) return false;   // eine neuere Abfrage läuft schon, deren Stand gilt
       if (api.speicherTreffer() === ohneNetzVorher) warte.aufraeumen(beginn);
       const stand = JSON.stringify([zeilen, funde, orte, gemeldet, einsatz, warte.offen().length, warte.fehler().length]), neu = stand !== K.stand;

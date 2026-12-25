@@ -738,7 +738,7 @@ dialog.aufgabe .meldung[hidden]{display:none}
 /* Kitzsuche: schwebende Leiste Mahd, Teams, Flächen */
 #kleiste{position:absolute;left:50%;transform:translateX(-50%);bottom:26px;z-index:1300;width:min(340px,calc(100% - 20px))}
 #kleiste:empty,body:not(.kitzansicht) #kleiste,body.bericht #kleiste{display:none}
-#kleiste .reiter{position:static;display:flex;gap:2px;margin:0;padding:5px;border-radius:36px;background:light-dark(#ffffffa6,#1c201d99);border:1px solid light-dark(#dfe3dc,#3a413c);box-shadow:0 6px 16px #0006;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+#kleiste .reiter{position:static;display:flex;gap:2px;margin:0;padding:5px;border-radius:36px;background:light-dark(#ffffffd1,#1c201dcc);border:1px solid light-dark(#dfe3dc,#3a413c);box-shadow:0 6px 16px #0006}
 #kleiste .reiter .btn{flex:1;flex-direction:column;justify-content:center;align-items:center;gap:1px;min-height:52px;padding:5px 0 4px;border:0;border-radius:30px;background:transparent;color:var(--ink);font-size:12px;box-shadow:none}
 #kleiste .reiter .btn[aria-pressed=true]{background:light-dark(#14201a1f,#ffffff2b);color:var(--ink)}
 #kleiste .btn[data-k=teams][aria-pressed=true] svg{fill:currentColor}

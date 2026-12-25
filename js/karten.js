@@ -24,11 +24,15 @@ export function setzeLand(neu) {
 const optionen = { version: '1.3.0', tileSize: 512, zoomOffset: -1, crossOrigin: 'anonymous', maxZoom: 20 };
 function luftbild() {
   const eigen = LAENDER[land], neben = LAENDER[nachbar(land)];
-  return L.layerGroup([
-    L.tileLayer.wms(eigen.wms, { ...optionen, layers: eigen.ebene, format: 'image/jpeg', zIndex: 1, attribution: '© ' + eigen.quelle }),
-    L.tileLayer.wms(neben.wms, { ...optionen, layers: neben.ebene, format: 'image/png', transparent: true, zIndex: 2,
-      bounds: L.latLngBounds(neben.grenzen), attribution: '© ' + neben.quelle }),
-  ]);
+  const haupt = L.tileLayer.wms(eigen.wms, { ...optionen, layers: eigen.ebene, format: 'image/jpeg', zIndex: 1, attribution: '© ' + eigen.quelle });
+  const rand = L.tileLayer.wms(neben.wms, { ...optionen, layers: neben.ebene, format: 'image/png', transparent: true, zIndex: 2,
+    bounds: L.latLngBounds(neben.grenzen), attribution: '© ' + neben.quelle });
+  // Das Nachbarland kommt erst, wenn das eigene Luftbild steht: so bremst es den Aufbau nicht
+  const gruppe = L.layerGroup([haupt]);
+  const dazu = () => { clearTimeout(uhr); gruppe.addLayer(rand); };
+  const uhr = setTimeout(dazu, 5000);
+  haupt.once('load', dazu);
+  return gruppe;
 }
 const ARTEN = [
   { id: 'luft', name: 'Luftbild', ebene: luftbild },

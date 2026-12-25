@@ -133,17 +133,21 @@ async function ladeRevier() {
       .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
     api.abfragen('landwirte', `${q}&select=id,name,vorname,nachname,handy&order=name`),
   ]);
+  const [piloten, stande, zugang] = await Promise.all([
+    api.abfragen('drohnenpiloten', `${q}&select=benutzer_id`).catch(() => []),
+    api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []),
+    api.aufrufen('zugang_stand', { p_revier: S.revierId }).catch(() => null),
+    scheine.laden(),
+  ]);
   // Drohnenpiloten bekommen überall „(P)“ hinter den Namen
-  S.piloten = new Set((await api.abfragen('drohnenpiloten', `${q}&select=benutzer_id`).catch(() => [])).map(z => z.benutzer_id));
+  S.piloten = new Set(piloten.map(z => z.benutzer_id));
   // Ohne Bestellung oder nach Kündigung sind Jagd und Kitzsuche gesperrt (die Datenbank setzt das durch)
-  const stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0];
+  const stand = stande[0];
   S.abo = stand || null;
   S.zahlsperre = !!(stand && stand.zahlsperre);
-  const zugang = await api.aufrufen('zugang_stand', { p_revier: S.revierId }).catch(() => null);
   S.zugang = zugang && typeof zugang === 'object' && !Array.isArray(zugang) ? zugang : null;
   S.jagdGesperrt = S.zugang && S.zugang.jagd ? (S.zahlsperre ? 'zahlung' : S.zugang.ende) : null;
   S.kitzGesperrt = !!(S.zugang && S.zugang.kitz);
-  await scheine.laden();
 }
 
 /* ---------- Anzeige ---------- */
@@ -691,7 +695,9 @@ async function betreiberErinnern() {
   dlg.showModal();
 }
 
-async function start() {
+// Daten holen und zeichnen. Beim ersten Durchgang kommen sie aus dem Gerät (sofort sichtbar), beim zweiten vom Server.
+// Rückgabe false: nur Landwirt, die Seite wird gewechselt.
+async function ladeStand(erster) {
   try {
     await ladeMeins(); await ladeRevier();
   } catch (e) {
@@ -700,22 +706,32 @@ async function start() {
   }
   // Landwirt-Zugang (ohne SQL-Skript 15 gibt es ihn nicht). Wer nur Landwirt ist, bekommt seine eigene Ansicht.
   const alsLandwirt = await api.aufrufen('landwirt_reviere').catch(() => []);
-  if (alsLandwirt.length && !S.reviere.length) { location.replace('landwirt.html'); return; }
+  if (alsLandwirt.length && !S.reviere.length) { location.replace('landwirt.html'); return false; }
   $('#landwirtlink').hidden = !alsLandwirt.length;
   $('#anmeldung').hidden = true; $('#app').hidden = false;
-  passeKarteAn = true;
-  // Einladung zum Mähtag aus WhatsApp: Tag, Bogen und Kitzsuche einstellen
-  const einsatz = einsatzAusLink();
-  if (einsatz) {
-    history.replaceState(null, '', location.pathname + location.search);
-    if (einsatz.bogen && einsatz.bogen !== jetzigerBogen() && meineBogenIds().includes(einsatz.bogen)) {
-      await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: einsatz.bogen }).then(ladeRevier).catch(e => zeigeHinweis(e.message));
+  if (erster) {
+    passeKarteAn = true;
+    // Einladung zum Mähtag aus WhatsApp: Tag, Bogen und Kitzsuche einstellen
+    const einsatz = einsatzAusLink();
+    if (einsatz) {
+      history.replaceState(null, '', location.pathname + location.search);
+      if (einsatz.bogen && einsatz.bogen !== jetzigerBogen() && meineBogenIds().includes(einsatz.bogen)) {
+        await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: einsatz.bogen }).then(ladeRevier).catch(e => zeigeHinweis(e.message));
+      }
+      S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne(einsatz.boxen ? 'mahd' : 'teams');
     }
-    S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne(einsatz.boxen ? 'mahd' : 'teams');
   }
   zeichneAlles();
-  if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); jagd.aktivieren(); } else await Promise.all([ansichtLaden(), ladeEinsaetze()]);
+  if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (erster) jagd.aktivieren(); } else await Promise.all([ansichtLaden(), ladeEinsaetze()]);
   zeichneAlles();
+  return true;
+}
+async function start() {
+  const vorher = api.speicherTreffer();
+  api.sofortAusSpeicher(true);
+  try { if (!await ladeStand(true)) return; } finally { api.sofortAusSpeicher(false); }
+  // Kam etwas aus dem Gerät, jetzt mit dem Stand vom Server auffrischen
+  if (api.speicherTreffer() !== vorher && !await ladeStand(false)) return;
   // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
   await willkommen(api.meineId());

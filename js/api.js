@@ -175,7 +175,7 @@ export function abmelden() {
 /* ---------- Zuletzt geladener Stand, für die Zeit ohne Netz ---------- */
 const MERKER = 'hegepilot-daten';
 // Funktionen, die nur lesen; ihre Antworten werden ebenfalls gemerkt
-const NUR_LESEN = ['einsatz_stand', 'belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'abrechnung_stand', 'mitglieder', 'scheine_liste', 'arbeit_stand'];
+const NUR_LESEN = ['einsatz_stand', 'belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'abrechnung_stand', 'mitglieder', 'scheine_liste', 'arbeit_stand', 'zugang_stand', 'einladung_marken_stand'];
 const kann = () => typeof caches !== 'undefined';
 const vergissDaten = () => { if (kann()) caches.delete(MERKER).catch(() => {}); };
 
@@ -183,11 +183,16 @@ const vergissDaten = () => { if (kann()) caches.delete(MERKER).catch(() => {}); 
 let ausSpeicher = 0;
 export const speicherTreffer = () => ausSpeicher;
 
+// Beim Öffnen der App: zuerst den gemerkten Stand zeigen, ohne auf den Server zu warten; main.js frischt danach auf
+let sofort = false;
+export const sofortAusSpeicher = an => { sofort = an; };
+
 async function gemerkt(schluessel, holen) {
   const adresse = 'https://merker.invalid/' + encodeURIComponent((session && session.user.id) + ' ' + schluessel);
   try {
     // Gibt es schon einen gemerkten Stand, wird auf den Server nur kurz gewartet
     const da = kann() ? await caches.open(MERKER).then(c => c.match(adresse)).catch(() => null) : null;
+    if (sofort && da) { ausSpeicher++; return (await da.json()).daten; }
     const daten = await holen(da ? 8000 : 0);
     if (kann()) {
       // Bewusst ohne Warten: das Merken darf nichts bremsen
