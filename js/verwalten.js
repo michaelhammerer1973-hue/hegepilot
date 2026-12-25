@@ -4,7 +4,7 @@ import { LAENDER, setzeLand } from './karten.js';
 import * as api from './api.js';
 import * as abr from './abrechnung.js';
 import { link } from './recht.js';
-import { linkKasten, rolleText } from './einladung.js';
+import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
 import { polygon, ecken, hektar } from './zeichnen.js';
@@ -73,6 +73,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const rest = el('div', { class: 'setzblock' });
     let kitz, jagd;
     const chefZeile = el('label', { class: 'haken' }, chef, ' Bogen-Admin (alle Rechte im Bogen)');
+    chef.addEventListener('change', () => { if (chef.checked) hinweis(ROLLENTEXT.bogenadmin); });
     // Immer sichtbar; ohne das Recht ausgegraut und mit Hinweis, warum
     chef.disabled = !admin();
     if (chef.disabled) chefZeile.classList.add('grau');
@@ -81,6 +82,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       chef.checked = w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin';
       kitz = wahl([['', 'keine'], ['planer', 'Planer'], ['team', 'Team-Mitglied']], w.kitz === 'team' ? 'team' : w.kitz === 'planer' ? 'planer' : '');
       jagd = wahl([['', 'keine'], ['planer', 'Planer'], ['jaeger', 'Jäger']], w.jagd === 'bogenadmin' ? '' : w.jagd || '');
+      for (const [bereich, auswahl] of [['kitz', kitz], ['jagd', jagd]]) {
+        auswahl.addEventListener('change', () => { if (auswahl.value) hinweis(ROLLENTEXT[`${bereich}_${auswahl.value}`]); });
+      }
       rest.replaceChildren(feld('Kitzsuche', kitz), feld('Jagd', jagd));
       rest.hidden = chef.checked;
     }

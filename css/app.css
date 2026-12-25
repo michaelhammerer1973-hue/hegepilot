@@ -695,5 +695,8 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .zeilenknopf{font:inherit;font-weight:600;background:none;border:0;color:inherit;padding:0;min-height:30px;cursor:pointer;text-align:left}
 .paketliste{margin:0;padding-left:18px;font-size:14px}
 .rsuche{width:100%;margin-bottom:8px}
+.gzeile{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line,#ddd)}
+.btn.loeschen:disabled{opacity:.35;cursor:default}
 .rtabelle thead .zeilenknopf{color:var(--muted);white-space:nowrap}
 .tool .acts.enden{display:flex;justify-content:space-between;align-items:center}
+.fragetext{white-space:pre-line}

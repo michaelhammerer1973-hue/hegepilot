@@ -79,13 +79,13 @@ function probeTeil(r) {
 }
 
 function loeschTeil(r) {
-  const auf = el('button', { class: 'btn', type: 'button' }, 'Revier löschen …');
+  const auf = el('button', { class: 'btn loeschen', type: 'button', title: 'Revier löschen', 'aria-label': 'Revier löschen' }, 'Revier löschen');
   const feld = el('input', { type: 'text', autocomplete: 'off', required: '', 'aria-label': 'Name des Reviers zur Bestätigung', placeholder: r.name });
   const merken = el('input', { type: 'checkbox' });
   const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Abbrechen' }, '✕');
-  const weg = el('button', { class: 'btn pri', type: 'submit' }, 'OK');
+  const weg = el('button', { class: 'btn loeschen', type: 'submit', title: 'Weiter zum Löschen', 'aria-label': 'Weiter zum Löschen' }, 'Weiter zum Löschen');
   const form = el('form', { class: 'tool' },
-    el('p', {}, el('b', {}, `„${r.name}“ mit allen Daten endgültig löschen?`), ' Das lässt sich nicht rückgängig machen. Rechnungen und Zustimmungen werden aufbewahrt, die Benutzerkonten bleiben bestehen.'),
+    el('p', {}, el('b', {}, `„${r.name}“ mit allen Daten endgültig löschen?`), ' Das lässt sich nicht rückgängig machen. Konten, die sonst zu keinem Revier gehören, werden mitgelöscht. Gab es eine Bestellung, bleiben Rechnungen und die Konten der Revieradmins aufbewahrt.'),
     el('label', { class: 'feld' }, 'Zur Bestätigung den Namen des Reviers eintippen', feld),
     el('label', { class: 'haken' }, merken, ' Testrevier: Gebiet nicht für das Probeabo merken'),
     el('div', { class: 'acts enden' }, zu, weg));
@@ -253,14 +253,36 @@ function kuendigungsTeil(liste, reviere) {
   return teil;
 }
 
+// Von gelöschten Revieren bleiben nur Vertragsdaten; die Mülltonne wird erst nach der Frist aktiv
+function geloeschtTeil(liste) {
+  if (!liste.length) return [];
+  const heute = new Date().toLocaleDateString('sv-SE');
+  return [el('h2', {}, 'Gelöschte Reviere'), ...liste.map(g => {
+    const reif = g.frist_bis < heute;
+    const weg = el('button', { class: 'btn loeschen', type: 'button', title: 'Benutzerdaten löschen', 'aria-label': `Benutzerdaten von ${g.name} löschen` }, 'Löschen');
+    weg.disabled = !reif;
+    weg.addEventListener('click', async () => {
+      if (!await frage(`Benutzerdaten zu „${g.name}“ und die Rechnungen endgültig löschen?`, 'Löschen')) return;
+      try { await api.aufrufen('benutzerdaten_loeschen', { p_revier: g.revier_id }); melde('Vertragsdaten gelöscht.'); await zeichne(); }
+      catch (e) { melde(e.message); }
+    });
+    return el('div', { class: 'gzeile' },
+      el('div', {}, el('b', {}, (reif ? '⚠ ' : '') + g.name),
+        el('div', {}, `Gelöscht am ${tag(g.geloescht_am)}. Nur noch Vertragsdaten gespeichert${g.personen ? ': ' + g.personen : ''}.`),
+        el('div', { class: 'leer' }, reif ? `Aufbewahrungsfrist seit ${tag(g.frist_bis)} abgelaufen.` : `Aufbewahrung bis ${tag(g.frist_bis)}, danach löschbar.`)),
+      weg);
+  })];
+}
+
 async function zeichne() {
   const kuendigungen = await api.aufrufen('kuendigungen_liste').catch(() => []);
   const reviere = await api.aufrufen('reviere_uebersicht');
+  const geloeschte = await api.aufrufen('geloeschte_liste').catch(() => []);
   const rechnungen = await api.aufrufen('rechnungen_offen').catch(() => null);
   const zahlungen = await api.aufrufen('zahlungen_offen').catch(() => null);
   inhalt.replaceChildren();
   if (link) inhalt.append(linkKasten(el, link));
-  inhalt.append(...tabelle(reviere));
+  inhalt.append(...tabelle(reviere), ...geloeschtTeil(geloeschte));
   const name = el('input', { type: 'text', maxlength: 60, required: '', 'aria-label': 'Name des neuen Reviers', placeholder: 'z. B. GJR Musterdorf' });
   const form = el('form', { class: 'vzeile' }, name, el('button', { class: 'btn pri', type: 'submit' }, 'Anlegen'));
   form.addEventListener('submit', async ev => {

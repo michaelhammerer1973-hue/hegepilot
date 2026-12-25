@@ -5,6 +5,15 @@ import { eingabe } from './dialog.js';
 
 const ROLLEN = { planer: 'Planer', team: 'Team-Mitglied', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
 
+// Kurz erklärt, was eine Rolle darf; erscheint beim Auswählen
+export const ROLLENTEXT = {
+  kitz_planer: 'Kitzsuche: Planer\n• Mähtage planen, Teams zuteilen, einladen\n• Absuchen, Kitzfunde, Nachrichten an Landwirte\n• Flächen sperren',
+  kitz_team: 'Kitzsuche: Team-Mitglied\n• Wie ein Planer am Mähtag: einplanen, absuchen, Kitzfunde, Nachrichten\n• Keine Flächenverwaltung\n• Sieht nichts von der Jagd',
+  jagd_planer: 'Jagd: Planer\n• Hochsitze anlegen, ändern, freigeben\n• Belegungen verwalten, Arbeitseinsätze anlegen\n• Alles, was ein Jäger darf',
+  jagd_jaeger: 'Jagd: Jäger\n• Hochsitze belegen, Abschüsse melden\n• Sieht nur eigene Abschüsse\n• Kasse, Arbeitseinsätze, UVV ansehen',
+  bogenadmin: 'Admin Revierbogen\n• Alle Rechte in diesem Bogen\n• Strecke, Anträge, UVV-Prüfung\n• Mitglieder, Rechte und Flächen verwalten',
+};
+
 export const einladungsLink = code => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}#einladung=${code}`;
 // #einladung=… aus der WhatsApp-Nachricht; ?einladung=… nach der Bestätigung der E-Mail
 export const codeAusLink = () => (location.hash.match(/^#einladung=([0-9a-f]{32})$/) || location.search.match(/^\?einladung=([0-9a-f]{32})$/) || [])[1] || null;
