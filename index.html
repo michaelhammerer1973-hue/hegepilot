@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HegePilot">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=104">
+<link rel="stylesheet" href="css/app.css?v=105">
 </head>
 <body>
 
@@ -95,6 +95,7 @@
       <div id="juhr" hidden></div>
       <div class="kartendatum" id="datumwahl" hidden><input type="date" id="datum" aria-label="Mähtag"></div>
       <details class="legende" id="legende"><summary aria-label="Legende" title="Legende"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h1M10 6h10M4 12h1M10 12h10M4 18h1M10 18h10"/></svg></summary><div class="legendeinhalt"></div></details>
+      <div id="kleiste"></div>
     </div>
     <aside class="panel" id="panel"></aside>
   </div>
@@ -129,7 +130,7 @@
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/astronomy/astronomy.browser.min.js"></script>
-<script type="importmap">{"imports":{"./config.js":"./config.js?v=104","./js/api.js":"./js/api.js?v=104","./js/captcha.js":"./js/captcha.js?v=104","./js/arbeit.js":"./js/arbeit.js?v=104","./js/push.js":"./js/push.js?v=104","./js/dialog.js":"./js/dialog.js?v=104","./js/teams.js":"./js/teams.js?v=104","./js/installieren.js":"./js/installieren.js?v=104","./js/dank.js":"./js/dank.js?v=104","./js/recht.js":"./js/recht.js?v=104","./js/abrechnung.js":"./js/abrechnung.js?v=104","./js/darstellung.js":"./js/darstellung.js?v=104","./js/astro.js":"./js/astro.js?v=104","./js/bericht.js":"./js/bericht.js?v=104","./js/einladung.js":"./js/einladung.js?v=104","./js/feedback.js":"./js/feedback.js?v=104","./js/flaechen.js":"./js/flaechen.js?v=104","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=104","./js/fotos.js":"./js/fotos.js?v=104","./js/ibalis.js":"./js/ibalis.js?v=104","./js/jagd.js":"./js/jagd.js?v=104","./js/jagduhr.js":"./js/jagduhr.js?v=104","./js/karten.js":"./js/karten.js?v=104","./js/kasse.js":"./js/kasse.js?v=104","./js/kitz.js":"./js/kitz.js?v=104","./js/landwirt.js":"./js/landwirt.js?v=104","./js/main.js":"./js/main.js?v=104","./js/offline.js":"./js/offline.js?v=104","./js/statistik.js":"./js/statistik.js?v=104","./js/uvv.js":"./js/uvv.js?v=104","./js/verwalten.js":"./js/verwalten.js?v=104","./js/verwaltung.js":"./js/verwaltung.js?v=104","./js/zeichnen.js":"./js/zeichnen.js?v=104","./js/wind.js":"./js/wind.js?v=104","./js/info.js":"./js/info.js?v=104","./js/hochsitz.js":"./js/hochsitz.js?v=104","./js/zeichen.js":"./js/zeichen.js?v=104","./js/drohne.js":"./js/drohne.js?v=104","./js/passwort.js":"./js/passwort.js?v=104","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=104","./js/jzregeln.js":"./js/jzregeln.js?v=104","./js/windfahne.js":"./js/windfahne.js?v=104","./js/wetter.js":"./js/wetter.js?v=104","./js/scheine.js":"./js/scheine.js?v=104"}}</script>
-<script type="module" src="js/main.js?v=104"></script>
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=105","./js/api.js":"./js/api.js?v=105","./js/captcha.js":"./js/captcha.js?v=105","./js/arbeit.js":"./js/arbeit.js?v=105","./js/push.js":"./js/push.js?v=105","./js/dialog.js":"./js/dialog.js?v=105","./js/teams.js":"./js/teams.js?v=105","./js/installieren.js":"./js/installieren.js?v=105","./js/dank.js":"./js/dank.js?v=105","./js/recht.js":"./js/recht.js?v=105","./js/abrechnung.js":"./js/abrechnung.js?v=105","./js/darstellung.js":"./js/darstellung.js?v=105","./js/astro.js":"./js/astro.js?v=105","./js/bericht.js":"./js/bericht.js?v=105","./js/einladung.js":"./js/einladung.js?v=105","./js/feedback.js":"./js/feedback.js?v=105","./js/flaechen.js":"./js/flaechen.js?v=105","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=105","./js/fotos.js":"./js/fotos.js?v=105","./js/ibalis.js":"./js/ibalis.js?v=105","./js/jagd.js":"./js/jagd.js?v=105","./js/jagduhr.js":"./js/jagduhr.js?v=105","./js/karten.js":"./js/karten.js?v=105","./js/kasse.js":"./js/kasse.js?v=105","./js/kitz.js":"./js/kitz.js?v=105","./js/landwirt.js":"./js/landwirt.js?v=105","./js/main.js":"./js/main.js?v=105","./js/offline.js":"./js/offline.js?v=105","./js/statistik.js":"./js/statistik.js?v=105","./js/uvv.js":"./js/uvv.js?v=105","./js/verwalten.js":"./js/verwalten.js?v=105","./js/verwaltung.js":"./js/verwaltung.js?v=105","./js/zeichnen.js":"./js/zeichnen.js?v=105","./js/wind.js":"./js/wind.js?v=105","./js/info.js":"./js/info.js?v=105","./js/hochsitz.js":"./js/hochsitz.js?v=105","./js/zeichen.js":"./js/zeichen.js?v=105","./js/drohne.js":"./js/drohne.js?v=105","./js/passwort.js":"./js/passwort.js?v=105","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=105","./js/jzregeln.js":"./js/jzregeln.js?v=105","./js/windfahne.js":"./js/windfahne.js?v=105","./js/wetter.js":"./js/wetter.js?v=105","./js/scheine.js":"./js/scheine.js?v=105"}}</script>
+<script type="module" src="js/main.js?v=105"></script>
 </body>
 </html>

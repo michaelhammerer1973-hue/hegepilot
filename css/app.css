@@ -734,3 +734,25 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .boxzeile.lange{border-color:var(--kitz);border-width:2px}
 .boxzeile.lange small{color:light-dark(#b02020,#ff8787);font-weight:700}
 .boxpunkt{width:14px;height:14px;border-radius:50%}
+/* Kitzsuche: schwebende Leiste Mahd, Teams, Flächen */
+#kleiste{position:absolute;left:50%;transform:translateX(-50%);bottom:26px;z-index:1300;width:min(340px,calc(100% - 20px))}
+#kleiste:empty,body:not(.kitzansicht) #kleiste,body.bericht #kleiste{display:none}
+#kleiste .reiter{position:static;display:flex;gap:2px;margin:0;padding:5px;border-radius:36px;background:light-dark(#fffffff0,#1c201def);border:1px solid light-dark(#dfe3dc,#3a413c);box-shadow:0 6px 16px #0006;backdrop-filter:blur(10px)}
+#kleiste .reiter .btn{flex:1;flex-direction:column;justify-content:center;align-items:center;gap:1px;min-height:52px;padding:5px 0 4px;border:0;border-radius:30px;background:transparent;color:var(--ink);font-size:12px;box-shadow:none}
+#kleiste .reiter .btn[aria-pressed=true]{background:light-dark(#14201a17,#ffffff24);color:var(--ink)}
+#kleiste .btn[data-k=teams][aria-pressed=true] svg{fill:currentColor}
+@media(max-width:880px){
+  #kleiste{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  body:not(.karte-sichtbar) #kleiste{display:none}
+  .inhalt:has(.panel.zu) #kleiste .reiter .btn[aria-pressed=true]{background:transparent}
+  .inhalt:has(.panel.zu) #kleiste .btn[data-k=teams] svg{fill:none}
+  body.blatt.kitzansicht .panel{padding-top:8px;padding-bottom:calc(86px + env(safe-area-inset-bottom,0px));max-height:62dvh}
+  body.blatt.kitzansicht .panel.zu:not(:has(>.leiste.planmodus)){display:none}
+  body.blatt.kitzansicht .panel.zu{left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));border-radius:14px;padding:8px 14px}
+}
+/* Nachrichten: doppelte Sprechblase */
+:is(#_,.btn).wazeichen.wazeichen{box-sizing:border-box;display:inline-flex;flex:none;justify-content:center;align-items:center;gap:0;width:46px;height:46px;min-width:46px;min-height:46px;padding:0;border-radius:50%;border:1.5px solid #353c36;background:#171b18;color:#5fd37a;font-size:0;box-shadow:0 3px 7px #0005,inset 0 1px 0 #ffffff1f}
+:is(#_,.btn).sprechtext.sprechtext{justify-content:center;gap:8px;min-height:48px;border-radius:26px;border:1.5px solid #353c36;background:#171b18;color:#fff;box-shadow:0 3px 7px #0005}
+.btn.wazeichen::before,.btn.sprechtext::before{content:"";width:28px;height:28px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 4c4.1 0 7 2.5 7 5.7s-2.9 5.7-7 5.7c-.8 0-1.6-.1-2.3-.3L3 17l1.2-3.5C3 12.5 2.5 11.2 2.5 9.7 2.5 6.5 5.4 4 9.5 4z'/%3E%3Cpath d='M19 9.5c1.6 1 2.5 2.5 2.5 4.3 0 1.3-.5 2.5-1.5 3.4L21 20l-3.5-1.5c-2.3.6-4.8.1-6.3-1.2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 4c4.1 0 7 2.5 7 5.7s-2.9 5.7-7 5.7c-.8 0-1.6-.1-2.3-.3L3 17l1.2-3.5C3 12.5 2.5 11.2 2.5 9.7 2.5 6.5 5.4 4 9.5 4z'/%3E%3Cpath d='M19 9.5c1.6 1 2.5 2.5 2.5 4.3 0 1.3-.5 2.5-1.5 3.4L21 20l-3.5-1.5c-2.3.6-4.8.1-6.3-1.2'/%3E%3C/svg%3E") center/contain no-repeat}
+.btn.sprechtext::before{width:24px;height:24px;background:#5fd37a}
+body.kitzansicht:not(.bericht) .installleiste{bottom:calc(92px + env(safe-area-inset-bottom,0px))}

@@ -355,6 +355,7 @@ function zeichneLegende() {
 function zeichneBericht() { bericht.zeichne($('#kitzbereich')); }
 
 function zeichnePanel() {
+  $('#kleiste').replaceChildren();   // füllt nur die Kitzsuche wieder
   if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz', 'feld'); return zeichner.zeichnePanel(z); }
   if (S.ansicht === 'jagd' && S.reviere.length) return jagd.zeichnePanel();
   const p = $('#panel'), gescrollt = p.scrollTop;
@@ -634,7 +635,8 @@ $('#panel').addEventListener('click', ev => {
 // Handy, Kitzsuche: Karte und Zoom-Angaben enden über dem zugeklappten Fenster
 new ResizeObserver(() => {
   const p = $('#panel');
-  if (p.classList.contains('zu') && p.offsetHeight) document.documentElement.style.setProperty('--blatt', p.offsetHeight + 'px');
+  // darunter schwebt die Leiste Mahd/Teams/Flächen
+  if (p.classList.contains('zu')) document.documentElement.style.setProperty('--blatt', (p.offsetHeight ? p.offsetHeight + 92 : 84) + 'px');
 }).observe($('#panel'));
 new ResizeObserver(() => { if (karte) karte.invalidateSize(); }).observe($('#karte'));
 

@@ -11,6 +11,12 @@ const GELB = '#f4c430';
 // Symbol: Kasten mit Pfeil nach oben (teilen)
 const TEILEN = 'M12 15V3M8 7l4-4 4 4M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2';
 const FREI = 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5zM12 15v2';   // offenes Schloss: freilassen
+// Zeichen der schwebenden Leiste: Traktor, Personen, geteilte Flur
+const LEISTE = {
+  mahd: '<path d="M5 12V6h7l2 6h5v4M5 6h5"/><circle cx="7.5" cy="16" r="4"/><circle cx="18" cy="17.5" r="2.5"/><path d="M11.5 16.5h4M16 12V8"/>',
+  teams: '<circle cx="12" cy="7" r="3.2"/><path d="M6.5 19c0-4 2.5-6 5.5-6s5.5 2 5.5 6z"/><circle cx="4.5" cy="9.5" r="2"/><circle cx="19.5" cy="9.5" r="2"/><path d="M1.5 17c0-2.5 1.5-4 3.8-3.8M22.5 17c0-2.5-1.5-4-3.8-3.8"/>',
+  flaechen: '<path d="M3 6l8-3 10 4-2 12-9 2-7-5zM11 3l-1 18M10 11l11-4"/>',
+};
 const MARKE = '#e64980';   // Flächen des gewählten Landwirts
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -315,7 +321,9 @@ export function erzeugeKitz(c) {
     const aktiv = reiter();
     return el('div', { class: 'reiter kreiter', role: 'group', 'aria-label': 'Bereich' },
       ...[['mahd', 'Mahd'], ['teams', 'Teams'], ['flaechen', 'Flächen']].filter(([k]) => k !== 'flaechen' || darfFlaechen()).map(([k, name]) => {
-        const b = knopf(name, () => waehle(k));
+        const b = knopf('', () => waehle(k));
+        b.innerHTML = `<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LEISTE[k]}</svg><span>${name}</span>`;
+        b.dataset.k = k;
         b.disabled = false; b.setAttribute('aria-pressed', String(k === aktiv));
         return b;
       }));
@@ -325,7 +333,10 @@ export function erzeugeKitz(c) {
     // Kein Balken zum Öffnen: ein Reiter öffnet den Bereich, ein Tipp auf die Karte schließt ihn
     p.classList.toggle('zu', K.zu);
     p.classList.toggle('feld', S.feldstuecke.some(x => x.id === K.sel));
-    p.append(reiterLeiste());
+    // Die Leiste schwebt unten über der Karte, nicht im Fenster
+    const unterleiste = document.querySelector('#kleiste');
+    if (unterleiste) unterleiste.replaceChildren(reiterLeiste());
+    else p.append(reiterLeiste());
     const tab = reiter();
     // Gelber Kartenrand: der nächste Tipp setzt den Treffpunkt
     document.querySelector('.kartenbox').classList.toggle('setzen', !!K.setzTreff);
@@ -378,9 +389,9 @@ export function erzeugeKitz(c) {
       if (darfPlanen() && S.feldstuecke.length) planen(unten);
       else if (istPlaner() && S.datum < c.heute()) unten.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
       if (K.modus) return;
-      if (!K.setzOrt) boxenTabelle(unten);
       // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
-      if (!K.setzOrt) unten.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));
+      if (!K.setzOrt) unten.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy sprechtext'));
+      if (!K.setzOrt) boxenTabelle(unten);
       meldungen(unten);
       const uebersicht = !K.setzOrt ? c.uebersicht() : null;
       if (uebersicht) {
@@ -413,7 +424,11 @@ export function erzeugeKitz(c) {
       });
       return b;
     });
-    p.append(el('div', { class: 'boxliste' }, el('b', {}, offen ? `Kitzboxen · ${offen} noch belegt` : 'Kitzboxen · alle freigelassen'), ...zeilen));
+    // Ein Kasten wie die Tagesübersicht; offen, solange noch ein Kitz in einer Box ist, sonst wie zuletzt gewählt
+    const d = el('details', { class: 'mehr' }, el('summary', {}, offen ? `Kitzboxen · ${offen} noch belegt` : 'Kitzboxen · alle freigelassen'), el('div', { class: 'boxliste' }, ...zeilen));
+    d.open = K.boxenOffen ?? offen > 0;
+    d.addEventListener('toggle', () => { if (d.isConnected && d.open !== (K.boxenOffen ?? offen > 0)) K.boxenOffen = d.open; });
+    p.append(d);
   }
 
   // Tage, an denen Landwirte Flächen gemeldet haben, die noch kein Team haben: antippen wechselt den Mähtag

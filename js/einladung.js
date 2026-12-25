@@ -36,7 +36,7 @@ export function linkKasten(el, daten) {
   const { code, name, handy } = daten;
   const link = einladungsLink(code);
   const text = einladungsText({ ...daten, link });
-  const senden = el('a', { class: 'btn pri', href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden');
+  const senden = el('a', { class: 'btn wazeichen', title: 'Per WhatsApp senden', 'aria-label': 'Per WhatsApp senden', href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}`, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden');
   const kopieren = el('button', { class: 'btn', type: 'button' }, 'Link kopieren');
   kopieren.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(link); kopieren.textContent = 'Kopiert ✓'; } catch { await eingabe('Link zum Kopieren:', link, 'OK'); }
