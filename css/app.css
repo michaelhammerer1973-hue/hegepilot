@@ -643,7 +643,7 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .arbeit .einsatz{touch-action:pan-y}
 .arbeit .einsatz.wischt{box-shadow:14px 0 0 #e03131;border-color:#e03131}
 .arbeit .einsatz>summary{padding-right:104px}
-.arbeit .einsatz>summary .loeschen{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+.arbeit .einsatz>summary .loeschen{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 .arbeit .einsatz>summary .stift{position:absolute;right:52px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;justify-content:center}
 /* Knöpfe nur mit Symbol: ohne Abstand zum unsichtbaren Text, sonst sitzt das Symbol nicht mittig */
 .btn.speichern,.btn.aendern,.btn.loeschen{gap:0;justify-content:center}
@@ -773,3 +773,12 @@ dialog.verwaltung{margin-top:calc(80px + env(safe-area-inset-top,0px));margin-bo
 .betreiber h2{margin:32px 0 10px}.betreiber .vzeile{margin-bottom:12px;gap:10px}
 /* UVV: Kopf und Protokoll-Zeile mit eigenem Platz */
 .uvv>.zeile,.uvv .zeile:has(.klein){margin-bottom:12px}.uvv h3{margin:6px 0 8px}.uvv .msgs{clear:both}
+/* Zeilen nach links wischen: löschen bzw. Streichung beantragen */
+tr.wischbar{touch-action:pan-y}tr.wischt{background:#e03131}tr.wischt>td{background:var(--card)}
+/* Beobachtungen: eine Zeile je Eintrag */
+table.kurz.beob{table-layout:fixed;width:100%}
+table.kurz.beob th,table.kurz.beob td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:4px;text-align:left}
+table.kurz.beob th:nth-child(1){width:72px}table.kurz.beob th:nth-child(2){width:74px}table.kurz.beob th:nth-child(3){width:84px}
+table.kurz.beob tbody tr:not(.detail){cursor:pointer;height:44px}
+table.kurz.beob .detail td{white-space:normal}
+.sortknopf{font:inherit;font-weight:700;background:none;border:0;color:inherit;padding:0;min-height:36px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

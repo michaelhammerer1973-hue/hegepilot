@@ -649,6 +649,66 @@ export function erzeugeJagd(c) {
   }
 
 
+  // Zeile nach links wischen: löschen bzw. Streichung beantragen (verschoben werden die Zellen, nicht die Zeile)
+  function wischen(tr, tun) {
+    let start = null, dx = 0;
+    const schieben = x => { for (const td of tr.children) td.style.transform = x ? `translateX(${x}px)` : ''; tr.classList.toggle('wischt', !!x); };
+    const zurueck = () => { start = null; dx = 0; schieben(0); };
+    tr.classList.add('wischbar');
+    tr.addEventListener('touchstart', ev => { start = ev.touches.length === 1 ? ev.touches[0] : null; dx = 0; }, { passive: true });
+    tr.addEventListener('touchmove', ev => {
+      if (!start) return;
+      const x = ev.touches[0].clientX - start.clientX, y = ev.touches[0].clientY - start.clientY;
+      if (!dx && Math.abs(y) > Math.abs(x)) { start = null; return; }   // senkrecht: scrollen
+      if (!dx && x > -12) return;
+      dx = Math.min(0, x);
+      schieben(Math.max(dx, -120));
+    }, { passive: true });
+    tr.addEventListener('touchend', () => { const genug = dx < -90; zurueck(); if (genug) tun(); });
+    tr.addEventListener('touchcancel', zurueck);
+  }
+  const abschussLoeschen = async a => {
+    if (await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) aktion(() => api.loeschen('abschuesse', `id=eq.${a.id}`), 'Abschuss gelöscht.');
+  };
+  const streichungBeantragen = async a => {
+    if (!await frage(`Streichung beantragen: ${a.wildart}, ${a.geschlecht} vom ${datumKurz(a.datum)}? Der Admin Revierbogen entscheidet.`, 'Beantragen')) return;
+    aktion(() => api.aufrufen('antrag_stellen', {
+      p_abschuss: a.id, p_einrichtung: a.einrichtung_id, p_datum: a.datum, p_ansitz: a.ansitz, p_wildart: a.wildart,
+      p_geschlecht: a.geschlecht, p_alter: a.alter_jahre, p_gewicht: a.gewicht_kg, p_loeschen: true, p_bemerkung: null,
+    }), 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
+  };
+  const datumZwei = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+
+  // Beobachtungen: je eine Zeile, nach jeder Überschrift sortierbar; Antippen zeigt den ganzen Text
+  const beobSort = { feld: 'datum', ab: true };
+  const offeneBeob = new Set();
+  function beobTabelle() {
+    const felder = [['datum', 'Datum', b => b.datum + (b.ansitz === 'abend' ? '1' : '0')], ['ansitz', 'Ansitz', b => ANSITZ[b.ansitz]],
+      ['einr', 'Einrichtung', einrName], ['text', 'Beobachtung', b => b.text]];
+    const wert = felder.find(f => f[0] === beobSort.feld)[2];
+    const liste = [...J.beob].sort((x, y) => String(wert(x)).localeCompare(String(wert(y)), 'de') * (beobSort.ab ? -1 : 1));
+    const kopf = el('tr', {}, ...felder.map(([k, name]) => {
+      const b = knopf(name + (beobSort.feld === k ? (beobSort.ab ? ' ▾' : ' ▴') : ''), () => {
+        if (beobSort.feld === k) beobSort.ab = !beobSort.ab; else { beobSort.feld = k; beobSort.ab = k === 'datum'; }
+        zeichneListen();
+      }, 'sortknopf');
+      return el('th', {}, b);
+    }));
+    const tb = el('tbody');
+    for (const b of liste) {
+      const loeschen = async () => { if (await frage('Diese Beobachtung löschen?', 'Löschen')) aktion(() => api.loeschen('beobachtungen', `id=eq.${b.id}`), 'Beobachtung gelöscht.'); };
+      const weg = knopf('Löschen', loeschen, 'klein loeschen');
+      weg.setAttribute('aria-label', 'Beobachtung löschen');
+      const details = el('tr', { class: 'detail' }, el('td', { colspan: '4' }, el('div', {}, b.text), el('div', { class: 'leer' }, einrName(b)), weg));
+      details.hidden = !offeneBeob.has(b.id);
+      const tr = el('tr', {}, el('td', {}, datumZwei(b.datum)), el('td', {}, ANSITZ[b.ansitz]), el('td', {}, einrName(b)), el('td', { class: 'btext' }, b.text));
+      tr.addEventListener('click', () => { details.hidden = !details.hidden; offeneBeob[details.hidden ? 'delete' : 'add'](b.id); });
+      wischen(tr, loeschen);
+      tb.append(tr, details);
+    }
+    return el('table', { class: 'kurz beob' }, el('thead', {}, kopf), tb);
+  }
+
   // Kleine Tabelle für „Meine“ und „Strecke“: Datum, Wildart, Geschlecht; der Rest hinter ⓘ
   const offeneDetails = new Set();
   const formularOeffnen = (art, a) => {
@@ -659,15 +719,13 @@ export function erzeugeJagd(c) {
     for (const a of liste) {
       const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
       const offen = antrag && antrag.status === 'offen';
-      const admin = strecke && darfEntscheiden(a.bogen_id);
+      const darf = darfEntscheiden(a.bogen_id), admin = strecke && darf;
       const paare = [...(strecke ? [['Erleger', wer(a)]] : []), ['Ansitz', ANSITZ[a.ansitz]], ['Einrichtung', einrName(a)], ['Alter', `${a.alter_jahre} J.`],
         ['Gewicht', a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'], ...(antrag ? [['Antrag', offen ? 'wartet auf Entscheidung' : antrag.status]] : [])];
       const inhalt = el('td', { colspan: '4' }, ...paare.map(([k, v]) => el('div', {}, el('span', { class: 'leer' }, k + ': '), v)));
       if (a.foto_pfad && (a.erleger_id === api.meineId() || darfEntscheiden(a.bogen_id)))
         inhalt.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${a.wildart}, ${a.geschlecht} – ${datumKurz(a.datum)}`), 'klein'));
-      if (admin) inhalt.append(knopf('Löschen', async () => {
-        if (await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) aktion(() => api.loeschen('abschuesse', `id=eq.${a.id}`), 'Abschuss gelöscht.');
-      }, 'klein loeschen'));
+      if (darf) inhalt.append(knopf('Löschen', () => abschussLoeschen(a), 'klein loeschen'));
       const schluessel = (strecke ? 's' : 'm') + a.id;
       const details = el('tr', { class: 'detail' }, inhalt);
       details.hidden = !offeneDetails.has(schluessel);
@@ -682,7 +740,11 @@ export function erzeugeJagd(c) {
         tasten.append(stift);
       }
       const kurz = new Date(a.datum + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
-      tb.append(el('tr', {}, el('td', {}, kurz), el('td', {}, a.wildart), el('td', {}, a.geschlecht), tasten), details);
+      const tr = el('tr', {}, el('td', {}, kurz), el('td', {}, a.wildart), el('td', {}, a.geschlecht), tasten);
+      // Wischen: wer entscheiden darf, löscht; alle anderen beantragen die Streichung ihrer eigenen Meldung
+      if (darf) wischen(tr, () => abschussLoeschen(a));
+      else if (!strecke && !offen) wischen(tr, () => streichungBeantragen(a));
+      tb.append(tr, details);
     }
     return el('table', { class: 'kurz' }, el('thead', {}, el('tr', {}, ...['Datum', 'Wildart', 'Geschlecht', ''].map(k => el('th', {}, k)))), tb);
   };
@@ -726,11 +788,7 @@ export function erzeugeJagd(c) {
     mine.append(meine.length ? kleineTabelle(meine) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
 
     const beob = document.querySelector('#jbeob'); beob.replaceChildren();
-    beob.append(J.beob.length ? tabelle(['Datum', 'Ansitz', 'Einrichtung', 'Beobachtung', ''], J.beob.map(b => {
-      const weg = knopf('✕', async () => { if (await frage('Diese Beobachtung löschen?', 'Löschen')) aktion(() => api.loeschen('beobachtungen', `id=eq.${b.id}`), 'Beobachtung gelöscht.'); }, 'klein loeschen');
-      weg.setAttribute('aria-label', 'Beobachtung löschen');
-      return zeile(datumKurz(b.datum), ANSITZ[b.ansitz], einrName(b), b.text, weg);
-    })) : el('p', { class: 'leer' }, 'Noch keine Beobachtungen. Tippe auf eine Ansitzeinrichtung und wähle „Beobachtung“.'));
+    beob.append(J.beob.length ? beobTabelle() : el('p', { class: 'leer' }, 'Noch keine Beobachtungen. Tippe auf eine Ansitzeinrichtung und wähle „Beobachtung“.'));
 
     // Admin Revierbogen und Revieradmin: offene Anträge und Streckenliste
     const plan = document.querySelector('#jplaner'); plan.replaceChildren();
