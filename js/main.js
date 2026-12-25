@@ -141,15 +141,15 @@ async function ladeRevier() {
   S.zahlsperre = !!(stand && stand.zahlsperre);
   const zugang = await api.aufrufen('zugang_stand', { p_revier: S.revierId }).catch(() => null);
   S.zugang = zugang && typeof zugang === 'object' && !Array.isArray(zugang) ? zugang : null;
-  S.jagdGesperrt = S.zugang && S.zugang.jagd ? (S.zahlsperre ? 'zahlung' : S.zugang.bis) : null;
+  S.jagdGesperrt = S.zugang && S.zugang.jagd ? (S.zahlsperre ? 'zahlung' : S.zugang.ende) : null;
   S.kitzGesperrt = !!(S.zugang && S.zugang.kitz);
   await scheine.laden();
 }
 
 /* ---------- Anzeige ---------- */
-function verfuegbareAnsichten() {
+function verfuegbareAnsichten(ohneSperre = false) {
   const admin = adminModus();
-  if (S.jagdGesperrt) return { kitz: !S.kitzGesperrt && (admin || !!meineRolle('kitz')), jagd: false, kasse: false, uvv: false, jagdzeiten: false };
+  if (S.jagdGesperrt && !ohneSperre) return { kitz: !S.kitzGesperrt && (admin || !!meineRolle('kitz')), jagd: false, kasse: false, uvv: false, jagdzeiten: false };
   return { kitz: admin || !!meineRolle('kitz'), jagd: admin || !!meineRolle('jagd'),
     // Die Kasse gehört zur Jagd: wer nur eine Kitzsuche-Rolle hat, sieht sie nicht (Admin Revierbogen immer)
     kasse: admin || S.rollen.some(r => r.revier_id === S.revierId && (r.bereich === 'jagd' || r.rolle === 'bogenadmin')),
@@ -201,11 +201,18 @@ function zeichneKopf() {
 
   const v = verfuegbareAnsichten();
   if (!v[S.ansicht]) S.ansicht = v.kitz || !v.jagd ? 'kitz' : 'jagd';
-  for (const t of document.querySelectorAll('.tab')) {
-    if (t.dataset.ansicht) t.disabled = !v[t.dataset.ansicht];
+  // Gesperrtes bleibt sichtbar, aber ausgegraut; ein Tipp erklärt warum
+  const voll = verfuegbareAnsichten(true);
+  for (const t of document.querySelectorAll('.tab[data-ansicht]')) {
+    const zu = !v[t.dataset.ansicht] && voll[t.dataset.ansicht];
+    t.disabled = !v[t.dataset.ansicht] && !zu;
+    t.classList.toggle('gesperrt', zu);
+    t.setAttribute('aria-disabled', String(zu));
   }
-  $('#arbeitknopf').hidden = !v.jagd;
-  $('#jagdgruppe').hidden = !(v.jagd || v.kasse || v.uvv);
+  $('#arbeitknopf').hidden = !voll.jagd;
+  $('#arbeitknopf').classList.toggle('gesperrt', !v.jagd);
+  $('#jagdgruppe').hidden = !(voll.jagd || voll.kasse || voll.uvv);
+  $('#jagdgruppe').classList.toggle('matt', !!S.jagdGesperrt);
   zeigeMenue(jagd.menueStand());
   // In der Jagd-Ansicht steht das Datum erst bei der Ansitzeinrichtung und über der Belegungstabelle
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
@@ -493,6 +500,12 @@ async function datumGeaendert(neu) {
 }
 $('#datum').addEventListener('change', ev => datumGeaendert(ev.target.value));
 
+// Ausgegraute Punkte führen zur Erklärung statt zur Ansicht
+$('.navmenu').addEventListener('click', ev => {
+  if (!ev.target.closest('.gesperrt')) return;
+  ev.stopPropagation(); navToggle(false); zeigeGesperrt();
+}, true);
+
 // Burger-Menü (Ansichten)
 const navToggle = auf => { if (auf) jagdOffen(S.ansicht === 'jagd'); $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
 $('#navknopf').addEventListener('click', () => navToggle($('#navbox').hidden));
@@ -623,17 +636,26 @@ mondKnopf($('#mondknopf'));
 
 /* ---------- Start ---------- */
 // Hinweis beim Öffnen, wenn die Jagd nach einer Kündigung gesperrt ist
+const monatDavor = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() - 1); return x.toISOString().slice(0, 10); };
 function zeigeGesperrt() {
   const dlg = el('dialog', { class: 'feedback', 'aria-label': 'Jagd gesperrt' });
   dlg.addEventListener('close', () => dlg.remove());
   const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen' }, '✕');
   zu.addEventListener('click', () => dlg.close());
-  const grund = S.zahlsperre ? 'Eine Rechnung ist noch offen.'
-    : `${S.zugang.bestellt ? 'Die Bestellung wurde gekündigt und endete' : 'Das Probeabo endete ohne Bestellung'} am ${new Date(S.zugang.bis + 'T12:00:00').toLocaleDateString('de-DE')}.`;
-  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, S.kitzGesperrt ? 'Gesperrt' : 'Jagd gesperrt'), zu),
-    el('p', {}, grund + (S.kitzGesperrt ? ' Jagd und Kitzsuche sind gesperrt.' : ' Jagd, Kasse und UVV sind gesperrt, die Kitzsuche läuft in der Mähzeit weiter.')),
+  if (document.querySelector('dialog.abgelaufen[open]')) return dlg.remove();
+  dlg.classList.add('abgelaufen');
+  const z = S.zugang || {}, tag = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE');
+  const wecken = !S.zahlsperre && z.loesch_ab && heute() >= monatDavor(z.loesch_ab);
+  const titel = S.zahlsperre ? 'Gesperrt' : wecken ? 'Abo wieder aufwecken?' : 'Abo ausgelaufen';
+  const was = S.kitzGesperrt ? 'Jagd und Kitzsuche sind gesperrt.'
+    : S.zahlsperre ? 'Jagd, Kasse und UVV sind gesperrt, die Kitzsuche läuft in der Mähzeit weiter.'
+      : `Die Jagd ist gesperrt, die Kitzsuche läuft noch bis ${tag(z.bis)}.`;
+  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, titel), zu),
+    el('p', {}, (S.zahlsperre ? 'Eine Rechnung ist noch offen. ' : `${z.bestellt ? 'Die Bestellung wurde gekündigt und endete' : 'Das Probeabo endete ohne Bestellung'} am ${tag(z.ende)}. `) + was),
+    ...(S.zahlsperre ? [] : [el('p', {}, el('b', {}, wecken ? `Andernfalls werden die Daten ab dem ${tag(z.loesch_ab)} gelöscht.`
+      : `Vor dem ${tag(z.loesch_ab)} kann das Abo wieder aufgeweckt oder die Daten gesichert werden, ab dann werden sie gelöscht.`))]),
     el('p', { class: 'leer' }, S.zahlsperre ? 'Nach Zahlungseingang wird wieder freigeschaltet. Der Revieradmin kann die Daten weiterhin exportieren.'
-      : 'Der Revieradmin kann unter „Revier verwalten → Abrechnung“ bestellen oder die Daten exportieren.'));
+      : 'Beides macht der Revieradmin unter „Revier verwalten → Abrechnung“.'));
   document.body.append(dlg);
   dlg.showModal();
 }

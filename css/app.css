@@ -31,6 +31,7 @@ header h1{font-size:30px}
 .tab[aria-pressed=true]{background:light-dark(#e4ebdd,#2b3b30)}
 .tab:disabled{opacity:.4;cursor:not-allowed}
 .tab[data-ansicht]:disabled{display:none}  /* Was man nicht nutzen darf, steht nicht im Menü */
+.tab.gesperrt,#jagdgruppe.matt{opacity:.4}
 .ctl{grid-area:ctl;justify-self:end;display:flex;flex-wrap:wrap;gap:8px;align-items:end;justify-content:flex-end}
 @media(max-width:700px){.kopf{grid-template-areas:"logo . nav user" "ctl ctl ctl ctl";gap:8px 10px}#navtitel{display:none}.ctl{justify-self:center;justify-content:center}.ctl:not(:has(>:not([hidden]))){display:none}}
 .ctl label{display:grid;gap:2px;font-size:13px;color:#cfe3d4}

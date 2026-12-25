@@ -141,8 +141,8 @@ export async function verlaengerungHinweis(revier, zugang, heute) {
     dlg.addEventListener('cancel', e => e.preventDefault());
     const gelesen = el('button', { class: 'btn pri', type: 'button' }, 'Gelesen');
     gelesen.addEventListener('click', () => { localStorage.setItem(merker, '1'); dlg.close(); dlg.remove(); fertig(); });
-    dlg.append(el('h3', {}, `Bis ${deutsch(zugang.bis)} kostenlos verlängert`),
-      el('p', {}, `Euer Zugang würde am ${deutsch(zugang.ende)} enden. Damit die Kitzsuche nicht gefährdet ist, läuft er ohne Aufpreis bis ${deutsch(zugang.bis)} weiter.`),
+    dlg.append(el('h3', {}, `Kitzsuche bis ${deutsch(zugang.bis)} kostenlos verlängert`),
+      el('p', {}, `Euer Abo endet am ${deutsch(zugang.ende)}. Damit die Kitzrettung nicht gefährdet ist, läuft die Kitzsuche ohne Aufpreis bis ${deutsch(zugang.bis)} weiter. Die Jagd ist nach dem ${deutsch(zugang.ende)} gesperrt.`),
       gelesen);
     document.body.append(dlg);
     dlg.showModal();
