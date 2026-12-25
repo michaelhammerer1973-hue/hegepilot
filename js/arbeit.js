@@ -20,9 +20,26 @@ export function einladungsText(e, bogen, link) {
     link].filter(Boolean).join('\n');
 }
 
-export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
+export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen, zaehlerNeu = () => {} }) {
   let dlg = null, daten = null, form = null, meldung = '', karte = null, punkte = [], ebene = null;
   const klappe = new Map();   // auf- und zugeklappte Einsätze
+
+  // Welche Einsätze diese Person schon aufgeklappt hat, merkt sich das Gerät
+  const ablage = () => 'hegewerk.arbeit.gesehen.' + api.meineId();
+  function gesehen() {
+    try { return new Set(JSON.parse(localStorage.getItem(ablage()) || '[]')); } catch { return new Set(); }
+  }
+  function merkeGesehen(id) {
+    const alle = gesehen();
+    if (id == null || alle.has(id)) return;
+    try { localStorage.setItem(ablage(), JSON.stringify([...alle.add(id)].slice(-200))); } catch { /* egal */ }
+    zaehlerNeu();
+  }
+  // Anstehende Einsätze, die weder angesehen noch zugesagt sind
+  function neu() {
+    const alle = gesehen(), ich = api.meineId();
+    return punkte.filter(e => e.datum >= heute() && !alle.has(e.id) && !e.leute.some(l => l.benutzer_id === ich && l.dabei)).length;
+  }
 
   const knopf = (text, fn, klasse = '') => {
     const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text);
@@ -37,6 +54,7 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
     catch (e) { daten = { planen: [], einsaetze: [] }; meldung = e.message; }
     daten.einsaetze.reverse();   // spätestes Datum zuoberst (Auftraggeber)
     punkte = daten.einsaetze;
+    zaehlerNeu();
   }
   async function aktion(fn) {
     meldung = '';
@@ -92,8 +110,9 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
     f.addEventListener('submit', ev => {
       ev.preventDefault(); merke();
       aktion(async () => {
-        await api.aufrufen('arbeit_speichern', { p_id: e.id || null, p_revier: S.revierId, p_bogen: e.bogen_id, p_datum: e.datum, p_uhrzeit: e.uhrzeit || null,
+        const id = await api.aufrufen('arbeit_speichern', { p_id: e.id || null, p_revier: S.revierId, p_bogen: e.bogen_id, p_datum: e.datum, p_uhrzeit: e.uhrzeit || null,
           p_aufgabe: e.aufgabe, p_personen: e.personen ? Number(e.personen) : null, p_treffpunkt: e.treffpunkt, p_lat: e.lat ?? null, p_lng: e.lng ?? null });
+        merkeGesehen(typeof id === 'number' ? id : e.id);   // eigene Einträge zählen nicht als neu
         form = null;
       });
     });
@@ -141,7 +160,11 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
       wischen(kasten, () => loeschen(e));
     }
     kasten.open = klappe.has(e.id) ? klappe.get(e.id) : daten.einsaetze.length === 1;
-    kasten.addEventListener('toggle', () => { if (kasten.isConnected) klappe.set(e.id, kasten.open); });
+    kasten.addEventListener('toggle', () => {
+      if (!kasten.isConnected) return;
+      klappe.set(e.id, kasten.open);
+      if (kasten.open) merkeGesehen(e.id);
+    });
     if (e.treffpunkt || e.lat != null) kasten.append(el('p', {}, `Treffpunkt: ${e.treffpunkt || 'siehe Karte'} `,
       ...(e.lat != null ? [navKnopf(e)] : [])));
     if (dabei.length) kasten.append(el('div', { class: 'namen' }, el('b', {}, 'Dabei:'), ...dabei.map(l => {
@@ -205,7 +228,8 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
         icon: kapselIcon(L, 'werk', ARBEIT, e.uhrzeit) })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, 'Arbeitseinsatz'),
           el('span', {}, `${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr` : ''}`), el('span', {}, e.aufgabe),
-          el('span', {}, `${e.treffpunkt ? e.treffpunkt + ' · ' : ''}${e.leute.filter(l => l.dabei).length} dabei`), navKnopf(e)), { minWidth: 200 })
+          ...(e.treffpunkt ? [el('span', {}, e.treffpunkt)] : []),
+          el('span', {}, e.leute.some(l => l.dabei) ? `Dabei: ${e.leute.filter(l => l.dabei).map(l => l.name).join(', ')}` : 'Noch niemand dabei'), navKnopf(e)), { minWidth: 200 })
         .addTo(ebene);
     }
   }
@@ -223,5 +247,5 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
     zeichne();
   }
 
-  return { oeffnen, ladeKarte, zeigeKarte };
+  return { oeffnen, ladeKarte, zeigeKarte, neu };
 }

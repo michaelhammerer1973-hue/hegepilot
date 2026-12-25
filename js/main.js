@@ -232,7 +232,15 @@ function zeigeMenue({ reiter, strecke, offen }) {
   }
   if (S.ansicht === 'jagd' && reiter === 'karte' && !S.fenster) $('#navtitel').textContent = 'Jagd';
   $('#jagdgruppe').toggleAttribute('data-aktiv', S.ansicht === 'jagd' || !!S.fenster);
-  zaehler($('#jagdgruppe'), offen); zaehler($('#navknopf'), offen);
+  const einsaetze = verfuegbareAnsichten().jagd ? arbeit.neu() : 0;
+  zaehler($('#arbeitknopf'), einsaetze);
+  zaehler($('#jagdgruppe'), offen + einsaetze); zaehler($('#navknopf'), offen + einsaetze);
+}
+// Arbeitseinsätze auch außerhalb der Jagd holen, damit der rote Zähler stimmt
+async function ladeEinsaetze() {
+  if (!verfuegbareAnsichten().jagd) return;
+  await arbeit.ladeKarte();
+  zeigeMenue(jagd.menueStand());
 }
 // Runder Kreis mit Ziffer: hier wartet etwas auf eine Entscheidung
 function zaehler(knopf, n) {
@@ -543,7 +551,7 @@ const scheine = erzeugeScheine({ S, el, adminModus, bogenAdminVon, bogenName, je
 const verwaltung = erzeugeVerwaltung({
   S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine, wechsleRevier,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
-  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
+  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), arbeit.ladeKarte()]); else await ladeEinsaetze(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
 $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwaltung.oeffnen(); });
 const kitz = erzeugeKitz({
@@ -561,7 +569,7 @@ $('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine
 $('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
-const arbeit = erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen: () => zeichneAlles() });
+const arbeit = erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen: () => zeichneAlles(), zaehlerNeu: () => zeigeMenue(jagd.menueStand()) });
 $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
 
 // Benachrichtigungen je Gerät ein- oder ausschalten
@@ -704,7 +712,7 @@ async function start() {
     S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne();
   }
   zeichneAlles();
-  if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); jagd.aktivieren(); } else await ansichtLaden();
+  if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); jagd.aktivieren(); } else await Promise.all([ansichtLaden(), ladeEinsaetze()]);
   zeichneAlles();
   // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
