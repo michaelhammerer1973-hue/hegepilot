@@ -29,14 +29,14 @@ export async function zeigeNeuesRevier(el, fertig) {
     try { await fn(); } catch (e) { zeige(e.message); taste.disabled = false; }
   };
   // Werbung mit dem Preis je Jäger; bei Unlimited ist die Annahme (10 Jäger) immer mit genannt
-  const JE_JAEGER = { small: { bis: 'bis 2 Jäger', teiler: 2 }, medium: { bis: 'bis 6 Jäger', teiler: 6 },
+  const JE_JAEGER = { small: { bis: 'bis 2 Jäger', teiler: 2, wofuer: 'Auch für reine Kitzrettung: deckt Server und Updates' }, medium: { bis: 'bis 6 Jäger', teiler: 6 },
     unlimited: { bis: 'unbegrenzte Anzahl Jäger', teiler: 10, beispiel: 'Beispiel für 10 Jäger' } };
   const preise = () => el('div', { class: 'neupreise' }, el('p', { class: 'neufrei' }, '6 Monate kostenlos'),
-    el('p', { class: 'neugratis' }, 'Kitz-Helfer und Landwirte:', el('br'), el('b', {}, 'unbegrenzt, 0\u00a0€')),
+    el('p', { class: 'neugratis' }, 'Kitz-Helfer und Landwirte:', el('br'), el('b', {}, 'unbegrenzt, 0\u00a0€'), el('br'), 'in allen Paketen'),
     el('div', { class: 'neupakete' }, ...abr.PAKETE.map(p => {
       const j = JE_JAEGER[p.name.toLowerCase()];
       return el('div', { class: p.name === 'Unlimited' ? 'beste' : '' },
-        el('span', {}, el('b', {}, p.name), el('small', {}, j.bis), el('small', {}, `${abr.euro(p.cent)}\u00a0€ pro Jahr`)),
+        el('span', {}, el('b', {}, p.name), el('small', {}, j.bis), el('small', {}, `${abr.euro(p.cent)}\u00a0€ pro Jahr`), j.wofuer ? el('small', { class: 'wofuer' }, j.wofuer) : ''),
         el('span', { class: 'jejaeger' }, j.beispiel ? el('small', {}, j.beispiel) : '', el('strong', {}, `${abr.euro(Math.round(p.cent / j.teiler))}\u00a0€`), el('small', {}, 'je Jäger')));
     })),
     el('p', { class: 'neuhinweis' }, el('b', {}, 'Abrechnung: Paketpreis pro Jahr.')),

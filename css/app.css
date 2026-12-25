@@ -881,3 +881,4 @@ body.setzt :is(.kartendatum,#legende,#juhr,.windbox,.kschalter,.kexport,#kleiste
 .passfeld .auge[aria-pressed=false] .durch{display:none}
 .btn.textknopf.wechsel{justify-content:center;width:100%;background:none;border:0;text-decoration:none;font-weight:400}
 .btn.textknopf.wechsel b{text-decoration:underline}
+.neupakete small.wofuer{color:var(--ink);font-style:italic;margin-top:3px}
