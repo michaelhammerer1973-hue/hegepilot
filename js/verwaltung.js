@@ -36,16 +36,29 @@ function einladen(revier) {
 const tag = s => new Date(s.length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
 
 // Eine Zeile je Revier; ein Tipp auf die Zeile öffnet darunter Einladen, Probeabo und Sperre
-const SPALTEN = ['Revier', 'Admin', 'Probeabo seit', 'Abo seit', 'Paket gebucht', 'Jagd-Nutzer', 'Kitzsuche', 'Landwirte', 'Paket berechnet', 'Bestätigt am'];
-let auswahl = null;
+const SPALTEN = ['Revier', 'Admin', 'Probeabo seit', 'Abo seit', 'Paket gebucht', 'Jagd-Nutzer', 'nur Kitzsuche', 'Landwirte', 'Paket berechnet', 'Bestätigt am'];
+let auswahl = null, suche = '', sortNach = 0, sortAb = false;
+
+const schluessel = [r => r.name, r => r.admins || '', r => r.angelegt_am || '', r => (r.kostenlos ? '' : r.pflichtig_ab || ''),
+  r => (r.kostenlos ? 'kostenlos' : abr.paket(r.paket)?.cent || 0), r => r.jagd ?? -1, r => r.kitz ?? -1, r => r.landwirte ?? -1,
+  r => (r.kostenlos || !('jagd' in r) ? 0 : abr.paket(abr.passendesPaket(r.jagd)).cent), r => r.gelesen_am || ''];
+// Leeres steht immer am Ende
+function vergleich(a, b) {
+  const x = schluessel[sortNach](a), y = schluessel[sortNach](b);
+  if (x === y) return a.name.localeCompare(b.name, 'de');
+  if (x === '' || y === '') return x === '' ? 1 : -1;
+  const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'de', { numeric: true });
+  return sortAb ? -d : d;
+}
+const faellig = r => !!r.loesch_ab && r.loesch_ab <= new Date().toLocaleDateString('sv-SE');
 
 function zellen(r) {
   const heute = new Date().toLocaleDateString('sv-SE');
   const abo = r.kostenlos ? '–' : !r.pflichtig_ab ? '–' : r.pflichtig_ab > heute ? 'ab ' + tag(r.pflichtig_ab) : tag(r.pflichtig_ab);
   const gebucht = r.kostenlos ? 'kostenlos' : abr.paket(r.paket)?.name || '–';
-  const jagd = 'jagd' in r ? String(r.jagd) + (r.jagd_eingeladen ? ` (+${r.jagd_eingeladen})` : '') : '–';
+  const jagd = 'jagd' in r ? String(r.jagd) : '–';
   return [r.admins || '–', r.angelegt_am ? tag(r.angelegt_am) : '–', abo, gebucht, jagd, r.kitz ?? '–', r.landwirte ?? '–',
-    r.kostenlos || !('jagd' in r) ? '–' : abr.paket(abr.passendesPaket(r.jagd + (r.jagd_eingeladen || 0))).name,
+    r.kostenlos || !('jagd' in r) ? '–' : abr.paket(abr.passendesPaket(r.jagd)).name,
     r.gelesen_am ? tag(r.gelesen_am) : '–'];
 }
 
@@ -64,6 +77,46 @@ function probeTeil(r) {
   return [el('p', {}, el('b', {}, 'Probeabo prüfen: '), `Gleiches Gebiet wie ${r.probe_verdacht_zu}.`), el('div', { class: 'acts' }, ok, ende)];
 }
 
+function loeschTeil(r) {
+  const auf = el('button', { class: 'btn loeschen', type: 'button' }, 'Revier löschen');
+  const feld = el('input', { type: 'text', autocomplete: 'off', required: '', 'aria-label': 'Name des Reviers zur Bestätigung', placeholder: r.name });
+  const merken = el('input', { type: 'checkbox' });
+  const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Abbrechen' }, '✕');
+  const weg = el('button', { class: 'btn loeschen', type: 'submit' }, 'Endgültig löschen');
+  const form = el('form', { class: 'tool' },
+    el('p', {}, el('b', {}, `„${r.name}“ mit allen Daten endgültig löschen?`), ' Das lässt sich nicht rückgängig machen. Rechnungen und Zustimmungen werden aufbewahrt, die Benutzerkonten bleiben bestehen.'),
+    el('label', { class: 'feld' }, 'Zur Bestätigung den Namen des Reviers eintippen', feld),
+    el('label', { class: 'haken' }, merken, ' Testrevier: Gebiet nicht für das Probeabo merken'),
+    el('div', { class: 'acts enden' }, zu, weg));
+  form.hidden = true;
+  auf.addEventListener('click', () => { form.hidden = false; auf.hidden = true; feld.focus(); });
+  zu.addEventListener('click', () => { form.hidden = true; auf.hidden = false; feld.value = ''; });
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (feld.value.trim() !== r.name.trim()) return melde('Der Name stimmt nicht.');
+    weg.disabled = true;
+    try {
+      await api.aufrufen('revier_loeschen', { p_revier: r.id, p_name: feld.value, p_gebiet_vergessen: merken.checked });
+      const rest = await dateienAufraeumen();
+      auswahl = null;
+      melde(rest ? `Revier gelöscht. ${rest} Datei(en) ließen sich noch nicht entfernen.` : `„${r.name}“ ist gelöscht.`);
+      await zeichne();
+    } catch (e) { melde(e.message); weg.disabled = false; }
+  });
+  return el('div', {}, ...(faellig(r) ? [el('p', {}, el('b', {}, `Löschfrist seit ${tag(r.loesch_ab)} abgelaufen.`))] : []), auf, form);
+}
+
+// Fotos und Jagdscheine gelöschter Reviere aus dem Speicher nehmen; gibt zurück, wie viele übrig sind
+async function dateienAufraeumen() {
+  const offen = await api.aufrufen('loeschdateien_offen').catch(() => []);
+  let rest = 0;
+  for (const d of offen) {
+    if (await api.dateiEntfernen(d.bucket, d.pfad)) await api.aufrufen('loeschdatei_erledigt', { p_bucket: d.bucket, p_pfad: d.pfad });
+    else rest++;
+  }
+  return rest;
+}
+
 function details(r) {
   const knopf = el('button', { class: offen === r.id ? 'btn zux' : 'btn', type: 'button' }, offen === r.id ? '✕' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
   if (offen === r.id) knopf.setAttribute('aria-label', 'Abbrechen');
@@ -72,21 +125,35 @@ function details(r) {
     ...probeTeil(r),
     ...(r.offen ? [el('p', { class: 'leer' }, `${r.offen} Einladung(en) noch offen`)] : []),
     ...(r.bestellt && r.bestellt_am ? [el('p', { class: 'leer' }, `Bestellt am ${tag(r.bestellt_am)}`)] : []),
-    frei(r), el('div', { class: 'acts' }, knopf), ...(offen === r.id ? [einladen(r)] : []));
+    frei(r), el('div', { class: 'acts' }, knopf), ...(offen === r.id ? [einladen(r)] : []), ...('loesch_ab' in r ? [loeschTeil(r)] : []));
 }
 
 function tabelle(reviere) {
-  const rumpf = el('tbody', {});
-  for (const r of reviere) {
-    const auf = () => { auswahl = auswahl === r.id ? null : r.id; offen = null; zeichne(); };
-    const name = el('button', { class: 'zeilenknopf', type: 'button', 'aria-expanded': String(auswahl === r.id) }, (probeOffen(r) ? '⚠ ' : '') + r.name);
-    const zeile = el('tr', auswahl === r.id ? { class: 'gewaehlt' } : {}, el('th', { scope: 'row' }, name), ...zellen(r).map(w => el('td', {}, String(w))));
-    zeile.addEventListener('click', auf);
-    rumpf.append(zeile);
-  }
-  const blatt = el('div', { class: 'rtabelle' }, el('table', {}, el('thead', {}, el('tr', {}, ...SPALTEN.map(t => el('th', { scope: 'col' }, t)))), rumpf));
+  const rumpf = el('tbody', {}), kopf = el('tr', {});
+  const fuellen = () => {
+    const worte = suche.toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
+    const passt = r => { const text = [r.name, ...zellen(r)].join(' ').toLocaleLowerCase('de'); return worte.every(w => text.includes(w)); };
+    const liste = reviere.filter(passt).sort(vergleich);
+    rumpf.replaceChildren(...liste.map(r => {
+      const name = el('button', { class: 'zeilenknopf', type: 'button', 'aria-expanded': String(auswahl === r.id) }, (probeOffen(r) || faellig(r) ? '⚠ ' : '') + r.name);
+      const zeile = el('tr', auswahl === r.id ? { class: 'gewaehlt' } : {}, el('th', { scope: 'row' }, name), ...zellen(r).map(w => el('td', {}, String(w))));
+      zeile.addEventListener('click', () => { auswahl = auswahl === r.id ? null : r.id; offen = null; zeichne(); });
+      return zeile;
+    }));
+    if (!liste.length) rumpf.append(el('tr', {}, el('td', { colspan: SPALTEN.length }, 'Nichts gefunden.')));
+    kopf.replaceChildren(...SPALTEN.map((t, i) => {
+      const k = el('button', { class: 'zeilenknopf', type: 'button' }, t + (i === sortNach ? (sortAb ? ' ▼' : ' ▲') : ''));
+      k.addEventListener('click', () => { sortAb = i === sortNach ? !sortAb : false; sortNach = i; fuellen(); });
+      return el('th', i === sortNach ? { scope: 'col', 'aria-sort': sortAb ? 'descending' : 'ascending' } : { scope: 'col' }, k);
+    }));
+  };
+  const feld = el('input', { type: 'search', class: 'rsuche', placeholder: 'Suchen …', 'aria-label': 'In allen Spalten suchen' });
+  feld.value = suche;
+  feld.addEventListener('input', () => { suche = feld.value; fuellen(); });
+  fuellen();
+  const blatt = el('div', { class: 'rtabelle' }, el('table', {}, el('thead', {}, kopf), rumpf));
   const r = reviere.find(x => x.id === auswahl);
-  return [blatt, el('p', { class: 'leer' }, 'Jagd-Nutzer: in Klammern offene Einladungen.'), ...(r ? [details(r)] : [])];
+  return [feld, blatt, ...(r ? [details(r)] : [])];
 }
 
 function frei(r) {

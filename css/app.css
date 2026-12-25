@@ -694,3 +694,6 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .rtabelle tr.gewaehlt th,.rtabelle tr.gewaehlt td{background:light-dark(#e7eee0,#22332a)}
 .zeilenknopf{font:inherit;font-weight:600;background:none;border:0;color:inherit;padding:0;min-height:30px;cursor:pointer;text-align:left}
 .paketliste{margin:0;padding-left:18px;font-size:14px}
+.rsuche{width:100%;margin-bottom:8px}
+.rtabelle thead .zeilenknopf{color:var(--muted);white-space:nowrap}
+.tool .acts.enden{display:flex;justify-content:space-between;align-items:center}

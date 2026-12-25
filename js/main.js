@@ -204,15 +204,16 @@ function zeichneKopf() {
   // Gesperrtes bleibt sichtbar, aber ausgegraut; ein Tipp erklärt warum
   const voll = verfuegbareAnsichten(true);
   for (const t of document.querySelectorAll('.tab[data-ansicht]')) {
-    const zu = !v[t.dataset.ansicht] && voll[t.dataset.ansicht];
+    // Ohne Jagd-Rolle stehen die Jagdpunkte trotzdem ausgegraut im Menü (ohne Zugriff)
+    const zu = !v[t.dataset.ansicht] && (voll[t.dataset.ansicht] || (t.dataset.ansicht !== 'kitz' && S.reviere.length > 0));
     t.disabled = !v[t.dataset.ansicht] && !zu;
     t.classList.toggle('gesperrt', zu);
     t.setAttribute('aria-disabled', String(zu));
   }
-  $('#arbeitknopf').hidden = !voll.jagd;
+  $('#arbeitknopf').hidden = !S.reviere.length;
   $('#arbeitknopf').classList.toggle('gesperrt', !v.jagd);
-  $('#jagdgruppe').hidden = !(voll.jagd || voll.kasse || voll.uvv);
-  $('#jagdgruppe').classList.toggle('matt', !!S.jagdGesperrt);
+  $('#jagdgruppe').hidden = !S.reviere.length;
+  $('#jagdgruppe').classList.toggle('matt', !(v.jagd || v.kasse || v.uvv));
   zeigeMenue(jagd.menueStand());
   // In der Jagd-Ansicht steht das Datum erst bei der Ansitzeinrichtung und über der Belegungstabelle
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
@@ -503,7 +504,9 @@ $('#datum').addEventListener('change', ev => datumGeaendert(ev.target.value));
 // Ausgegraute Punkte führen zur Erklärung statt zur Ansicht
 $('.navmenu').addEventListener('click', ev => {
   if (!ev.target.closest('.gesperrt')) return;
-  ev.stopPropagation(); navToggle(false); zeigeGesperrt();
+  ev.stopPropagation(); navToggle(false);
+  if (S.jagdGesperrt) zeigeGesperrt();
+  else hinweis('Für die Jagd brauchst du eine Jagd-Rolle. Die vergibt dein Revieradmin.');
 }, true);
 
 // Burger-Menü (Ansichten)

@@ -193,13 +193,14 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       });
     });
     if (V.stand && !V.stand.kostenlos) {
+      const offeneLinks = () => V.einladungen.filter(e => e.jagd_rolle && new Date(e.gueltig_bis) > new Date()).length;
       const p = abr.paket(V.stand.paket);
       ziel.append(el('p', { class: 'leer' }, !p ? 'Für Jagd-Nutzer muss der Revieradmin zuerst unter „Abrechnung“ ein Paket bestellen.'
-        : p.nutzer === Infinity ? 'Paket: Unlimited.' : `Paket ${p.name}: ${V.stand.jagd_anzahl} von ${p.nutzer} Jagd-Nutzern belegt (offene Einladungen zählen mit).`));
+        : p.nutzer === Infinity ? 'Paket: Unlimited.' : `Paket ${p.name}: ${V.stand.jagd_anzahl} von ${p.nutzer} Plätzen vergeben${offeneLinks() ? `, davon ${offeneLinks() === 1 ? 'ein versendeter Einladungslink' : `${offeneLinks()} versendete Einladungslinks`}` : ''}. Ein Link hält seinen Platz 7 Tage frei.`));
       // Paket voll: der Revieradmin kommt von hier direkt zum größeren Paket
       if (p && V.stand.jagd_anzahl >= p.nutzer) ziel.append(revierAdmin()
         ? knopf('Größeres Paket buchen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri')
-        : el('p', {}, 'Das Paket ist voll. Der Revieradmin kann ein größeres buchen.'));
+        : el('p', {}, 'Höchstzahl der Nutzer erreicht. Der Revieradmin kann ein größeres Paket buchen.'));
       else if (!p && revierAdmin()) ziel.append(knopf('Paket bestellen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri'));
     }
     ziel.append(form, el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));

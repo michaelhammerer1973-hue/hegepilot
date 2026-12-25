@@ -265,4 +265,9 @@ export async function fotoLaden(pfad) {
   if (!res.ok) throw new ApiError('Das Foto konnte nicht geladen werden.', res.status);
   return res.blob();
 }
+// Für das Löschen eines Reviers: meldet, ob die Datei wirklich weg ist
+export const dateiEntfernen = async (bucket, pfad) => {
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${pfad}`, { method: 'DELETE', headers: await speicherKopf() }).catch(() => null);
+  return !!r && (r.ok || r.status === 404);
+};
 export const fotoLoeschen = pfad => speicherKopf().then(h => fetch(`${SUPABASE_URL}/storage/v1/object/abschussfotos/${pfad}`, { method: 'DELETE', headers: h })).catch(() => {});
