@@ -611,7 +611,7 @@ dialog.frage p{white-space:pre-line}
 .klapp>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}
 .klapp>summary::before{content:'▸'}.klapp[open]>summary::before{content:'▾'}
 .klapp>summary h2{margin:0}
-table.kurz th,table.kurz td{padding:6px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+table.kurz th,table.kurz td{padding:6px 3px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
 table.kurz td.tasten{white-space:nowrap;text-align:right}
 table.kurz td.tasten .btn{min-width:44px;min-height:44px;justify-content:center;margin-left:4px}
 table.kurz .wartet{display:inline-block;min-width:44px;text-align:center}
@@ -628,3 +628,12 @@ dialog.aufgabe .bereich{padding:12px 12px 20px}
 dialog.aufgabe .bereich h2:first-child,dialog.aufgabe .klapp:first-child>summary,dialog.aufgabe .datumzeile{padding-right:52px}
 dialog.aufgabe .meldung{margin:12px 60px 0 12px}
 dialog.aufgabe .meldung[hidden]{display:none}
+/* Runder Zähler im Menü */
+.zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#e03131;color:#fff;font:700 13px/1 system-ui,sans-serif;margin-left:8px;box-sizing:border-box}
+#navknopf{position:relative}
+#navknopf .zahl{position:absolute;top:-6px;right:-6px;margin:0}
+/* Arbeitseinsätze: Stift in der Kopfzeile, nach links wischen löscht */
+.arbeit .einsatz{touch-action:pan-y}
+.arbeit .einsatz.wischt{box-shadow:14px 0 0 #e03131;border-color:#e03131}
+.arbeit .einsatz>summary{padding-right:52px}
+.arbeit .einsatz>summary .stift{position:absolute;right:0;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;justify-content:center}

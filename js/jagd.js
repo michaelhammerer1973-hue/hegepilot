@@ -70,6 +70,20 @@ export function erzeugeJagd(c) {
   const rolle = () => c.meineRolle('jagd');
   const meinBogen = () => (rolle() ? rolle().bogen_id : null);
   const istAdmin = () => c.adminModus();
+  // Abschüsse ändern und Anträge entscheiden: nur Admin Revierbogen (eigener Bogen) und Revieradmin
+  const darfEntscheiden = bogenId => istAdmin() || !!(c.bogenAdminVon && c.bogenAdminVon() === bogenId);
+  const darfStrecke = () => istAdmin() || !!(c.bogenAdminVon && c.bogenAdminVon());
+  const offeneAntraege = () => J.antr.filter(x => x.status === 'offen' && darfEntscheiden(x.bogen_id));
+  async function ladeAntraege() {
+    try { J.antr = await api.abfragen('abschuss_antraege', `revier_id=eq.${c.S.revierId}&select=*`); } catch { /* ohne Netz: Zähler bleibt */ }
+  }
+  const zugeklappt = new Set();   // Abschnitte der Strecke, die zu bleiben sollen
+  const abschnitt = (titel, ...inhalt) => {
+    const d = el('details', { class: 'klapp' }, el('summary', {}, el('h2', {}, titel)), ...inhalt);
+    d.open = !zugeklappt.has(titel);
+    d.addEventListener('toggle', () => { if (d.isConnected) zugeklappt[d.open ? 'delete' : 'add'](titel); });
+    return d;
+  };
   const istPlaner = () => istAdmin() || (rolle() && rolle().rolle === 'planer');
   const eigen = e => istAdmin() || e.bogen_id === meinBogen();
   const belegbar = e => art(e.typ).belegbar && !e.geloescht && !e.gesperrt && eigen(e) && (istAdmin() || !!rolle());
@@ -277,7 +291,7 @@ export function erzeugeJagd(c) {
     const w = f.werte;
     const titel = f.art === 'neu' ? 'Abschuss melden' : f.art === 'aendern' ? 'Abschuss korrigieren' : 'Änderung beantragen';
     const form = el('form', { class: 'tool', id: 'jform' }, el('h3', {}, titel));
-    if (f.art === 'antrag') form.append(el('p', { class: 'leer' }, 'Du kannst die Meldung nicht selbst ändern. Der Planer prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
+    if (f.art === 'antrag') form.append(el('p', { class: 'leer' }, 'Du kannst die Meldung nicht selbst ändern. Der Admin Revierbogen prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
     form.append(
       feld('Ansitzeinrichtung', auswahl('f-einr', [...(f.abschuss && f.abschuss.einrichtung_id == null ? [['', `${einrName(f.abschuss)} (gelöscht)`]] : []),
         ...orte.map(e => [e.id, `${e.typ} ${e.name}`])], w.einrichtung_id ?? '')),
@@ -301,7 +315,7 @@ export function erzeugeJagd(c) {
       setTimeout(() => { zeigeHinweis(); for (const id of ['#f-einr', '#f-wild', '#f-sex']) document.querySelector(id).addEventListener('change', zeigeHinweis); }, 0);
     }
     if (f.art === 'antrag') {
-      form.append(feld('Bemerkung für den Planer', el('input', { id: 'f-bem', type: 'text', maxlength: 300 })),
+      form.append(feld('Bemerkung für den Admin Revierbogen', el('input', { id: 'f-bem', type: 'text', maxlength: 300 })),
         el('label', { class: 'chk' }, el('input', { id: 'f-loeschen', type: 'checkbox' }), 'Meldung ganz streichen (zum Beispiel doppelt gemeldet)'));
     }
     form.append(el('div', { class: 'zeile' },
@@ -349,7 +363,7 @@ export function erzeugeJagd(c) {
           p_loeschen: document.querySelector('#f-loeschen').checked, p_bemerkung: v('#f-bem') || null,
         });
         fertig();
-      }, 'Antrag gesendet. Der Planer entscheidet darüber.');
+      }, 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
     }
   }
 
@@ -418,8 +432,8 @@ export function erzeugeJagd(c) {
 
   // Die Bereiche der Jagd stehen im Menü; hier wird nur gemerkt und angezeigt, was gewählt ist
   function menueStand() {
-    if (!istPlaner() && J.reiter === 'strecke') J.reiter = 'karte';
-    return { reiter: J.reiter, planer: !!istPlaner(), offen: J.antr.filter(x => x.status === 'offen').length };
+    if (!darfStrecke() && J.reiter === 'strecke') J.reiter = 'karte';
+    return { reiter: J.reiter, strecke: darfStrecke(), offen: offeneAntraege().length };
   }
   function waehle(k) { J.reiter = k; J.meldung = ''; }
   function reiter() {
@@ -631,44 +645,37 @@ export function erzeugeJagd(c) {
       `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a)} – ${wer(a)}`)].join('\n');
   }
 
-  const abschussZeile = (a, mitErleger, aktionen) => {
-    const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
-    const werte = [datumKurz(a.datum), ANSITZ[a.ansitz], einrName(a), a.wildart, a.geschlecht,
-      `${a.alter_jahre} J.`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1)];
-    if (mitErleger) werte.push(wer(a));
-    const letzte = el('span', {});
-    if (antrag) letzte.append(antrag.status === 'offen' ? farbText('Änderung beantragt', '#d9480f')
-      : el('span', { class: 'leer' }, 'Antrag ' + antrag.status));
-    if (a.foto_pfad && (a.erleger_id === api.meineId() || istAdmin() || (c.bogenAdminVon && c.bogenAdminVon() === a.bogen_id)))
-      letzte.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${a.wildart}, ${a.geschlecht} – ${datumKurz(a.datum)}`), 'klein'));
-    if (aktionen) letzte.append(...aktionen(a, antrag));
-    werte.push(letzte);
-    return zeile(...werte);
-  };
-  const abschussKopf = mitErleger => ['Datum', 'Ansitz', 'Einrichtung', 'Wildart', 'Geschlecht', 'Alter', 'kg', ...(mitErleger ? ['Erleger'] : []), ''];
 
-  // „Meine Abschüsse“ kompakt: Datum, Wildart, Geschlecht; der Rest hinter ⓘ, ✎ beantragt eine Änderung
+  // Kleine Tabelle für „Meine“ und „Strecke“: Datum, Wildart, Geschlecht; der Rest hinter ⓘ
   const offeneDetails = new Set();
-  const meineTabelle = liste => {
+  const formularOeffnen = (art, a) => {
+    J.formular = { art, abschuss: a, werte: { ...a } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const kleineTabelle = (liste, strecke = false) => {
     const tb = el('tbody');
     for (const a of liste) {
       const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
       const offen = antrag && antrag.status === 'offen';
-      const paare = [['Ansitz', ANSITZ[a.ansitz]], ['Einrichtung', einrName(a)], ['Alter', `${a.alter_jahre} J.`],
+      const admin = strecke && darfEntscheiden(a.bogen_id);
+      const paare = [...(strecke ? [['Erleger', wer(a)]] : []), ['Ansitz', ANSITZ[a.ansitz]], ['Einrichtung', einrName(a)], ['Alter', `${a.alter_jahre} J.`],
         ['Gewicht', a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'], ...(antrag ? [['Antrag', offen ? 'wartet auf Entscheidung' : antrag.status]] : [])];
       const inhalt = el('td', { colspan: '4' }, ...paare.map(([k, v]) => el('div', {}, el('span', { class: 'leer' }, k + ': '), v)));
-      if (a.foto_pfad) inhalt.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${a.wildart}, ${a.geschlecht} – ${datumKurz(a.datum)}`), 'klein'));
+      if (a.foto_pfad && (a.erleger_id === api.meineId() || darfEntscheiden(a.bogen_id)))
+        inhalt.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${a.wildart}, ${a.geschlecht} – ${datumKurz(a.datum)}`), 'klein'));
+      if (admin) inhalt.append(knopf('Löschen', async () => {
+        if (await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) aktion(() => api.loeschen('abschuesse', `id=eq.${a.id}`), 'Abschuss gelöscht.');
+      }, 'klein loeschen'));
+      const schluessel = (strecke ? 's' : 'm') + a.id;
       const details = el('tr', { class: 'detail' }, inhalt);
-      details.hidden = !offeneDetails.has(a.id);
-      const info = knopf('ⓘ', () => { details.hidden = !details.hidden; offeneDetails[details.hidden ? 'delete' : 'add'](a.id); info.setAttribute('aria-expanded', String(!details.hidden)); }, 'klein icon');
+      details.hidden = !offeneDetails.has(schluessel);
+      const info = knopf('ⓘ', () => { details.hidden = !details.hidden; offeneDetails[details.hidden ? 'delete' : 'add'](schluessel); info.setAttribute('aria-expanded', String(!details.hidden)); }, 'klein icon');
       info.setAttribute('aria-label', 'Details'); info.setAttribute('aria-expanded', String(!details.hidden));
       const tasten = el('td', { class: 'tasten' }, info);
-      if (offen) tasten.append(el('span', { class: 'wartet', title: 'Änderung beantragt' }, '⏳'));
-      else {
-        const stift = knopf('✎', () => {
-          J.formular = { art: 'antrag', abschuss: a, werte: { ...a } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' });
-        }, 'klein icon');
-        stift.setAttribute('aria-label', 'Änderung beantragen'); stift.title = 'Änderung beantragen';
+      if (!strecke && offen) tasten.append(el('span', { class: 'wartet', title: 'Änderung beantragt' }, '⏳'));
+      else if (!strecke || admin) {
+        const text = strecke ? 'Ändern' : 'Änderung beantragen';
+        const stift = knopf('✎', () => formularOeffnen(strecke ? 'aendern' : 'antrag', a), 'klein icon');
+        stift.setAttribute('aria-label', text); stift.title = text;
         tasten.append(stift);
       }
       const kurz = new Date(a.datum + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
@@ -713,7 +720,7 @@ export function erzeugeJagd(c) {
 
     const meine = J.abs.filter(a => a.erleger_id === api.meineId());
     const mine = document.querySelector('#jmine'); mine.replaceChildren();
-    mine.append(meine.length ? meineTabelle(meine) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
+    mine.append(meine.length ? kleineTabelle(meine) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
 
     const beob = document.querySelector('#jbeob'); beob.replaceChildren();
     beob.append(J.beob.length ? tabelle(['Datum', 'Ansitz', 'Einrichtung', 'Beobachtung', ''], J.beob.map(b => {
@@ -722,12 +729,11 @@ export function erzeugeJagd(c) {
       return zeile(datumKurz(b.datum), ANSITZ[b.ansitz], einrName(b), b.text, weg);
     })) : el('p', { class: 'leer' }, 'Noch keine Beobachtungen. Tippe auf eine Ansitzeinrichtung und wähle „Beobachtung“.'));
 
-    // Planer und Admin: offene Anträge und Streckenliste
+    // Admin Revierbogen und Revieradmin: offene Anträge und Streckenliste
     const plan = document.querySelector('#jplaner'); plan.replaceChildren();
-    if (!istPlaner()) return;
-    const offen = J.antr.filter(x => x.status === 'offen');
-    plan.append(el('h2', {}, 'Offene Änderungsanträge'));
-    plan.append(offen.length ? el('div', { class: 'msgs' }, ...offen.map(x => {
+    if (!darfStrecke()) return;
+    const offen = offeneAntraege();
+    plan.append(abschnitt('Offene Änderungsanträge', offen.length ? el('div', { class: 'msgs' }, ...offen.map(x => {
       const a = J.abs.find(y => y.id === x.abschuss_id);
       const neu = x.loeschen ? 'Meldung streichen' :
         `${datumKurz(x.datum)} ${ANSITZ[x.ansitz]}, ${einrName(x)}, ${x.wildart}, ${x.geschlecht}, ${x.alter_jahre} J., ${x.gewicht_kg == null ? '–' : zahl(x.gewicht_kg, 1) + ' kg'}`;
@@ -737,36 +743,28 @@ export function erzeugeJagd(c) {
         el('div', { class: 'zeile' },
           knopf('Annehmen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: true }), 'Antrag angenommen.'), 'pri'),
           knopf('Ablehnen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: false }), 'Antrag abgelehnt.'))));
-    })) : el('p', { class: 'leer' }, 'Keine offenen Anträge.'));
+    })) : el('p', { class: 'leer' }, 'Keine offenen Anträge.')));
 
-    const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : [meinBogen()];
+    const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : [c.bogenAdminVon()];
     for (const id of bogenIds) {
       const l = J.abs.filter(a => a.bogen_id === id);
       const nach = {};
       for (const a of l) { const x = nach[a.wildart] || (nach[a.wildart] = { n: 0, m: 0, w: 0 }); x.n++; a.geschlecht === 'männlich' ? x.m++ : x.w++; }
       const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
-      plan.append(el('h2', { style: 'margin-top:22px' }, 'Streckenliste Revierbogen ' + c.bogenName(id)));
-      plan.append(el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
-        el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));
-      if (!l.length) plan.append(el('p', { class: 'leer' }, 'Noch keine Abschüsse.'));
-      else plan.append(tabelle(abschussKopf(true), l.map(a => abschussZeile(a, true, x => [
-        knopf('Ändern', () => { J.formular = { art: 'aendern', abschuss: x, werte: { ...x } }; J.reiter = 'karte'; c.neuZeichnen(); document.querySelector('#rollbereich').scrollTo({ top: 0, behavior: 'smooth' }); }, 'klein aendern'),
-        knopf('Löschen', async () => {
-          if (!await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) return;
-          aktion(async () => { await api.loeschen('abschuesse', `id=eq.${x.id}`); }, 'Abschuss gelöscht.');
-        }, 'klein loeschen'),
-      ]))));
-      plan.append(el('h3', { style: 'margin:16px 0 8px' }, 'Für die Trophäenschau: Rehböcke mit Alter'));
-      plan.append(tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
+      const summen = el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
+        el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`)))));
+      const block = abschnitt('Strecke ' + c.bogenName(id), summen, l.length ? kleineTabelle(l, true) : el('p', { class: 'leer' }, 'Noch keine Abschüsse.'));
+      plan.append(block);
+      plan.append(abschnitt(bogenIds.length > 1 ? `Trophäenschau ${c.bogenName(id)}` : 'Trophäenschau: Rehböcke', tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
         zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a), wer(a))))
-        : el('p', { class: 'leer' }, 'Keine Rehböcke gemeldet.'));
+        : el('p', { class: 'leer' }, 'Keine Rehböcke gemeldet.')));
       const kop = knopf(`Streckenliste ${c.bogenName(id)} kopieren`, async () => {
         try { await navigator.clipboard.writeText(streckeText(id)); kop.textContent = 'Kopiert'; } catch { kop.textContent = 'Kopieren nicht möglich'; }
         setTimeout(() => { kop.textContent = `Streckenliste ${c.bogenName(id)} kopieren`; }, 1800);
       });
-      plan.append(el('div', { class: 'zeile', style: 'margin-top:10px' }, kop));
+      block.append(el('div', { class: 'zeile', style: 'margin-top:10px' }, kop));
     }
   }
 
-  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle };
+  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle, ladeAntraege };
 }

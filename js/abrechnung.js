@@ -53,7 +53,8 @@ export function speichern(name, inhalt) {
 /* ---------- Datenexport eines Reviers (Vertrag zur Auftragsverarbeitung) ---------- */
 const TABELLEN = ['boegen', 'teams', 'feldstuecke', 'landwirte', 'maehplan', 'kitzfunde', 'kitz_standorte', 'team_termine', 'zusagen',
   'einrichtungsarten', 'einrichtungen', 'abschuesse', 'abschuss_antraege', 'uvv_checks', 'uvv_maengel', 'uvv_pruefungen',
-  'buchungen', 'buchung_antraege', 'foto_regeln', 'feedback', 'arbeitseinsaetze', 'arbeitszusagen'];
+  'buchungen', 'buchung_antraege', 'foto_regeln', 'feedback', 'arbeitseinsaetze', 'arbeitszusagen',
+  'jagdzeiten', 'jagdzeiten_pruefungen'];
 
 async function alle(tabelle, query) {
   const aus = [];

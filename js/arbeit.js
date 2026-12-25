@@ -105,6 +105,25 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
     return a;
   };
 
+  const loeschen = async e => { if (await frage('Diesen Arbeitseinsatz löschen?', 'Löschen')) aktion(() => api.aufrufen('arbeit_loeschen', { p_id: e.id })); };
+
+  // Nach links wischen löscht (nach Rückfrage); am PC gibt es die Mülltonne im aufgeklappten Einsatz
+  function wischen(kasten, weg) {
+    let start = null, dx = 0;
+    const zurueck = () => { start = null; dx = 0; kasten.style.transform = ''; kasten.classList.remove('wischt'); };
+    kasten.addEventListener('touchstart', ev => { start = ev.touches.length === 1 ? ev.touches[0] : null; dx = 0; }, { passive: true });
+    kasten.addEventListener('touchmove', ev => {
+      if (!start) return;
+      const x = ev.touches[0].clientX - start.clientX, y = ev.touches[0].clientY - start.clientY;
+      if (!dx && Math.abs(y) > Math.abs(x)) { start = null; return; }   // senkrecht: scrollen
+      if (!dx && x > -12) return;
+      dx = Math.min(0, x);
+      kasten.classList.add('wischt'); kasten.style.transform = `translateX(${Math.max(dx, -120)}px)`;
+    }, { passive: true });
+    kasten.addEventListener('touchend', () => { const genug = dx < -90; zurueck(); if (genug) weg(); });
+    kasten.addEventListener('touchcancel', zurueck);
+  }
+
   function einsatz(e) {
     const planen = daten.planen.includes(e.bogen_id), ichId = api.meineId();
     const dabei = e.leute.filter(l => l.dabei), ohne = e.leute.filter(l => !l.dabei), ich = e.leute.find(l => l.benutzer_id === ichId);
@@ -113,6 +132,13 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
       el('summary', {}, el('b', {}, `${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr` : ''}${S.boegen.length > 1 ? ` · ${bogenName(e.bogen_id)}` : ''}`),
         el('span', { class: 'leer' }, e.personen ? `${dabei.length} von ${e.personen} dabei` : `${dabei.length} dabei`)),
       el('p', { class: 'aufgabe' }, e.aufgabe));
+    if (planen) {
+      // Stift schon in der Überschriftenzeile, auch wenn der Einsatz zugeklappt ist
+      const stift = knopf('✎', ev => { ev.preventDefault(); ev.stopPropagation(); form = { ...e }; meldung = ''; zeichne(); }, 'klein icon stift');
+      stift.setAttribute('aria-label', 'Einsatz ändern'); stift.title = 'Ändern';
+      kasten.querySelector('summary').append(stift);
+      wischen(kasten, () => loeschen(e));
+    }
     kasten.open = klappe.has(e.id) ? klappe.get(e.id) : daten.einsaetze.length === 1;
     kasten.addEventListener('toggle', () => { if (kasten.isConnected) klappe.set(e.id, kasten.open); });
     if (e.treffpunkt || e.lat != null) kasten.append(el('p', {}, `Treffpunkt: ${e.treffpunkt || 'siehe Karte'} `,
@@ -134,9 +160,7 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
       const wahl = el('select', { 'aria-label': 'Person eintragen' }, el('option', { value: '' }, 'Person eintragen …'),
         ...ohne.map(l => el('option', { value: l.benutzer_id }, l.name)));
       wahl.addEventListener('change', () => { if (wahl.value) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: true, p_benutzer: wahl.value })); });
-      const aendern = el('div', { class: 'acts' },
-        knopf('Ändern', () => { form = { ...e }; meldung = ''; zeichne(); }, 'klein aendern'),
-        knopf('Löschen', async () => { if (await frage('Diesen Arbeitseinsatz löschen?', 'Löschen')) aktion(() => api.aufrufen('arbeit_loeschen', { p_id: e.id })); }, 'klein loeschen'));
+      const aendern = el('div', { class: 'acts' }, knopf('Löschen', () => loeschen(e), 'klein loeschen'));
       kasten.append(el('div', { class: 'acts' }, el('a', { class: 'btn whatsapp', target: '_blank', rel: 'noopener',
         href: `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}` }, 'Einladung per WhatsApp'),
         sendeKnopf(el, 'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id })), ...(ohne.length ? [wahl] : []), aendern);

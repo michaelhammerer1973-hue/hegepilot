@@ -209,16 +209,24 @@ function zeichneKopf() {
 }
 
 // Menü: aktiven Punkt markieren; der Titel neben ☰ sagt, wo man ist
-function zeigeMenue({ reiter, planer, offen }) {
+function zeigeMenue({ reiter, strecke, offen }) {
   for (const t of document.querySelectorAll('.tab[data-ansicht]')) {
     const k = t.dataset.jreiter;
     const name = t.dataset.ansicht;
     const an = S.fenster ? name === S.fenster : name === S.ansicht && (!k || k === reiter);
     t.setAttribute('aria-pressed', String(an));
-    if (k === 'strecke') { t.hidden = !planer; t.textContent = offen ? `Strecke (${offen})` : 'Strecke'; }
+    if (k === 'strecke') { t.hidden = !strecke; zaehler(t, offen); }
     if (an) $('#navtitel').textContent = k === 'strecke' ? 'Strecke' : t.textContent;
   }
   if (S.ansicht === 'jagd' && reiter === 'karte' && !S.fenster) $('#navtitel').textContent = 'Jagd';
+  zaehler($('#jagdgruppe'), offen); zaehler($('#navknopf'), offen);
+}
+// Runder Kreis mit Ziffer: hier wartet etwas auf eine Entscheidung
+function zaehler(knopf, n) {
+  let z = knopf.querySelector('.zahl');
+  if (!n) { if (z) z.remove(); return; }
+  if (!z) { z = el('span', { class: 'zahl' }); knopf.append(z); }
+  z.textContent = String(n);
 }
 function jagdOffen(auf) {
   $('#jagdmenue').hidden = !auf;
@@ -669,6 +677,7 @@ async function start() {
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
   await willkommen(api.meineId());
   if (verfuegbareAnsichten().kitz || verfuegbareAnsichten().jagd) push.einmalFragen(api.meineId()).catch(() => {});
+  pruefeAntraege();
   await uebergabeFragen(el);
   // Hinweis vor Kostenbeginn: nur an den Revieradmin, denn er bezahlt
   if (!S.benutzer.ist_betreiber && S.admins.some(a => a.revier_id === S.revierId)) {
@@ -701,6 +710,12 @@ function nachrichtAnsehen(ziel) {
   if (arbeitAusLink(ziel)) { if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); } else location.hash = ziel;
 }
 // Die App war schon offen: angetippte Nachricht sofort zeigen (auch beim Zurückkehren)
+async function pruefeAntraege() {
+  if ($('#app').hidden || !api.eingeloggt() || S.jagdGesperrt || !(adminModus() || bogenAdminVon())) return;
+  await jagd.ladeAntraege();
+  zeigeMenue(jagd.menueStand());
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pruefeAntraege(); });
 async function pruefeNachricht() {
   if ($('#app').hidden || !api.eingeloggt()) return;
   const n = await push.holeNachricht().catch(() => null);
