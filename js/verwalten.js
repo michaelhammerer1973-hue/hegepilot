@@ -182,6 +182,58 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   /* ---------- Einladen ---------- */
+  const offeneJagdLinks = () => V.einladungen.filter(e => e.jagd_rolle && new Date(e.gueltig_bis) > new Date()).length;
+  // Liefert false, wenn der Revieradmin nicht bestellen möchte. Ob es erlaubt ist, entscheidet die Datenbank.
+  async function paketGesichert() {
+    const s = V.stand;
+    if (!s || s.kostenlos || !revierAdmin()) return true;
+    const bestellt = V.rechnung && s.paket && !s.gekuendigt_zum;
+    const noetig = (s.jagd_anzahl || 0) + offeneJagdLinks() + 1;
+    if (bestellt && noetig <= abr.paket(s.paket).nutzer) return true;
+    return bestellFenster(s, bestellt, abr.paket(abr.passendesPaket(noetig)));
+  }
+
+  function bestellFenster(s, bestellt, neu) {
+    return new Promise(fertig => {
+      const d = el('dialog', { class: 'feedback bestellung', 'aria-label': 'Paket bestellen' }), r = V.rechnung || {};
+      const tag = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
+      const heuteTag = new Date().toLocaleDateString('sv-SE');
+      const wann = s.vertrag_bis && bestellt
+        ? `Du wechselst von „${abr.paket(s.paket).name}“. Gilt sofort, du bekommst eine Rechnung über die Differenz ab diesem Monat: ${abr.euro(abr.anteil(s.paket, neu.id, heuteTag, s.vertrag_bis))} €.`
+        : s.pflichtig_ab > heuteTag ? `Berechnet wird erst nach den kostenlosen 6 Monaten, ab ${tag(s.pflichtig_ab)}.` : 'Die Rechnung für das Vertragsjahr folgt.';
+      const eingabeFeld = (name, wert, typ = 'text') => el('input', { type: typ, value: wert || '', required: '', maxlength: name === 'postal-code' ? 10 : 120, autocomplete: name });
+      const f = bestellt ? null : { name: eingabeFeld('name', r.name), strasse: eingabeFeld('street-address', r.strasse), plz: eingabeFeld('postal-code', r.plz),
+        ort: eingabeFeld('address-level2', r.ort), email: eingabeFeld('email', r.email || api.meineEmail(), 'email') };
+      const ok = el('input', { type: 'checkbox' });
+      if (!bestellt) ok.required = true;
+      const fehler = el('p', { class: 'fehler', role: 'alert' }); fehler.hidden = true;
+      const ab = el('button', { class: 'btn zux', type: 'button', title: 'Abbrechen', 'aria-label': 'Abbrechen' }, '✕');
+      const los = el('button', { class: 'btn pri', type: 'submit' }, 'Zahlungspflichtig bestellen');
+      const form = el('form', { class: 'tool' }, el('h3', {}, `Paket „${neu.name}“ wird aktiv`),
+        el('p', {}, `${neu.umfang} · ${abr.euro(neu.cent)} € im Jahr. ${wann}`),
+        ...(bestellt ? [] : [feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email),
+          el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich bestelle zu den ', link('nutzung', 'Nutzungsbedingungen'), ' und habe die ', link('widerruf', 'Widerrufsbelehrung'), ' gelesen.'))]),
+        fehler, el('div', { class: 'acts' }, ab, los));
+      let bestaetigt = false;
+      ab.addEventListener('click', () => d.close());
+      d.addEventListener('close', () => { d.remove(); fertig(bestaetigt); });
+      form.addEventListener('submit', async ev => {
+        ev.preventDefault();
+        los.disabled = true; fehler.hidden = true;
+        const anschrift = bestellt ? { name: r.name, strasse: r.strasse, plz: r.plz, ort: r.ort, email: r.email }
+          : Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()]));
+        try {
+          await api.aufrufen('bestellen', { p_revier: S.revierId, p: { ...anschrift, paket: neu.id, preisstand: abr.PREISSTAND, neu: !bestellt } });
+          await laden();
+          bestaetigt = true; d.close();
+        } catch (e) { fehler.textContent = e.message; fehler.hidden = false; los.disabled = false; }
+      });
+      d.append(form);
+      document.body.append(d);
+      d.showModal();
+    });
+  }
+
   function einladen(ziel) {
     if (!meineBoegen().length) return ziel.append(el('p', { class: 'leer' }, revierAdmin() && !admin()
       ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
@@ -193,8 +245,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const form = el('form', { class: 'tool' }, ...namen.knoten, feld('Handynummer (freiwillig, für WhatsApp)', handy), felder.node,
       el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)'),
       el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen'));
-    form.addEventListener('submit', ev => {
+    form.addEventListener('submit', async ev => {
       ev.preventDefault();
+      // Ein Jagd-Nutzer mehr: Fehlt das Paket oder ist es voll, erst bestätigen lassen, welches jetzt aktiv wird
+      if (felder.werte().p_jagd && !await paketGesichert()) return;
       aktion(async () => {
         const nr = handyNummer(handy.value), w = felder.werte(), wer = namen.name();
         if (!w.p_kitz && !w.p_jagd) throw new Error('Bitte eine Rolle für Kitzsuche oder Jagd wählen.');
@@ -206,15 +260,14 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       });
     });
     if (V.stand && !V.stand.kostenlos) {
-      const offeneLinks = () => V.einladungen.filter(e => e.jagd_rolle && new Date(e.gueltig_bis) > new Date()).length;
+      const offeneLinks = offeneJagdLinks;
       const p = abr.paket(V.stand.paket);
-      ziel.append(el('p', { class: 'leer' }, !p ? 'Für Jagd-Nutzer muss der Revieradmin zuerst unter „Abrechnung“ ein Paket bestellen.'
+      ziel.append(el('p', { class: 'leer' }, !p ? revierAdmin() ? 'Beim ersten Jagd-Nutzer bestätigst du dein Paket. Berechnet wird erst nach den 6 kostenlosen Monaten.' : 'Für Jagd-Nutzer muss der Revieradmin zuerst ein Paket bestellen.'
         : p.nutzer === Infinity ? 'Paket: Unlimited.' : `Paket ${p.name}: ${V.stand.jagd_anzahl} von ${p.nutzer} Plätzen vergeben${offeneLinks() ? `, davon ${offeneLinks() === 1 ? 'ein versendeter Einladungslink' : `${offeneLinks()} versendete Einladungslinks`}` : ''}. Ein Link hält seinen Platz 7 Tage frei.`));
       // Paket voll: der Revieradmin kommt von hier direkt zum größeren Paket
       if (p && V.stand.jagd_anzahl >= p.nutzer) ziel.append(revierAdmin()
         ? knopf('Größeres Paket buchen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri')
         : el('p', {}, 'Höchstzahl der Nutzer erreicht. Der Revieradmin kann ein größeres Paket buchen.'));
-      else if (!p && revierAdmin()) ziel.append(knopf('Paket bestellen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri'));
     }
     ziel.append(form, el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));
     if (V.einladungen.length) ziel.append(el('h3', {}, 'Offene Einladungen'));

@@ -3,7 +3,7 @@ import { SCHRITTE } from './installieren.js';
 const BEREICHE = [
   // Nur für alle, die ein Revier einrichten (Revieradmin und Admin Revierbogen)
   ['start', 'Erste Schritte: Revier einrichten', [
-    ['Vorab', 'Das Revier selbst wird für dich angelegt. Dann oben rechts im Benutzermenü „Revieradmin“ einschalten.'],
+    ['Vorab', 'Hast du dein Revier selbst angelegt, führt dich die Karte „Einrichtung 1/4“ durch die ersten Schritte. Sonst oben rechts im Benutzermenü „Revieradmin“ einschalten.'],
     ['1. Revierbögen', '„Revier verwalten“ → „Bögen“: je Bogen Namen und Farbe anlegen. Alle Bögen zusammen sind das Gesamtrevier.'],
     ['2. Grenzen', 'Beim Bogen „Grenze zeichnen“ (Ecken auf der Karte antippen) oder eine KML-Datei aus dem BayernAtlas laden.'],
     ['3. Teams', 'Ebenfalls unter „Bögen“: je Bogen die Teams der Kitzsuche mit Farbe anlegen.'],

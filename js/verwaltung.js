@@ -147,6 +147,30 @@ function offeneTeil(r) {
   })];
 }
 
+// Wer beim Einrichten Hilfe möchte (49 €)
+function anfragenTeil(liste) {
+  if (!liste.length) return [];
+  return [el('h2', {}, 'Bitte um Einrichtung'), ...liste.map(a => {
+    const fertig = el('button', { class: 'btn', type: 'button' }, 'Erledigt');
+    fertig.addEventListener('click', async () => {
+      try { await api.aufrufen('einrichtung_anfrage_erledigt', { p_id: a.id }); await zeichne(); } catch (e) { melde(e.message); }
+    });
+    return el('div', { class: 'gzeile' }, el('div', {}, el('b', {}, `${a.revier}: ${a.name}`),
+      el('div', { class: 'leer' }, el('a', { href: `mailto:${a.email}` }, a.email), a.telefon ? ` · ${a.telefon}` : '')), fertig);
+  })];
+}
+
+function schalterTeil(offen) {
+  if (offen === null) return [];
+  const h = el('input', { type: 'checkbox' });
+  h.checked = !!offen;
+  h.addEventListener('change', async () => {
+    try { await api.aufrufen('selbstanmeldung_setzen', { p_an: h.checked }); melde(h.checked ? 'Die Selbst-Anmeldung ist offen.' : 'Die Selbst-Anmeldung ist geschlossen.'); }
+    catch (e) { h.checked = !h.checked; melde(e.message); }
+  });
+  return [el('label', { class: 'haken' }, h, ' Selbst-Anmeldung offen (neue Reviere melden sich ohne Einladung an)')];
+}
+
 function details(r) {
   const knopf = el('button', { class: offen === r.id ? 'btn zux' : 'btn', type: 'button' }, offen === r.id ? '✕' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
   if (offen === r.id) knopf.setAttribute('aria-label', 'Abbrechen');
@@ -312,8 +336,11 @@ async function zeichne() {
   const geloeschte = await api.aufrufen('geloeschte_liste').catch(() => []);
   const rechnungen = await api.aufrufen('rechnungen_offen').catch(() => null);
   const zahlungen = await api.aufrufen('zahlungen_offen').catch(() => null);
+  const anmeldungOffen = await api.anonym('selbstanmeldung_offen').catch(() => null);
+  const anfragen = await api.aufrufen('einrichtung_anfragen_liste').catch(() => []);
   inhalt.replaceChildren();
   if (link) inhalt.append(linkKasten(el, link));
+  inhalt.append(...anfragenTeil(anfragen), ...schalterTeil(anmeldungOffen));
   inhalt.append(...tabelle(reviere), ...geloeschtTeil(geloeschte));
   const name = el('input', { type: 'text', maxlength: 60, required: '', 'aria-label': 'Name des neuen Reviers', placeholder: 'z. B. GJR Musterdorf' });
   const form = el('form', { class: 'vzeile' }, name, el('button', { class: 'btn speichern', type: 'submit', title: 'Anlegen', 'aria-label': 'Revier anlegen' }, 'Anlegen'));

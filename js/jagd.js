@@ -827,5 +827,7 @@ export function erzeugeJagd(c) {
     }
   }
 
-  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle, ladeAntraege };
+  // Aus dem Einrichtungsassistenten: gleich im Anlegen-Modus starten
+  function anlegen() { J.reiter = 'karte'; J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }
+  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle, ladeAntraege, anlegen };
 }

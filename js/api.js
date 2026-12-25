@@ -20,7 +20,8 @@ const fromToken = t => ({
   access_token: t.access_token,
   refresh_token: t.refresh_token,
   expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (t.expires_in || 3600),
-  user: { id: t.user.id, email: t.user.email },
+  // „einladung“: beim Registrieren am Konto gemerkt, damit sie die E-Mail-Bestätigung überlebt
+  user: { id: t.user.id, email: t.user.email, einladung: t.user.user_metadata?.einladung || null },
 });
 
 async function call(method, path, { body, auth = true, zusatz = {}, zeit = 0 } = {}) {
@@ -82,6 +83,7 @@ const PRUEFTEXT = 'Die Sicherheitsprüfung hat nicht geklappt. Bitte die App neu
 export const eingeloggt = () => !!session;
 export const meineId = () => session && session.user.id;
 export const meineEmail = () => session && session.user.email;
+export const meineEinladung = () => (session && session.user.einladung) || null;
 
 // Supabase meldet falsche Adressen auf Englisch
 const MAILTEXT = 'Unzulässige E-Mail-Adresse.';
@@ -104,11 +106,11 @@ export const anonym = (funktion, parameter = {}) => call('POST', `/rest/v1/rpc/$
 
 // Neues Konto, nur über eine Einladung genutzt. Verlangt Supabase eine Bestätigung, kommt false zurück;
 // der Link in der E-Mail führt dann wieder zu dieser Einladung.
-export async function registrieren(email, passwort, code) {
-  const ziel = location.origin + location.pathname.replace(/[^/]*$/, '') + (code ? `?einladung=${code}` : '');
+export async function registrieren(email, passwort, code, anhang) {
+  const ziel = location.origin + location.pathname.replace(/[^/]*$/, '') + (code ? `?einladung=${code}` : anhang || '');
   let t;
   try {
-    t = await call('POST', '/auth/v1/signup?redirect_to=' + encodeURIComponent(ziel), { body: await mitPruefung({ email, password: passwort }), auth: false });
+    t = await call('POST', '/auth/v1/signup?redirect_to=' + encodeURIComponent(ziel), { body: await mitPruefung({ email, password: passwort, ...(code ? { data: { einladung: code } } : {}) }), auth: false });
   } catch (e) {
     if (e.offline) throw e;
     if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);

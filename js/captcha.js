@@ -22,13 +22,19 @@ export async function captchaToken() {
   try { await skript(); } catch { return null; }
   const platz = document.createElement('div');
   platz.className = 'captcha';
+  // Sichtbar wird die Karte nur, wenn Cloudflare wirklich eine Eingabe verlangt
+  const titel = Object.assign(document.createElement('p'), { textContent: 'Kurze Sicherheitsprüfung: Bitte das Kästchen antippen.' });
+  const ziel = document.createElement('div');
+  ziel.className = 'captchaziel';
+  platz.append(titel, ziel);
   document.body.append(platz);
   let id;
   try {
     return await new Promise(ok => {
       const fehl = () => ok(null);
       setTimeout(fehl, 60000);
-      id = window.turnstile.render(platz, { sitekey: TURNSTILE_SITE_KEY, appearance: 'interaction-only', language: 'de',
+      id = window.turnstile.render(ziel, {
+        'before-interactive-callback': () => platz.classList.add('aktiv'), 'after-interactive-callback': () => platz.classList.remove('aktiv'), sitekey: TURNSTILE_SITE_KEY, appearance: 'interaction-only', language: 'de',
         callback: ok, 'error-callback': () => { fehl(); return true; }, 'timeout-callback': fehl });
     });
   } finally {

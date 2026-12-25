@@ -34,8 +34,10 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
       const lname = namenFelder({}, 'Nachname oder Betrieb'), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
       const neu = el('div', { class: 'setzblock' },
         ...lname.knoten, el('label', { class: 'feld' }, 'Handynummer (freiwillig)', handy));
-      neu.hidden = !!wahl.value;
-      wahl.addEventListener('change', () => { neu.hidden = !!wahl.value; });
+      // Ausgeblendete Felder auch abschalten: Sonst hält das unsichtbare Pflichtfeld „Nachname“ das Speichern stumm auf
+      const zeigeNeu = () => { neu.hidden = !!wahl.value; for (const i of neu.querySelectorAll('input')) i.disabled = neu.hidden; };
+      zeigeNeu();
+      wahl.addEventListener('change', zeigeNeu);
       const meldung = el('p', { class: 'meldung', role: 'status' });
       const speichern = el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern');
       const ecke = el('button', { class: 'btn aendern', type: 'button', title: 'Ecken ändern' }, 'Ecken ändern');

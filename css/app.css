@@ -567,7 +567,13 @@ dialog.feedback > .zeile,dialog.feedback > .acts,dialog.feedback > .btn:last-chi
 .installmeldung dt{font-weight:700;margin-top:10px}.installmeldung dd{margin:2px 0 0}.installmeldung .leer{margin-top:12px}
 
 /* Turnstile: nur sichtbar, wenn Cloudflare eine Eingabe verlangt */
-.captcha{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:5000}
+.captcha{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5000}
+.captcha>p{display:none}
+.captcha.aktiv{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 0 0 100vmax #0008;padding:14px 8px;width:max-content;max-width:calc(100vw - 8px);box-sizing:border-box;text-align:center}
+.captcha.aktiv>p{display:block;margin:0 auto 12px;max-width:300px;font-size:17px;line-height:1.4}
+/* Das Fenster von Cloudflare hat feste, kleine Maße: vergrößert darstellen */
+.captchaziel{zoom:1.15}
+@media(min-width:520px){.captchaziel{zoom:1.5}.captcha.aktiv>p{max-width:420px}}
 
 /* Arbeitseinsätze */
 dialog.arbeit{width:min(560px,calc(100vw - 24px))}
@@ -795,3 +801,16 @@ table.kurz.beob.fbliste td.fbstatus{padding-inline:0;text-overflow:clip}
 .speicherbalken{width:100%;height:12px;accent-color:#2f9e44}
 .fotojahr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}.fotojahr span{flex:1;min-width:0}
 .fotojahr small{display:block;color:var(--muted);white-space:nowrap}
+/* Einrichtungsassistent: kleine Karte unter der Kopfzeile, zugeklappt nur eine Pille */
+#assistent{position:fixed;z-index:1200;top:calc(70px + env(safe-area-inset-top,0px));right:10px;width:min(92vw,380px);max-height:calc(100% - 180px);overflow-y:auto;box-sizing:border-box;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0006;padding:12px 14px;display:grid;gap:10px}
+#assistent[hidden]{display:none}
+#assistent p{margin:0;font-size:15px;line-height:1.4}
+#assistent .akopf{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#assistent .acts{display:flex;flex-wrap:wrap;gap:8px}
+#assistent.klein{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom,0px));white-space:nowrap;width:auto;background:none;border:0;box-shadow:none;padding:0;overflow:visible}
+.textknopf{background:none;border:0;padding:0;min-height:36px;color:var(--muted);text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;justify-self:start}
+.preisbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;text-align:left}
+.preisbox ul{margin:6px 0;padding-left:18px}
+dialog.bestellung{width:min(94vw,440px)}
+dialog.bestellung .acts{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}
+dialog.bestellung .acts .zux{margin-right:auto}

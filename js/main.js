@@ -27,6 +27,8 @@ import { erzeugeZeichner } from './zeichnen.js';
 import { erzeugeFlaechen } from './flaechen.js';
 import { erzeugeVerwaltung } from './verwalten.js';
 import { codeAusLink, zeigeEinladung } from './einladung.js';
+import { neuAusLink, zeigeNeuesRevier } from './neu.js';
+import { erzeugeAssistent } from './assistent.js';
 import { frage, hinweis } from './dialog.js';
 
 const $ = s => document.querySelector(s);
@@ -51,7 +53,12 @@ const S = {
 let karte = null, kartenEbenen = null, passeKarteAn = true;
 
 /* ---------- Anmeldung ---------- */
-function zeigeAnmeldung() { $('#app').hidden = true; $('#anmeldung').hidden = false; $('#passwort').value = ''; }
+function zeigeAnmeldung() {
+  $('#app').hidden = true; $('#anmeldung').hidden = false; $('#passwort').value = '';
+  // „Neues Revier anlegen“ gibt es nur, wenn der Betreiber die Selbst-Anmeldung geöffnet hat
+  api.anonym('selbstanmeldung_offen').then(an => { $('#neurevier').hidden = !an; }).catch(() => {});
+}
+$('#neurevier').addEventListener('click', () => zeigeNeuesRevier(el, starten));
 
 $('#loginform').addEventListener('submit', async ev => {
   ev.preventDefault();
@@ -435,6 +442,7 @@ function zeichneAlles() {
   zeichneKopf();
   if (S.ansicht !== 'jagdzeiten') { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
   zeichneListen();
+  assistent?.zeichne();
 }
 
 // Wechsel zwischen Kitzsuche und Jagd
@@ -560,10 +568,13 @@ const verwaltung = erzeugeVerwaltung({
   neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), arbeit.ladeKarte()]); else await ladeEinsaetze(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
 $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwaltung.oeffnen(); });
+// Führt den neuen Revieradmin durch die Einrichtung (wird nach kitz und jagd angelegt)
+let assistent = null;
 const kitz = erzeugeKitz({
   S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
   uebersicht: () => bericht.uebersicht(),
 });
+assistent = erzeugeAssistent({ S, el, revier: () => S.reviere.find(r => r.id === S.revierId), verwaltung, zeichner, wechsleAnsicht, jagd, kitz });
 const feedback = erzeugeFeedback({ S, el, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
 const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
@@ -705,9 +716,23 @@ async function ladeStand(erster) {
     if (e.status === 401 || !api.eingeloggt()) { zeigeAnmeldung(); throw e; }
     zeigeHinweis(e.message);
   }
+  // Ohne Revier nie dem gemerkten Stand trauen: Es kann gerade erst angelegt oder beigetreten worden sein
+  if (erster && !S.reviere.length) {
+    api.sofortAusSpeicher(false);
+    await ladeMeins().then(ladeRevier).catch(() => {});
+  }
   // Landwirt-Zugang (ohne SQL-Skript 15 gibt es ihn nicht). Wer nur Landwirt ist, bekommt seine eigene Ansicht.
   const alsLandwirt = await api.aufrufen('landwirt_reviere').catch(() => []);
   if (alsLandwirt.length && !S.reviere.length) { location.replace('landwirt.html'); return false; }
+  // Eingeladen, aber noch nicht beigetreten (etwa die Seite nach der Bestätigungsmail geschlossen): noch einmal anbieten
+  if (erster && !S.reviere.length && api.meineEinladung()) {
+    const [offen] = await api.anonym('einladung_info', { p_code: api.meineEinladung() }).catch(() => []);
+    if (offen) { zeigeEinladung(el, api.meineEinladung(), starten); return false; }
+  }
+  // Angemeldet, aber noch ohne Revier (etwa nach der Bestätigungsmail auf einem anderen Gerät)
+  if (erster && !S.reviere.length && !S.benutzer.ist_betreiber && await api.anonym('selbstanmeldung_offen').catch(() => false)) {
+    zeigeNeuesRevier(el, starten); return false;
+  }
   $('#landwirtlink').hidden = !alsLandwirt.length;
   $('#anmeldung').hidden = true; $('#app').hidden = false;
   if (erster) {
@@ -802,8 +827,28 @@ const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldu
 vergessenKnopf(el);
 const einladen = () => zeigeEinladung(el, codeAusLink(), starten);
 // Nach dem Bestätigungslink ist man angemeldet; klappt das nicht, bleibt die Einladung mit „Ich habe schon ein Konto“
-if (location.search.startsWith('?einladung=') && location.hash && codeAusLink()) {
-  api.sitzungAusLink().catch(() => {}).then(() => { history.replaceState(null, '', location.pathname + location.search); einladen(); });
+if (neuAusLink()) {
+  api.sitzungAusLink().catch(() => {}).then(() => {
+    history.replaceState(null, '', location.pathname + location.search);
+    // Wer schon ein Revier hat, landet ganz normal in der App
+    if (api.eingeloggt()) api.abfragen('revier_admins', `benutzer_id=eq.${api.meineId()}&select=revier_id`).catch(() => [])
+      .then(x => { if (x.length) { history.replaceState(null, '', location.pathname); starten(); } else zeigeNeuesRevier(el, starten); });
+    else zeigeNeuesRevier(el, starten);
+  });
+} else if (location.search.startsWith('?einladung=') && location.hash && codeAusLink()) {
+  api.sitzungAusLink().catch(() => false).then(async bestaetigt => {
+    history.replaceState(null, '', location.pathname + location.search);
+    // Zugestimmt wurde schon beim Registrieren: ohne zweiten Klick beitreten. Sonst bleibt die Einladungsseite.
+    if (bestaetigt) {
+      try {
+        await api.aufrufen('einladung_einloesen', { p_code: codeAusLink() });
+        await recht.zustimmen('nutzung').catch(() => {});
+        history.replaceState(null, '', location.pathname);
+        return starten();
+      } catch { /* die Einladungsseite zeigt den Grund */ }
+    }
+    einladen();
+  });
 } else {
   const mailLink = ausMail();
   if (mailLink) zeigeNeuesPasswort(el, mailLink, starten);
