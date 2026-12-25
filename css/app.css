@@ -642,3 +642,10 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .btn.speichern,.btn.aendern,.btn.loeschen{gap:0;justify-content:center}
 /* ✕ zum Abbrechen steht links, die Aktion rechts daneben */
 .zeile>.btn.abbruch,.acts>.btn.abbruch{margin-right:auto;align-self:center}
+/* Einladen: WhatsApp und Glocke als Symbole in einer Zeile */
+.einladen{display:flex;align-items:center;gap:10px;margin-top:10px}
+.einladen b{margin-right:auto}
+.btn.wazeichen,.btn.sendezeichen{justify-content:center;min-height:46px;flex:none;box-sizing:border-box;text-decoration:none}
+.btn.sendezeichen{gap:0;width:56px;min-width:56px;padding:0}
+.btn.wazeichen{background:#1a8d4c;border-color:#1a8d4c;color:#fff}
+.btn.sendezeichen::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4M12 5V3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4M12 5V3'/%3E%3C/svg%3E") center/contain no-repeat}

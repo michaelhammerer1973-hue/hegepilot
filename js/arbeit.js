@@ -3,7 +3,7 @@
 import * as api from './api.js';
 import { kartenwahl } from './karten.js';
 import { hinLink, symbol, HIN } from './teams.js';
-import { sendeKnopf } from './push.js';
+import { einladenZeile } from './push.js';
 import { frage, hinweis } from './dialog.js';
 
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -161,9 +161,9 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
         ...ohne.map(l => el('option', { value: l.benutzer_id }, l.name)));
       wahl.addEventListener('change', () => { if (wahl.value) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: true, p_benutzer: wahl.value })); });
       const aendern = el('div', { class: 'acts' }, knopf('Löschen', () => loeschen(e), 'klein loeschen'));
-      kasten.append(el('div', { class: 'acts' }, el('a', { class: 'btn whatsapp', target: '_blank', rel: 'noopener',
-        href: `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}` }, 'Einladung per WhatsApp'),
-        sendeKnopf(el, 'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id })), ...(ohne.length ? [wahl] : []), aendern);
+      kasten.append(einladenZeile(el, 'Einladen',
+        `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}`,
+        'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id }), ...(ohne.length ? [wahl] : []), aendern);
     }
     return kasten;
   }

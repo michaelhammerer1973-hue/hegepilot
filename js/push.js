@@ -75,7 +75,7 @@ export async function zeigeNachricht(n, ansehen) {
 
 // Knopf „Benachrichtigen“ für Planer (mit Rückfrage, damit nichts versehentlich rausgeht)
 export function sendeKnopf(el, wen, parameter) {
-  const b = el('button', { class: 'btn', type: 'button' }, '🔔 Benachrichtigen');
+  const b = el('button', { class: 'btn sendezeichen', type: 'button', title: 'Benachrichtigen', 'aria-label': 'Benachrichtigen' });
   b.addEventListener('click', async () => {
     if (!await frage(`Jetzt eine Benachrichtigung an ${wen} senden?`, 'Senden')) return;
     b.disabled = true;
@@ -86,4 +86,11 @@ export function sendeKnopf(el, wen, parameter) {
     b.disabled = false;
   });
   return b;
+}
+
+// Eine Zeile für beides: „Einladen“, daneben WhatsApp und die Glocke (spart Platz).
+// Bei WhatsApp steht das Wort: nachgezeichnete Logos verbieten die Markenrichtlinien von Meta.
+export function einladenZeile(el, titel, href, wen, parameter) {
+  const wa = el('a', { class: 'btn wazeichen', href, target: '_blank', rel: 'noopener', title: 'Per WhatsApp einladen', 'aria-label': `${titel} per WhatsApp` }, 'WhatsApp');
+  return el('div', { class: 'einladen' }, el('b', {}, titel), wa, sendeKnopf(el, wen, parameter));
 }
