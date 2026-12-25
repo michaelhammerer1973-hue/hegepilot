@@ -5,14 +5,13 @@ import * as api from './api.js';
 import { erzeugeTeams, symbol, HIN } from './teams.js';
 import { erzeugeWarteschlange } from './offline.js';
 import { frage } from './dialog.js';
+import { tropfen, tropfenIcon, ROT, GRUEN } from './zeichen.js';
 
 const GELB = '#f4c430';
 // Symbol: Kasten mit Pfeil nach oben (teilen)
 const TEILEN = 'M12 15V3M8 7l4-4 4 4M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2';
 const FREI = 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5zM12 15v2';   // offenes Schloss: freilassen
 const MARKE = '#e64980';   // Flächen des gewählten Landwirts
-// Stecknadel der Kitzbox: roter Kopf = Kitz liegt in der Box, grüner Kopf = freigelassen
-const nadel = frei => `<svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><path d="M17 20V38" stroke="#495057" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="12" r="10" fill="${frei ? '#2f9e44' : '#e03131'}" stroke="#fff" stroke-width="2"/></svg>`;
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 // Kartenlink zu einem Kitzbox-Standort: öffnet auf jedem Handy die Karten-App zum Hinfinden
@@ -145,9 +144,9 @@ export function erzeugeKitz(c) {
       .sort((a, b) => a.erstellt_am.localeCompare(b.erstellt_am) || a.id - b.id);
     return alle.findIndex(x => x.id === o.id) + 1;
   }
-  // Kitz aus der Box freigelassen: die Stecknadel bleibt, ihr Kopf wird grün. Am Stand der Fläche ändert sich nichts.
+  // Kitz aus der Box freigelassen: das Zeichen bleibt und wird grün. Am Stand der Fläche ändert sich nichts.
   const freilassen = async (o, frei) => {
-    if (frei && !await frage('Kitz aus dieser Box freigelassen? Die Stecknadel wird dann für alle grün.', 'Freigelassen')) return;
+    if (frei && !await frage('Kitz aus dieser Box freigelassen? Das Zeichen wird dann für alle grün.', 'Freigelassen')) return;
     aktion(() => api.aufrufen('kitz_freilassen', { p_standort: o.id, p_frei: frei }));
   };
   function speichereOrt(planId, lat, lng, zusatz = '') {
@@ -256,11 +255,11 @@ export function erzeugeKitz(c) {
     });
     flaeche.addTo(ebene);
     if (kitzeAuf(f)) {
-      const icon = L.divIcon({ className: 'kitzicon', iconSize: [34, 34], iconAnchor: [17, 17], html: 'K' });
+      const icon = tropfenIcon(L, 'K', ROT);
       L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
     }
     orteAuf(f).forEach(o => {
-      const icon = L.divIcon({ className: 'kboxicon', iconSize: [34, 40], iconAnchor: [17, 38], html: nadel(o.freigelassen_am) });
+      const icon = tropfenIcon(L, 'kitz', o.freigelassen_am ? GRUEN : ROT);
       const titel = `Kitzbox ${kitzboxNr(f, o)}`;
       const unten = window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20;
       L.marker([o.lat, o.lng], { icon, title: titel })
@@ -282,10 +281,11 @@ export function erzeugeKitz(c) {
   }
 
   function legende(l) {
+    const zeichen = (art, farbe) => { const i = el('i', { class: 'tlegende' }); i.innerHTML = tropfen(art, farbe, 16); return i; };
     const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
     l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, 'Mahd geplant, noch kein Team'),
       punkt('repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'schraffiert = abgesucht, mähbar'),
-      el('span', {}, el('b', { class: 'kitzicon klein' }, 'K'), 'Kitz gefunden'),
+      el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen'),
       el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'gesperrt, wird nicht gemäht')));
   }
 

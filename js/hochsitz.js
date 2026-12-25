@@ -1,6 +1,6 @@
 // Zeichen für Ansitzeinrichtungen: Stecknadel mit Hochsitz, die Spitze steht auf dem Standort.
 // Zwei Farben (Morgen, Abend) teilen die Nadel in linke und rechte Hälfte.
-const FORM = 'M32 78C29 70 22 62.2 13.5 55.5A30 30 0 1 1 50.5 55.5C42 62.2 35 70 32 78Z';
+export const FORM = 'M32 78C29 70 22 62.2 13.5 55.5A30 30 0 1 1 50.5 55.5C42 62.2 35 70 32 78Z';
 const BILD = '<g fill="#fff"><path d="M15.5 19.5 47.5 12.5V17.5L15.5 24.5Z"/><path fill-rule="evenodd" d="M19.5 22 44.5 17V35H19.5ZM23.5 25.5V30.5H40.5V25.5Z"/><rect x="16.5" y="33.5" width="31" height="3.6" rx="1"/></g>'
   + '<g stroke="#fff" fill="none" stroke-linecap="round"><path stroke-width="3" d="M21.5 37 17.5 50M42.5 37 46.5 50"/><path stroke-width="2.4" d="M28.6 37 27.4 53M35.4 37 36.6 53M28.2 42H35.8M27.9 47.2H36.1"/></g>';
 let nummer = 0;

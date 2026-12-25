@@ -1,5 +1,6 @@
 // Arbeitseinsätze (Jagd): ausschreiben, per WhatsApp einladen, zusagen und sehen, wer noch fehlt.
 // Die Datenbank prüft alle Rechte (supabase/37_arbeitseinsaetze.sql).
+import { kapselIcon, ARBEIT } from './zeichen.js';
 import * as api from './api.js';
 import { kartenwahl } from './karten.js';
 import { hinLink, symbol, HIN } from './teams.js';
@@ -201,7 +202,7 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
     for (const e of punkte) {
       if (e.lat == null || e.datum !== S.datum) continue;   // nur am Tag des Einsatzes
       L.marker([e.lat, e.lng], { keyboard: false, zIndexOffset: 500, title: 'Arbeitseinsatz',
-        icon: L.divIcon({ className: '', html: '<span class="treffmarke arbeitmarke">A</span>', iconSize: [30, 30], iconAnchor: [15, 15] }) })
+        icon: kapselIcon(L, 'werk', ARBEIT, e.uhrzeit) })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, 'Arbeitseinsatz'),
           el('span', {}, `${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr` : ''}`), el('span', {}, e.aufgabe),
           el('span', {}, `${e.treffpunkt ? e.treffpunkt + ' · ' : ''}${e.leute.filter(l => l.dabei).length} dabei`), navKnopf(e)), { minWidth: 200 })

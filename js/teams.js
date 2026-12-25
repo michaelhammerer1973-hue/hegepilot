@@ -7,6 +7,7 @@ const zahl = n => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 1, 
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 export const hinLink = t => `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}`;
 
+import { kapselIcon } from './zeichen.js';
 // Symbole: Wegweiser-Pfeil (navigieren) und Stecknadel (Treffpunkt setzen)
 export const HIN = 'M3 11l18-8-8 18-2.5-7.5z';
 export const NADEL = 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
@@ -153,7 +154,7 @@ export function erzeugeTeams(c) {
       if (!team || z.lat == null) continue;
       const dabei = leute(team.bogen_id).filter(l => l.team_id === team.id);
       L.marker([z.lat, z.lng], { keyboard: false, zIndexOffset: 500, title: `Treffpunkt ${team.name}`,
-        icon: L.divIcon({ className: '', html: `<span class="treffmarke" style="background:${team.farbe}">T</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
+        icon: kapselIcon(L, 'leute', team.farbe, z.uhrzeit) })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, `Treffpunkt ${team.name}`), el('span', {}, z.uhrzeit ? `${z.uhrzeit} Uhr` : ''),
           el('div', {}, dabei.length ? `Dabei: ${dabei.map(wer).join(', ')}` : 'noch niemand dabei'), navKnopf(z, 'Navigieren')),
           { minWidth: 200, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20] })

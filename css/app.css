@@ -211,8 +211,9 @@ body.am .btn.usr{background:var(--gelb);border-color:var(--gelb);color:#14201a}
 .teamknopf[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
 
 /* Kitzfund: großes, fettes rotes K */
-.kitzicon{background:#fff;border:3px solid var(--kitz);border-radius:50%;color:var(--kitz);font:900 22px/28px system-ui,sans-serif;text-align:center}
-b.kitzicon.klein{width:18px;height:18px;border-width:2px;font-size:11px;line-height:14px;display:inline-block}
+.tzeichen{background:none;border:0;display:flex;justify-content:center;align-items:flex-end;padding-bottom:7px;box-sizing:border-box}
+.tzeichen svg{filter:drop-shadow(0 1px 2px #000a)}
+.tlegende{display:inline-flex}
 .btn.warn{border-color:var(--kitz);color:var(--kitz)}
 a.btn{text-decoration:none}
 .msg .text{white-space:pre-wrap;font-size:14px}
@@ -279,7 +280,6 @@ dialog.kassenform form{display:grid;gap:8px}
 .datum input[type=date]{min-width:0}
 
 /* Kitzbox-Standorte */
-.kboxicon{font-size:30px;line-height:40px;text-align:center;background:none;border:0;filter:drop-shadow(0 1px 2px #000a)}
 .ortzeile{align-items:center;margin:4px 0}.ortzeile span{flex:1 1 100%;font-size:15px}
 
 /* Beobachtungen */
@@ -496,7 +496,14 @@ body.jzansicht .inhalt{display:none}
 .planzeile input[type=time]{min-height:44px;width:7.5em;font-size:16px}
 .planblock{display:grid;gap:12px}.planblock:empty{display:none}
 .teamfuss{display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px}
-.treffmarke{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;box-shadow:0 1px 5px #0008}
+.kapselicon{background:none;border:0}
+.kapsel{position:absolute;left:0;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;padding:3px 9px 3px 3px;border-radius:99px;background:#fff;color:#14201a;box-shadow:0 2px 6px #0008;white-space:nowrap;cursor:pointer}
+.kapsel.ohne{padding:3px}
+.kapsel i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%}
+.kapsel b{font:700 13px/1 system-ui,sans-serif}
+.kapsel::before{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#fff}
+.kapsel::after{content:'';position:absolute;inset:-8px}
+.kapselpunkt{position:absolute;left:-4px;top:-4px;width:8px;height:8px;box-sizing:border-box;border:1.5px solid #fff;border-radius:50%}
 .urheber{order:9;margin:6px 0 0;font-size:12px;line-height:1.6;text-align:center;color:var(--muted)}
 .wartet{flex-basis:100%;margin:4px 0;padding:6px 10px;border-radius:8px;border:1px dashed currentColor;font-weight:600}
 .leaflet-container .ortpopup a.btn.nav{display:flex;gap:10px;align-items:center}
@@ -588,7 +595,6 @@ dialog.frage .acts .btn{justify-content:center;min-width:56px;min-height:46px}
 .acts.zwei .btn.aendern,.acts.zwei .btn.loeschen{width:100%}
 /* Luft zwischen Auswahlfeld, Feldern und Knöpfen */
 .arbeit .mehr>*+*{margin-top:10px}
-.treffmarke.arbeitmarke{background:#1c7ed6}
 .arbeit .einsatz>.acts,.arbeit .einsatz>select{margin-top:10px}
 details.mehr>*+*{margin-top:8px}
 :where(.msg)>*+.acts{margin-top:8px}

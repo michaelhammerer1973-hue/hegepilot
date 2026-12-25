@@ -6,6 +6,7 @@ import * as recht from './recht.js';
 import './darstellung.js';
 import { willkommen } from './installieren.js';
 import { ortLink } from './kitz.js';
+import { tropfenIcon, ROT, GRUEN } from './zeichen.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -97,10 +98,10 @@ function zeichneKarte() {
     flaeche.addTo(ebene);
     const p = eintrag(f);
     if (p && p.kitze) {
-      const icon = L.divIcon({ className: 'kitzicon', iconSize: [34, 34], iconAnchor: [17, 17], html: 'K' });
+      const icon = tropfenIcon(L, 'K', ROT);
       L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
       for (const o of p.boxen) {
-        const box = L.divIcon({ className: 'kboxicon', iconSize: [34, 40], iconAnchor: [17, 38], html: '📍' });
+        const box = tropfenIcon(L, 'kitz', o.freigelassen_am ? GRUEN : ROT);
         L.marker([o.lat, o.lng], { icon: box, title: 'Kitzbox', interactive: false }).addTo(ebene);
       }
     }
