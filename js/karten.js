@@ -69,6 +69,16 @@ export function kartenwahl(karte) {
   const control = L.control({ position: 'bottomleft' });   // in allen Ansichten unten links (Auftraggeber)
   control.onAdd = () => box;
   control.addTo(karte);
+  // Der Umschalter steht immer über der Quellenzeile; die ist je nach Ansicht ein bis drei Zeilen hoch
+  const quellen = karte.attributionControl && karte.attributionControl.getContainer();
+  if (quellen && window.ResizeObserver) {
+    const abstand = () => {
+      const breit = quellen.offsetWidth > karte.getContainer().clientWidth - 70;
+      box.style.marginBottom = breit ? `${quellen.offsetHeight + 8}px` : '';
+    };
+    const beobachter = new ResizeObserver(abstand);
+    beobachter.observe(quellen); beobachter.observe(karte.getContainer());
+  }
   offen(false);
   waehle(localStorage.getItem(MERKEN));
   karten.push(() => waehle(localStorage.getItem(MERKEN), true));

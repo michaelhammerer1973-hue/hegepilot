@@ -163,7 +163,7 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen }) {
       const aendern = el('div', { class: 'acts' }, knopf('Löschen', () => loeschen(e), 'klein loeschen'));
       kasten.append(einladenZeile(el, 'Einladen',
         `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}`,
-        'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id }), ...(ohne.length ? [wahl] : []), aendern);
+        'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id }, e.datum), ...(ohne.length ? [wahl] : []), aendern);
     }
     return kasten;
   }

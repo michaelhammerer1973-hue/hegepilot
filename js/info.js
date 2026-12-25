@@ -26,7 +26,7 @@ const BEREICHE = [
   ]],
   ['jagd', 'Jagd', [
     ['Arbeitseinsätze', 'Im Menü ☰: ausschreiben (Planer), per WhatsApp einladen, mit „Bin am Start“ zusagen. Nach links wischen löscht (Planer).'],
-    ['Benachrichtigungen', 'Mit der Glocke im Benutzermenü je Gerät ein- und ausschalten (iPhone: nur in der installierten App). Planer senden mit 🔔.'],
+    ['Benachrichtigungen', 'Mit der Glocke im Benutzermenü je Gerät ein- und ausschalten (iPhone: nur in der installierten App). Planer senden mit 🔔. Ein grünes Häkchen zeigt, dass schon eingeladen wurde.'],
     ['Karte', 'Grüne Nadel mit Hochsitz = Ansitz (rot belegt, orange von dir, grau gesperrt), brauner Kreis = Sonstiges.'],
     ['Antippen', 'Morgen oder Abend belegen, Abschuss melden, Beobachtung notieren.'],
     ['Wind', 'Oben links. Antippen zeigt die nächsten Stunden. Vorhersage, vor Ort prüfen.'],

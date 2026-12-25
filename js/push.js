@@ -74,13 +74,14 @@ export async function zeigeNachricht(n, ansehen) {
 }
 
 // Knopf „Benachrichtigen“ für Planer (mit Rückfrage, damit nichts versehentlich rausgeht)
-export function sendeKnopf(el, wen, parameter) {
+export function sendeKnopf(el, wen, parameter, danach) {
   const b = el('button', { class: 'btn sendezeichen', type: 'button', title: 'Benachrichtigen', 'aria-label': 'Benachrichtigen' });
   b.addEventListener('click', async () => {
     if (!await frage(`Jetzt eine Benachrichtigung an ${wen} senden?`, 'Senden')) return;
     b.disabled = true;
     try {
       const r = await api.funktion('push', { aktion: 'senden', ...parameter });
+      if (r.personen && danach) danach();
       await hinweis(r.personen ? `Gesendet an ${r.personen} ${r.personen === 1 ? 'Person' : 'Personen'}.` : 'Noch niemand hier hat Benachrichtigungen eingeschaltet.');
     } catch (e) { await hinweis(e.message); }
     b.disabled = false;
@@ -88,9 +89,44 @@ export function sendeKnopf(el, wen, parameter) {
   return b;
 }
 
+// Schon eingeladen? Das grüne Häkchen kommt aus der Datenbank, damit alle Planer dasselbe sehen
+let marken = [], markenRevier = null, markenZeit = 0;
+async function ladeMarken(revier) {
+  if (markenRevier === revier && Date.now() - markenZeit < 30000) return;
+  if (markenRevier !== revier) marken = [];
+  markenRevier = revier; markenZeit = Date.now();
+  try { const z = await api.aufrufen('einladung_marken_stand', { p_revier: revier }); if (Array.isArray(z)) marken = z; }
+  catch { /* ohne Netz oder ohne SQL 43: ohne Häkchen */ }
+}
+function haken(knopf, schluessel, kanal) {
+  const m = marken.find(x => x.schluessel === schluessel && x.kanal === kanal);
+  if (!m) return;
+  const wann = new Date(m.zeit).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+  knopf.classList.add('erledigt');
+  knopf.title = `Schon eingeladen am ${wann}`;
+  knopf.setAttribute('aria-label', `${knopf.dataset.name} – schon eingeladen am ${wann}`);
+}
+
 // Eine Zeile für beides: „Einladen“, daneben WhatsApp und die Glocke (spart Platz).
 // Bei WhatsApp steht das Wort: nachgezeichnete Logos verbieten die Markenrichtlinien von Meta.
-export function einladenZeile(el, titel, href, wen, parameter) {
+export function einladenZeile(el, titel, href, wen, parameter, datum = parameter.datum) {
+  const { art, revier_id, bogen_id, einsatz_id } = parameter;
+  const schluessel = `${art === 'arbeit' ? `arbeit:${einsatz_id}` : `kitz:${bogen_id}`}:${datum}`;
   const wa = el('a', { class: 'btn wazeichen', href, target: '_blank', rel: 'noopener', title: 'Per WhatsApp einladen', 'aria-label': `${titel} per WhatsApp` }, 'WhatsApp');
-  return el('div', { class: 'einladen' }, el('b', {}, titel), wa, sendeKnopf(el, wen, parameter));
+  const zeichne = () => { haken(wa, schluessel, 'whatsapp'); haken(glocke, schluessel, 'push'); };
+  // WhatsApp meldet nichts zurück: gemerkt wird das Antippen
+  const merken = async kanal => {
+    marken = [...marken.filter(x => x.schluessel !== schluessel || x.kanal !== kanal), { schluessel, kanal, zeit: new Date().toISOString() }];
+    zeichne();
+    try {
+      await api.aufrufen('einladung_merken', { p_art: art, p_revier: revier_id, p_kanal: kanal, p_bogen: bogen_id || null,
+        p_datum: art === 'kitz' ? datum : null, p_einsatz: einsatz_id || null });
+    } catch { marken = marken.filter(x => x.schluessel !== schluessel || x.kanal !== kanal); markenZeit = 0; }
+  };
+  const glocke = sendeKnopf(el, wen, parameter, () => merken('push'));
+  wa.dataset.name = `${titel} per WhatsApp`; glocke.dataset.name = 'Benachrichtigen';
+  wa.addEventListener('click', () => merken('whatsapp'));
+  zeichne();
+  ladeMarken(revier_id).then(zeichne);
+  return el('div', { class: 'einladen' }, el('b', {}, titel), wa, glocke);
 }
