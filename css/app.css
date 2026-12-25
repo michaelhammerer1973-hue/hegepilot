@@ -377,7 +377,7 @@ body[data-jr]:not([data-jr=karte]) .inhalt{display:none}
   .reiter{padding:6px 0}
   body[data-jr] .panel:empty,body[data-jr] .panel:has(>.nurpc:only-child){display:none}
   .blatt[data-jr] .panel{padding-top:14px}
-  .blatt[data-jr] #karte{height:calc(100dvh - 194px)}
+  .blatt[data-jr] #karte{height:calc(100dvh - 142px)}
   .nurpc{display:none}
 }
 .kschalter{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 80px)}
@@ -597,3 +597,16 @@ details.mehr>*+*{margin-top:8px}
 /* Pfeil links neben dem Datum, auch wenn es umbricht */
 .arbeit .einsatz>summary{position:relative;flex-direction:column;align-items:flex-start;justify-content:center;padding-left:20px}
 .arbeit .einsatz>summary::before{position:absolute;left:0;top:50%;transform:translateY(-50%)}
+/* Glocke neben dem Mond: an = gelb, aus = durchgestrichen */
+.mond[hidden]{display:none}
+.glocke[aria-pressed=true] svg{fill:currentColor}.glocke[aria-pressed=true] .durch{display:none}
+/* Menü: „Jagd“ klappt auf, darunter eingerückt die Aufgaben der Jagd */
+.navbox{max-height:calc(100dvh - 90px);overflow:auto}
+.navbox [hidden]{display:none}
+.navgruppe{font:600 16px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:0;background:transparent;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.navgruppe[aria-expanded=true] .pfeil{transform:rotate(90deg)}
+.navunter{display:grid;gap:4px;padding-left:14px}
+.navunter .tab{font-weight:500}
+.navtrenn{border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+.kwahl-liste button[hidden]{display:none}
+dialog.frage p{white-space:pre-line}

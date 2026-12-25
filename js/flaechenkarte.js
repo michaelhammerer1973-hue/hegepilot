@@ -1,6 +1,6 @@
 // Flächenkarte als Bild für den Landwirt: Luftbild mit seinen Flächen, Kitz-Flächen rot, Kitzbox-Standorte.
 // Das Bild wird im Handy gezeichnet und über „Teilen“ (z. B. an WhatsApp) weitergegeben.
-const WMS = 'https://geoservices.bayern.de/od/wms/dop/v1/dop20';
+import { LAENDER, bundesland, nachbar } from './karten.js';
 const B = 1080, H = 1350, KOPF = 130, FUSS = 190;
 const R = 6378137;
 const merc = (lng, lat) => [R * lng * Math.PI / 180, R * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))];
@@ -33,10 +33,13 @@ export async function zeichneFlaechenkarte({ titel, unter, flaechen, orte }) {
   const [x0, y0, x1, y1] = ausschnitt(flaechen, hoehe / B);
   const cv = document.createElement('canvas'); cv.width = B; cv.height = H;
   const g = cv.getContext('2d');
-  const q = new URLSearchParams({ SERVICE: 'WMS', REQUEST: 'GetMap', VERSION: '1.3.0', LAYERS: 'by_dop20c', STYLES: '', CRS: 'EPSG:3857',
-    BBOX: [x0, y0, x1, y1].join(','), WIDTH: B, HEIGHT: hoehe, FORMAT: 'image/jpeg' });
-  const bild = await ladeBild(`${WMS}?${q}`);
-  g.drawImage(bild, 0, KOPF, B, hoehe);
+  const eigen = LAENDER[bundesland()], neben = LAENDER[nachbar(bundesland())];
+  const bildVon = (l, format, mehr = {}) => ladeBild(`${l.wms}?${new URLSearchParams({ SERVICE: 'WMS', REQUEST: 'GetMap', VERSION: '1.3.0',
+    LAYERS: l.ebene, STYLES: '', CRS: 'EPSG:3857', BBOX: [x0, y0, x1, y1].join(','), WIDTH: B, HEIGHT: hoehe, FORMAT: format, ...mehr })}`);
+  g.drawImage(await bildVon(eigen, 'image/jpeg'), 0, KOPF, B, hoehe);
+  // Nachbarland darüber (an der Grenze); fällt es aus, bleibt die Karte trotzdem brauchbar
+  const daneben = await bildVon(neben, 'image/png', { TRANSPARENT: 'TRUE' }).catch(() => null);
+  if (daneben) g.drawImage(daneben, 0, KOPF, B, hoehe);
 
   const px = ([x, y]) => [(x - x0) / (x1 - x0) * B, KOPF + (y1 - y) / (y1 - y0) * hoehe];
   g.save(); g.beginPath(); g.rect(0, KOPF, B, hoehe); g.clip();
@@ -75,7 +78,7 @@ export async function zeichneFlaechenkarte({ titel, unter, flaechen, orte }) {
     g.fillStyle = '#fff'; g.font = '30px system-ui, sans-serif'; g.fillText(text + (art === 'kitz' && orte.length ? '  (📍 Kitzbox)' : ''), 84, y + 26, B - 120);
   });
   g.fillStyle = '#cfe3d4'; g.font = '22px system-ui, sans-serif';
-  g.fillText('Luftbild © Bayerische Vermessungsverwaltung (CC BY 4.0) · HegePilot', 32, H - 18, B - 64);
+  g.fillText(`Luftbild © ${eigen.quelle}${daneben ? ' · ' + neben.quelle : ''} · HegePilot`, 32, H - 18, B - 64);
   return new Promise((ok, fehler) => cv.toBlob(b => (b ? ok(b) : fehler(new Error('Die Karte konnte nicht erzeugt werden.'))), 'image/jpeg', 0.86));
 }
 

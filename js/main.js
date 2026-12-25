@@ -11,7 +11,7 @@ import * as jagdzeiten from './jagdzeiten.js';
 import * as dank from './dank.js';
 import * as recht from './recht.js';
 import { uebergabeFragen } from './abrechnung.js';
-import { kartenwahl } from './karten.js';
+import { kartenwahl, setzeLand } from './karten.js';
 import * as api from './api.js';
 import { erzeugeJagd } from './jagd.js';
 import { importKasten } from './ibalis.js';
@@ -119,6 +119,7 @@ async function ladeMeins() {
 }
 
 async function ladeRevier() {
+  setzeLand((S.reviere.find(r => r.id === S.revierId) || {}).bundesland);
   if (!S.revierId) { S.boegen = S.teams = S.feldstuecke = S.landwirte = []; S.piloten = new Set(); return; }
   const q = `revier_id=eq.${S.revierId}`;
   [S.boegen, S.teams, S.feldstuecke, S.landwirte] = await Promise.all([
@@ -197,15 +198,30 @@ function zeichneKopf() {
   const v = verfuegbareAnsichten();
   if (!v[S.ansicht]) S.ansicht = v.kitz || !v.jagd ? 'kitz' : 'jagd';
   for (const t of document.querySelectorAll('.tab')) {
-    t.disabled = !v[t.dataset.ansicht];
-    t.setAttribute('aria-pressed', String(t.dataset.ansicht === S.ansicht));
-    if (t.dataset.ansicht === S.ansicht) $('#navtitel').textContent = t.textContent;
+    if (t.dataset.ansicht) t.disabled = !v[t.dataset.ansicht];
   }
   $('#arbeitknopf').hidden = !v.jagd;
+  $('#jagdgruppe').hidden = !(v.jagd || v.kasse || v.uvv);
+  zeigeMenue(jagd.menueStand());
   // In der Jagd-Ansicht steht das Datum erst bei der Ansitzeinrichtung und über der Belegungstabelle
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
   $('#datumlabel').textContent = 'Mähtag';
   $('#datum').value = S.datum;
+}
+
+// Menü: aktiven Punkt markieren; der Titel neben ☰ sagt, wo man ist
+function zeigeMenue({ reiter, planer, offen }) {
+  for (const t of document.querySelectorAll('.tab[data-ansicht]')) {
+    const k = t.dataset.jreiter;
+    const an = t.dataset.ansicht === S.ansicht && (!k || k === reiter);
+    t.setAttribute('aria-pressed', String(an));
+    if (k === 'strecke') { t.hidden = !planer; t.textContent = offen ? `Strecke (${offen})` : 'Strecke'; }
+    if (an) $('#navtitel').textContent = k === 'karte' ? 'Jagd' : k === 'strecke' ? 'Strecke' : t.textContent;
+  }
+}
+function jagdOffen(auf) {
+  $('#jagdmenue').hidden = !auf;
+  $('#jagdgruppe').setAttribute('aria-expanded', String(auf));
 }
 
 // Mitte des Reviers (für die Nachtzeit in den Jagdzeiten)
@@ -386,10 +402,14 @@ async function wechsleAnsicht(neu) {
 function zeigeHinweis(text) { const h = $('#hinweis'); h.textContent = text || ''; h.hidden = !text; }
 
 /* ---------- Bedienung ---------- */
-for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => {
+for (const t of document.querySelectorAll('.tab[data-ansicht]')) t.addEventListener('click', async () => {
   navToggle(false);
-  wechsleAnsicht(t.dataset.ansicht);
+  if (!t.dataset.jreiter) return wechsleAnsicht(t.dataset.ansicht);
+  jagd.waehle(t.dataset.jreiter);
+  if (S.ansicht !== 'jagd') await wechsleAnsicht('jagd'); else zeichneAlles();
+  $('#rollbereich').scrollTop = 0;
 });
+$('#jagdgruppe').addEventListener('click', () => jagdOffen($('#jagdmenue').hidden));
 
 async function wechsleRevier(id) {
   zeichner.ende();
@@ -429,7 +449,7 @@ $('#tagvor').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, 1))
 $('#datum').addEventListener('change', ev => datumGeaendert(ev.target.value));
 
 // Burger-Menü (Ansichten)
-const navToggle = auf => { $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
+const navToggle = auf => { if (auf) jagdOffen(['jagd', 'kasse', 'uvv'].includes(S.ansicht)); $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
 $('#navknopf').addEventListener('click', () => navToggle($('#navbox').hidden));
 document.addEventListener('click', ev => { if (!ev.target.closest('.navmenu')) navToggle(false); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') navToggle(false); });
@@ -451,7 +471,7 @@ window.addEventListener('offline', () => zeigeHinweis('Kein Netz – du siehst d
 window.addEventListener('online', () => zeigeHinweis(''));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-const jagd = erzeugeJagd({
+const jagd = erzeugeJagd({ menue: stand => zeigeMenue(stand),
   S, el, karte: () => karte, meineRolle, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
   hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
 });
@@ -487,15 +507,18 @@ $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oef
 async function zeigePush() {
   const b = $('#pushknopf'), v = verfuegbareAnsichten();
   b.hidden = !(v.kitz || v.jagd) || !(push.moeglich() || push.erstInstallieren());
-  b.textContent = await push.an().catch(() => false) ? '🔔 Benachrichtigungen ausschalten' : '🔔 Benachrichtigungen einschalten';
+  const an = await push.an().catch(() => false);
+  b.setAttribute('aria-pressed', String(an));
+  b.title = an ? 'Benachrichtigungen sind an' : 'Benachrichtigungen sind aus';
 }
 $('#pushknopf').addEventListener('click', async () => {
   if (push.erstInstallieren()) return hinweis('Auf dem iPhone oder iPad zuerst die App installieren („App installieren“), dann hier einschalten.');
   try {
-    if (await push.an()) await push.ausschalten();
-    else { await push.einschalten(); await hinweis('Benachrichtigungen sind auf diesem Gerät eingeschaltet.'); }
-  } catch (e) { await hinweis(e.message); }
-  zeigePush();
+    const an = await push.an();
+    if (an) await push.ausschalten(); else await push.einschalten();
+    await zeigePush();
+    await hinweis(an ? 'Benachrichtigungen ausgeschaltet.' : 'Benachrichtigungen eingeschaltet.');
+  } catch (e) { await hinweis(e.message); zeigePush(); }
 });
 // Was andere planen oder zuteilen, erscheint nach wenigen Sekunden
 setInterval(async () => {
@@ -612,6 +635,7 @@ async function start() {
   // Erst die Zustimmung, dann die Meldungen. Der Betreiber schließt keinen Vertrag mit sich selbst.
   await recht.pruefe(S.benutzer.ist_betreiber ? [] : S.admins.map(a => ({ id: a.revier_id, name: (S.reviere.find(r => r.id === a.revier_id) || {}).name || 'Revier' })));
   await willkommen(api.meineId());
+  if (verfuegbareAnsichten().kitz || verfuegbareAnsichten().jagd) await push.einmalFragen(api.meineId()).catch(() => {});
   await uebergabeFragen(el);
   // Hinweis vor Kostenbeginn: nur an den Revieradmin, denn er bezahlt
   if (!S.benutzer.ist_betreiber && S.admins.some(a => a.revier_id === S.revierId)) {
@@ -623,7 +647,10 @@ async function start() {
   if (!S.jagdGesperrt) scheine.erinnern();
   push.auffrischen().catch(() => {}).then(zeigePush);
   // Link aus der WhatsApp-Einladung zum Arbeitseinsatz
-  if (arbeitAusLink()) { history.replaceState(null, '', location.pathname); if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); }
+  const nachricht = await push.holeNachricht().catch(() => null);
+  // Mit einer angetippten Nachricht zuerst diese zeigen, die Einsätze öffnet dann „Ansehen“
+  if (arbeitAusLink()) { history.replaceState(null, '', location.pathname); if (!nachricht && verfuegbareAnsichten().jagd) arbeit.oeffnen(); }
+  if (nachricht) push.zeigeNachricht(nachricht, nachrichtAnsehen);
   if (verfuegbareAnsichten().jagd) {
     jagdzeiten.meldeTermine();
     // Die installierte App bleibt oft offen: beim Zurückkehren erneut nachsehen
@@ -636,6 +663,18 @@ async function start() {
   }
   if (S.benutzer.ist_betreiber) jagdzeiten.erinnern(() => wechsleAnsicht('jagdzeiten'));
 }
+
+function nachrichtAnsehen(ziel) {
+  if (arbeitAusLink(ziel)) { if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); } else location.hash = ziel;
+}
+// Die App war schon offen: angetippte Nachricht sofort zeigen (auch beim Zurückkehren)
+async function pruefeNachricht() {
+  if ($('#app').hidden || !api.eingeloggt()) return;
+  const n = await push.holeNachricht().catch(() => null);
+  if (n) push.zeigeNachricht(n, nachrichtAnsehen);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { if (ev.data === 'nachricht') pruefeNachricht(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pruefeNachricht(); });
 
 const starten = () => (api.eingeloggt() ? start().catch(() => {}) : zeigeAnmeldung());
 vergessenKnopf(el);

@@ -1,3 +1,4 @@
+import { LAENDER, setzeLand } from './karten.js';
 // „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Foto-Pflicht, Revierbögen und Teams.
 // Die Datenbank prüft jede Änderung; der Admin Revierbogen sieht nur seinen Bogen.
 import * as api from './api.js';
@@ -307,6 +308,14 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   function boegen(ziel) {
+    const hier = S.reviere.find(r => r.id === S.revierId) || {};
+    const bl = el('select', { 'aria-label': 'Bundesland' }, ...Object.entries(LAENDER).map(([k, l]) => el('option', { value: k }, l.name)));
+    bl.value = hier.bundesland || 'BY';
+    bl.addEventListener('change', () => aktion(async () => {
+      await api.aufrufen('revier_bundesland', { p_revier: S.revierId, p_land: bl.value });
+      hier.bundesland = bl.value; setzeLand(bl.value);
+    }, 'Gespeichert.'));
+    ziel.append(feld('Bundesland (Karten und Jagdzeiten)', bl));
     for (const b of S.boegen) {
       const name = el('input', { type: 'text', maxlength: 40, value: b.name, 'aria-label': 'Name des Bogens' });
       const farbe = el('input', { type: 'color', value: b.farbe, 'aria-label': 'Farbe' });

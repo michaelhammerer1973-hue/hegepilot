@@ -40,6 +40,36 @@ export async function ausschalten() {
   await a.unsubscribe();
 }
 
+// Beim ersten Öffnen einmal je Person und Gerät fragen. Der Tipp auf „Erlauben“ ist zugleich die Geste,
+// die der Browser für seine eigene Nachfrage verlangt. Ohne Unterstützung (iPhone ohne App) später erneut.
+export async function einmalFragen(person) {
+  const ablage = `hegepilot.pushgefragt.${person}`;
+  if (!moeglich() || localStorage.getItem(ablage) || Notification.permission === 'denied' || await an()) return false;
+  localStorage.setItem(ablage, '1');
+  if (!await frage('Möchtest du Benachrichtigungen erhalten, z. B. bei Mähtagen und Arbeitseinsätzen?', 'Erlauben')) return false;
+  try { await einschalten(); await hinweis('Benachrichtigungen eingeschaltet.'); }
+  catch (e) { await hinweis(e.message); }
+  return true;
+}
+
+// Angetippte Nachricht: der Service Worker hat sie auf dem Gerät hinterlegt. Einmal abholen, dann ist sie weg.
+export async function holeNachricht() {
+  if (!('caches' in window)) return null;
+  const speicher = await caches.open('hegepilot-nachricht');
+  const da = await speicher.match('nachricht');
+  if (!da) return null;
+  await speicher.delete('nachricht');
+  return da.json().catch(() => null);
+}
+
+// Als Fenster zeigen, das stehen bleibt, bis man es schließt; „Ansehen“ führt an die passende Stelle
+export async function zeigeNachricht(n, ansehen) {
+  const ziel = new URL(n.url || './', location.href).hash;
+  const text = `${n.titel}\n\n${n.text}`;
+  if (!ziel) return hinweis(text);
+  if (await frage(text, 'Ansehen')) ansehen(ziel);
+}
+
 // Knopf „Benachrichtigen“ für Planer (mit Rückfrage, damit nichts versehentlich rausgeht)
 export function sendeKnopf(el, wen, parameter) {
   const b = el('button', { class: 'btn', type: 'button' }, '🔔 Benachrichtigen');

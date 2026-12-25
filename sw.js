@@ -1,7 +1,7 @@
 // HegePilot – Start ohne Netz: die App-Dateien und bereits gesehene Karten-Ausschnitte werden auf dem Gerät gemerkt.
 // Daten aus Supabase merkt sich die Datenschicht (js/api.js), nicht diese Datei.
 // Bei jeder Veröffentlichung VERSION zusammen mit den ?v= in den HTML-Dateien hochzählen.
-const VERSION = '81';
+const VERSION = '82';
 const APP = 'hegepilot-app-' + VERSION;
 const LUFTBILD = 'hegepilot-luftbild';
 const KACHELN_HOECHSTENS = 800;
@@ -61,25 +61,31 @@ self.addEventListener('fetch', ev => {
   if (anfrage.method !== 'GET') return;
   const url = new URL(anfrage.url);
   // Nur Luftbilder mit CORS merken (sonst belegen sie ein Vielfaches an Speicher)
-  if (url.hostname === 'geoservices.bayern.de' || url.hostname === 'wmtsod1.bayernwolke.de') { if (anfrage.mode === 'cors') ev.respondWith(kachel(anfrage)); return; }
+  if (url.hostname === 'geoservices.bayern.de' || url.hostname === 'owsproxy.lgl-bw.de' || url.hostname === 'sgx.geodatenzentrum.de') { if (anfrage.mode === 'cors') ev.respondWith(kachel(anfrage)); return; }
   if (url.origin !== location.origin) return;
   const fest = url.searchParams.has('v') || /\/(vendor|icons)\//.test(url.pathname);
   ev.respondWith(fest ? ausSpeicherSonstNetz(anfrage, APP) : netzSonstSpeicher(anfrage));
 });
 
-// Push-Nachrichten anzeigen; ein Tipp darauf öffnet die App an der passenden Stelle
+// Push-Nachrichten anzeigen; ein Tipp darauf öffnet die App und zeigt die Nachricht dort als Fenster
 self.addEventListener('push', ev => {
   let n = {};
   try { n = ev.data.json(); } catch { /* ohne Inhalt */ }
-  ev.waitUntil(self.registration.showNotification(n.titel || 'HegePilot', { body: n.text || '', icon: 'icons/icon-192.png', data: { url: n.url || './' } }));
+  const nachricht = { titel: n.titel || 'HegePilot', text: n.text || '', url: n.url || './' };
+  ev.waitUntil(self.registration.showNotification(nachricht.titel, { body: nachricht.text, icon: 'icons/icon-192.png', data: nachricht }));
 });
+
 self.addEventListener('notificationclick', ev => {
   ev.notification.close();
-  const ziel = new URL(ev.notification.data.url, self.registration.scope).href;
-  ev.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async fenster => {
-    const offen = fenster.find(f => f.url.startsWith(self.registration.scope));
-    if (!offen) return self.clients.openWindow(ziel);
-    await offen.focus();
-    return offen.navigate(ziel).catch(() => self.clients.openWindow(ziel));
-  }));
+  const n = ev.notification.data || {};
+  const nachricht = { titel: n.titel || ev.notification.title, text: n.text || ev.notification.body || '', url: n.url || './' };
+  ev.waitUntil((async () => {
+    // Die Nachricht auf dem Gerät hinterlegen; die App holt sie dort ab (auch nach einem Neustart)
+    await (await caches.open('hegepilot-nachricht')).put('nachricht', new Response(JSON.stringify(nachricht)));
+    const offen = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .find(c => { const p = new URL(c.url).pathname; return c.url.startsWith(self.registration.scope) && (p.endsWith('/') || p.endsWith('/index.html')); });
+    if (!offen) return self.clients.openWindow(new URL(nachricht.url, self.registration.scope).href);
+    offen.postMessage('nachricht');
+    return offen.focus();
+  })());
 });
