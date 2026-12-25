@@ -499,7 +499,7 @@ export function erzeugeKitz(c) {
     if (darfTeams(f)) {
       if (f.gesperrt) block.append(knopf('Sperre aufheben', () => setzen(false), 'pri'), el('span'));
       else {
-        const grund = el('input', { type: 'text', maxlength: 80, placeholder: 'Acker', 'aria-label': 'Grund der Sperre' });
+        const grund = el('textarea', { rows: 2, maxlength: 80, placeholder: 'z. B. Acker oder Mahd erst im Juli', 'aria-label': 'Grund der Sperre' });
         block.append(knopf('Fläche sperren', () => setzen(true, grund.value)), grund);
       }
     }

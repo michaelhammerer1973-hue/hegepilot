@@ -218,6 +218,8 @@ export function erzeugeJagd(c) {
   function bei_kartenklick(ev) {
     // Auf die freie Karte tippen: Auswahl und Formular schließen, das Fenster zeigt wieder die Ausgangsansicht
     if (!J.platzieren) {
+      // Bearbeiten und Anlegen enden mit einem Tipp auf die Karte, einen eigenen Knopf braucht es nicht
+      if (J.pflege || J.neu) { J.sel = null; J.formular = null; return modusEnde(); }
       if ((J.sel || J.formular) && !J.pflege && !J.neu) { J.sel = null; J.formular = null; J.meldung = ''; c.neuZeichnen(); }
       return;
     }
@@ -493,7 +495,7 @@ export function erzeugeJagd(c) {
   /* ---------- ＋ Neue Einrichtung ---------- */
   function beende_setzen() { J.platzieren = false; c.karte().getContainer().style.cursor = ''; }
   function modusEnde() { J.pflege = false; J.neu = false; J.loeschFrage = null; J.wegSel = null; J.endFrage = null; J.meldung = ''; beende_setzen(); c.neuZeichnen(); }
-  const modusKopf = titel => el('div', { class: 'pflegekopf' }, el('b', {}, titel), knopf('Fertig', modusEnde, 'pri klein'));
+  const modusKopf = titel => el('div', { class: 'pflegekopf' }, el('b', {}, titel));
 
   function neuPanel(p) {
     p.append(modusKopf('＋ Neue Einrichtung'));
@@ -614,7 +616,6 @@ export function erzeugeJagd(c) {
   }
 
   function pflegePanel(p) {
-    p.append(modusKopf('✎ Einrichtungen bearbeiten'));
     const eigene = J.einr.filter(e => !e.geloescht && pflegen(e)).sort((x, y) => x.name.localeCompare(y.name, 'de'));
     const liste = el('div', { class: 'tool' }, el('h3', {}, `Vorhanden (${eigene.length})`),
       el('span', { class: 'leer' }, 'Auf der Karte lassen sich die Marker mit dem Finger verschieben.'));
