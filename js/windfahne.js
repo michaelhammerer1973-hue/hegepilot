@@ -1,7 +1,7 @@
 // Windfahne: ein Symbol für das ganze Revier oben auf der Karte (nur Jagd), Antippen zeigt die nächsten Stunden.
 import * as wetter from './wetter.js';
 import * as astro from './astro.js';
-import { fiedern, windText, kmh, eintragFuer, veraltet } from './wind.js';
+import { fiedern, windText, richtung, kmh, eintragFuer, veraltet } from './wind.js';
 
 const L = window.L;
 const el = (tag, attrs = {}, ...kinder) => {
@@ -47,8 +47,9 @@ function male() {
     box.replaceChildren(el('b', {}, 'Wind'), el('small', {}, daten ? 'veraltet' : fehler ? 'nicht verfügbar' : 'lädt …'));
     return;
   }
-  box.replaceChildren(fahne(e), el('b', {}, windText(e)),
-    el('small', {}, alt ? `veraltet, Stand ${tagUhr(daten.abgerufen)}` : daten.ausfall || fehler ? `Stand ${uhr(daten.abgerufen)} Uhr` : `Vorhersage für ${uhr(e.z)} Uhr`));
+  const still = fiedern(e.ms).still;
+  box.replaceChildren(fahne(e, 34), el('b', {}, still ? 'windstill' : richtung(e.richtung)),
+    ...(still ? [] : [el('b', {}, `${kmh(e.ms)} km/h`)]), ...(alt ? [el('small', {}, 'veraltet')] : []));
 }
 
 async function hole() {

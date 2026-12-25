@@ -374,7 +374,7 @@ html,body{overscroll-behavior-y:none}
   .reiter{padding:6px 0}
   body[data-jr] .panel:empty,body[data-jr] .panel:has(>.nurpc:only-child){display:none}
   .blatt[data-jr] .panel{padding-top:14px}
-  .blatt[data-jr] #karte{height:calc(100dvh - 142px)}
+  .blatt[data-jr] #karte{height:calc(100dvh - 72px)}
   .nurpc{display:none}
 }
 .kschalter{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 80px)}
@@ -409,7 +409,7 @@ dialog.juhr{width:min(94vw,440px);max-height:92dvh}
 .juhr-gitter .juhr-tag{display:grid;justify-items:center;gap:2px;padding:4px 0;min-height:44px;font-size:12px}
 .juhr-gitter .juhr-tag[aria-pressed=true]{outline:2px solid var(--forest2);outline-offset:-2px;font-weight:700}
 .legende[hidden]{display:none!important}
-.windbox{display:grid;justify-items:center;gap:1px;width:104px;padding:6px 4px;border:0;border-radius:10px;background:var(--card);color:var(--ink);box-shadow:0 1px 5px #0006;cursor:pointer;font:inherit;text-align:center}
+.windbox{display:grid;justify-items:center;gap:0;width:76px;padding:4px 2px;border:0;border-radius:10px;background:var(--card);color:var(--ink);box-shadow:0 1px 5px #0006;cursor:pointer;font:inherit;text-align:center}
 .windbox b{font-size:13px;line-height:1.25}.windbox small{font-size:11px;line-height:1.2;color:var(--muted)}
 .windbox.alt{background:#e9ecef;color:#495057}.windbox.alt .fahne{opacity:.45;filter:grayscale(1)}.windbox.alt small{color:#495057}
 .fahne{color:currentColor;flex:none}
@@ -662,7 +662,7 @@ dialog.aufgabe .meldung[hidden]{display:none}
 /* Mähtag liegt oben links auf der Karte, der Zoom rückt darunter */
 .kartendatum{position:absolute;left:10px;top:10px;z-index:1000}
 .kartendatum[hidden]{display:none}
-.kartendatum input{box-sizing:border-box;height:46px;padding:0 10px;font:600 16px system-ui,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 5px #0006}
+.kartendatum input{box-sizing:border-box;height:46px;padding:0 10px;font:600 16px system-ui,sans-serif;background:#fff;color:#14201a;color-scheme:light;border:1px solid #c9d1c4;border-radius:10px;box-shadow:0 1px 5px #0006}
 .kartenbox:has(.kartendatum:not([hidden])) .leaflet-top.leaflet-left{top:54px}
 .knopfzeilen{display:grid;grid-template-columns:136px minmax(0,1fr);gap:8px;align-items:center}
 .knopfzeilen .btn{justify-content:center}
@@ -670,3 +670,9 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .knopfzeilen input{padding-inline:8px}
 .knopfzeilen input::placeholder{font-size:13px}
 .navgruppe[data-aktiv]{background:light-dark(#e4ebdd,#2b3b30)}
+/* Jagduhr liegt oben auf der Karte, die Knöpfe der Karte rücken darunter */
+.kartenbox #juhr{position:absolute;left:10px;right:10px;top:10px;z-index:1000;display:flex;justify-content:center;pointer-events:none}
+.kartenbox #juhr[hidden]{display:none}
+.kartenbox #juhr .juhr-leiste{width:100%;margin:0;pointer-events:auto;box-shadow:0 1px 5px #0006}
+.kartenbox:has(#juhr:not([hidden])) .leaflet-top{top:54px}
+@media(max-width:880px){body[data-jr] .blatt .inhalt,body.blatt[data-jr] .inhalt{padding-top:0}body[data-jr] .kartenbox{border-top:0;border-radius:0}}

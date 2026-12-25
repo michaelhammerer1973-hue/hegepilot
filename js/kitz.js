@@ -479,7 +479,7 @@ export function erzeugeKitz(c) {
     sperre(p, f);
     if (!c.flaechen.darf(f)) return;
     const wechsel = c.flaechen.landwirtWahl(f.landwirt_id, true);
-    p.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
+    p.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln zu'), wechsel.node,
       knopf('Speichern', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }), 'speichern')));
     const acts = el('div', { class: 'acts zwei' });
     if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f), 'aendern'));
@@ -499,14 +499,14 @@ export function erzeugeKitz(c) {
     if (darfTeams(f)) {
       if (f.gesperrt) block.append(knopf('Sperre aufheben', () => setzen(false), 'pri'), el('span'));
       else {
-        const grund = el('input', { type: 'text', maxlength: 80, placeholder: 'Acker / Mahd erst nach Juni', 'aria-label': 'Grund der Sperre' });
+        const grund = el('input', { type: 'text', maxlength: 80, placeholder: 'Acker', 'aria-label': 'Grund der Sperre' });
         block.append(knopf('Fläche sperren', () => setzen(true, grund.value)), grund);
       }
     }
     if (landwirt) block.append(knopf('Fläche lösen', async () => {
       if (!await frage(`Fs. ${f.nummer} ${f.name} von ${landwirt.name} lösen? Die Fläche bleibt im Revier.`, 'Lösen')) return;
       aktion(async () => { await c.flaechen.zuordnen([f], null); K.meldung = 'Vom Bewirtschafter gelöst.'; });
-    }), el('span', { class: 'leer' }, '= vom Bewirtschafter trennen'));
+    }), el('span', { class: 'leer' }, 'kein Bewirtschafter bekannt'));
     if (block.children.length) p.append(block);
   }
 

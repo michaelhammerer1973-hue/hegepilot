@@ -75,13 +75,14 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
     for (const l of S.landwirte) if (l.id !== ohne) wahl.append(el('option', { value: l.id }, l.name));
     wahl.append(el('option', { value: 'neu' }, 'Neuer Landwirt …'));
     if (!ohneLoesen) wahl.append(el('option', { value: 'keiner' }, 'keinem (Zuordnung lösen)'));
+    if (ohneLoesen) wahl.setAttribute('aria-label', 'Neuer Bewirtschafter');
     const name = el('input', { type: 'text', maxlength: 60 }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const neu = el('div', { class: 'setzblock' },
       el('label', { class: 'feld' }, 'Name des Landwirts', name), el('label', { class: 'feld' }, 'Handynummer (freiwillig)', handy));
     neu.hidden = true;
     wahl.addEventListener('change', () => { neu.hidden = wahl.value !== 'neu'; });
     return {
-      node: el('div', { class: 'setzblock' }, el('label', { class: 'feld' }, 'Übertragen an', wahl), neu),
+      node: el('div', { class: 'setzblock' }, ohneLoesen ? wahl : el('label', { class: 'feld' }, 'Übertragen an', wahl), neu),
       async wert() {
         if (!wahl.value) throw new Error('Bitte wählen, an wen die Fläche geht.');
         if (wahl.value === 'keiner') return null;
