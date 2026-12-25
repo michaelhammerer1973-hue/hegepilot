@@ -86,7 +86,12 @@ export const meineEmail = () => session && session.user.email;
 export const meineEinladung = () => (session && session.user.einladung) || null;
 
 // Supabase meldet falsche Adressen auf Englisch
-const MAILTEXT = 'Unzulässige E-Mail-Adresse.';
+const MAILTEXT = 'Bitte prüfe deine E-Mail-Adresse auf korrekte Schreibweise.';
+// Das Eingabefeld lässt auch „name@web“ durch
+const mailForm = a => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(a);
+// Versand abgelehnt: meist eine Adresse, die es nicht gibt, seltener eine Störung beim Versand
+const versandFehler = e => /sending .*e-?mail/i.test(e.message);
+const VERSANDTEXT = 'Die E-Mail konnte nicht zugestellt werden. ' + MAILTEXT + ' Stimmt sie, versuche es später noch einmal.';
 const falscheMail = e => /e-?mail.*(invalid|validate|format)|(invalid|validate).*e-?mail/i.test(e.message);
 
 export async function anmelden(email, passwort) {
@@ -108,6 +113,7 @@ export const anonym = (funktion, parameter = {}) => call('POST', `/rest/v1/rpc/$
 // der Link in der E-Mail führt dann wieder zu dieser Einladung.
 export async function registrieren(email, passwort, code, anhang) {
   const ziel = location.origin + location.pathname.replace(/[^/]*$/, '') + (code ? `?einladung=${code}` : anhang || '');
+  if (!mailForm(email)) throw new ApiError(MAILTEXT);
   let t;
   try {
     t = await call('POST', '/auth/v1/signup?redirect_to=' + encodeURIComponent(ziel), { body: await mitPruefung({ email, password: passwort, ...(code ? { data: { einladung: code } } : {}) }), auth: false });
@@ -119,7 +125,8 @@ export async function registrieren(email, passwort, code, anhang) {
     if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Schon registriert? Anmelden“ wählen.', e.status);
     if (/signups? not allowed|disabled/i.test(e.message)) throw new ApiError('Neue Konten sind derzeit abgeschaltet. Bitte sag deinem Admin Bescheid.', e.status);
     if (/password/i.test(e.message)) throw new ApiError('Das Passwort ist zu kurz oder zu einfach.', e.status);
-    throw new ApiError('Das hat nicht geklappt. Bitte später noch einmal versuchen.', e.status);
+    if (versandFehler(e)) throw new ApiError(VERSANDTEXT, e.status);
+    throw new ApiError('Das hat nicht geklappt. ' + MAILTEXT + ' Stimmt sie, versuche es später noch einmal.', e.status);
   }
   if (!t || !t.access_token) return false;
   saveSession(fromToken(t));
@@ -138,6 +145,7 @@ export async function sitzungAusLink(hash = location.hash) {
 
 // Link zum Zurücksetzen per E-Mail; er führt zurück auf diese Seite
 export async function passwortAnfordern(email) {
+  if (!mailForm(email)) throw new ApiError(MAILTEXT);
   const ziel = location.origin + location.pathname.replace(/[^/]*$/, '');
   try {
     await call('POST', '/auth/v1/recover?redirect_to=' + encodeURIComponent(ziel), { body: await mitPruefung({ email }), auth: false });
@@ -146,7 +154,7 @@ export async function passwortAnfordern(email) {
     if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
     if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
     if (falscheMail(e)) throw new ApiError(MAILTEXT, e.status);
-    throw new ApiError('Die E-Mail konnte nicht gesendet werden. Bitte sag deinem Admin Bescheid.', e.status);
+    throw new ApiError('Die E-Mail konnte nicht gesendet werden. ' + MAILTEXT + ' Stimmt sie, sag deinem Admin Bescheid.', e.status);
   }
 }
 
