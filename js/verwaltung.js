@@ -67,9 +67,30 @@ function zellen(r) {
 
 const probeOffen = r => !!r.probe_verdacht_zu && !r.probe_geprueft_am && !r.kostenlos;
 
+// Nach „Probeabo beenden“: fertige E-Mail an den Revieradmin, abgeschickt wird sie aus dem eigenen Mailprogramm
+function probeMail(r) {
+  const kasten = el('div', { class: 'acts' });
+  if (r.kostenlos || !(r.pflichtig_ab > new Date().toLocaleDateString('sv-SE'))) return kasten;
+  api.aufrufen('probe_mail', { p_revier: r.id }).then(m => {
+    if (!m || !m.emails) return;
+    const p = abr.paket(m.paket);
+    const bis = new Date(m.ab + 'T12:00:00'); bis.setDate(bis.getDate() - 1);
+    const ende = tag(bis.toLocaleDateString('sv-SE')), ab = tag(m.ab);
+    const folge = m.bestellt
+      ? `Ab dem ${ab} gilt dein Paket${p ? ` ${p.name} für ${abr.euro(p.cent)} € im Jahr` : ''}. Möchtest du das nicht, kündige bis zum ${ende} in der App unter „Revier verwalten → Abrechnung“.`
+      : `Du hast noch nichts bestellt, es entstehen keine Kosten. Ab dem ${ab} ist der Zugang gesperrt. Möchtest du weitermachen, bestelle ein Paket unter „Revier verwalten → Abrechnung“.`;
+    const text = `Hallo ${(m.vornamen || []).join(' und ')},\n\nfür das Gebiet deines Reviers „${m.revier}“ gab es in den letzten drei Jahren schon ein Probeabo. Ein weiteres ist deshalb nicht möglich. Dein Probeabo endet am ${ende}.\n\n${folge}\n\nFalls das ein Irrtum ist, antworte einfach auf diese E-Mail.\n\nViele Grüße\nMichael Hammerer`;
+    kasten.append(el('a', { class: 'btn pri', href: `mailto:${m.emails.join(',')}?subject=${encodeURIComponent(`Dein Probeabo für „${m.revier}“`)}&body=${encodeURIComponent(text)}` }, 'E-Mail an den Revieradmin'));
+  }).catch(e => kasten.append(el('p', { class: 'leer' }, e.message)));
+  return kasten;
+}
+
 function probeTeil(r) {
   if (!r.probe_verdacht_zu) return [];
-  if (!probeOffen(r)) return [el('p', { class: 'leer' }, r.probe_beendet_am ? `Probeabo beendet am ${tag(r.probe_beendet_am)}.` : r.probe_geprueft_am ? 'Wiederholtes Gebiet geprüft, in Ordnung.' : '')];
+  if (!probeOffen(r)) {
+    if (r.probe_beendet_am) return [el('p', { class: 'leer' }, `Probeabo beendet am ${tag(r.probe_beendet_am)}.`), probeMail(r)];
+    return [el('p', { class: 'leer' }, r.probe_geprueft_am ? 'Wiederholtes Gebiet geprüft, in Ordnung.' : '')];
+  }
   const entscheiden = beenden => async () => {
     if (beenden && !await frage(`Das Probeabo von „${r.name}“ beenden? Berechnet wird dann frühestens in 3 Wochen.`, 'Beenden')) return;
     try { await api.aufrufen('probe_entscheiden', { p_revier: r.id, p_beenden: beenden }); melde('Gespeichert.'); } catch (e) { melde(e.message); }
