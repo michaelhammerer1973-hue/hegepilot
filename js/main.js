@@ -131,7 +131,7 @@ async function ladeRevier() {
     // Ohne das SQL-Skript 09 gibt es die Spalten für die Sperre noch nicht
     api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id,gesperrt,sperrgrund`)
       .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
-    api.abfragen('landwirte', `${q}&select=id,name,handy&order=name`),
+    api.abfragen('landwirte', `${q}&select=id,name,vorname,nachname,handy&order=name`),
   ]);
   // Drohnenpiloten bekommen überall „(P)“ hinter den Namen
   S.piloten = new Set((await api.abfragen('drohnenpiloten', `${q}&select=benutzer_id`).catch(() => [])).map(z => z.benutzer_id));

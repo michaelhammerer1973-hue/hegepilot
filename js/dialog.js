@@ -47,3 +47,16 @@ export function eingabe(text, vorgabe = '', ja = 'Speichern') {
   feld.type = 'text'; feld.value = vorgabe; feld.maxLength = 500; feld.setAttribute('aria-label', text);
   return fenster({ text, ja, nein: 'Abbrechen', feld, wert: () => feld.value, ohne: null });
 }
+
+// Vor- und Nachname als zwei Felder; bei Betrieben reicht der Nachname
+export function namenFelder(start = {}, nachText = 'Nachname') {
+  const paar = (text, wert, pflicht) => {
+    const i = Object.assign(document.createElement('input'), { type: 'text', maxLength: 39, value: wert || '', required: pflicht, autocomplete: 'off' });
+    const l = Object.assign(document.createElement('label'), { className: 'feld' });
+    l.append(text, i);
+    return [l, i];
+  };
+  const [lv, v] = paar('Vorname', start.vorname, false), [ln, n] = paar(nachText, start.nachname, true);
+  const werte = () => ({ vorname: v.value.trim(), nachname: n.value.trim() });
+  return { knoten: [lv, ln], werte, name: () => `${v.value.trim()} ${n.value.trim()}`.trim(), fehlt: () => !n.value.trim() };
+}

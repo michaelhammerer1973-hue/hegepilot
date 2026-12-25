@@ -5,7 +5,7 @@ import './darstellung.js';
 import { linkKasten } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import * as abr from './abrechnung.js';
-import { frage } from './dialog.js';
+import { frage, namenFelder } from './dialog.js';
 
 const el = (tag, attrs = {}, ...kinder) => {
   const e = document.createElement(tag);
@@ -18,14 +18,15 @@ const melde = t => { document.querySelector('#meldung').textContent = t; };
 let link = null, offen = null;
 
 function einladen(revier) {
-  const name = el('input', { type: 'text', maxlength: 80, required: '' }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
-  const form = el('form', { class: 'tool' }, el('label', { class: 'feld' }, 'Name', name), el('label', { class: 'feld' }, 'Handynummer (freiwillig, für WhatsApp)', handy),
+  const namen = namenFelder(), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
+  const form = el('form', { class: 'tool' }, ...namen.knoten, el('label', { class: 'feld' }, 'Handynummer (freiwillig, für WhatsApp)', handy),
     el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen'));
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     try {
-      const nr = handyNummer(handy.value), wer = name.value.trim();
+      const nr = handyNummer(handy.value), wer = namen.name();
       const code = await api.aufrufen('einladung_anlegen', { p_revier: revier.id, p_name: wer, p_revier_admin: true });
+      await api.aufrufen('einladung_namen', { p_code: code, p_vorname: namen.werte().vorname, p_nachname: namen.werte().nachname }).catch(() => {});
       link = { code, name: wer, revier: revier.name, handy: nr, admin: true }; offen = null; melde('');
       await zeichne();
     } catch (e) { melde(e.message); }
@@ -78,11 +79,11 @@ function probeTeil(r) {
 }
 
 function loeschTeil(r) {
-  const auf = el('button', { class: 'btn loeschen', type: 'button' }, 'Revier löschen');
+  const auf = el('button', { class: 'btn', type: 'button' }, 'Revier löschen …');
   const feld = el('input', { type: 'text', autocomplete: 'off', required: '', 'aria-label': 'Name des Reviers zur Bestätigung', placeholder: r.name });
   const merken = el('input', { type: 'checkbox' });
   const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Abbrechen' }, '✕');
-  const weg = el('button', { class: 'btn loeschen', type: 'submit' }, 'Endgültig löschen');
+  const weg = el('button', { class: 'btn pri', type: 'submit' }, 'OK');
   const form = el('form', { class: 'tool' },
     el('p', {}, el('b', {}, `„${r.name}“ mit allen Daten endgültig löschen?`), ' Das lässt sich nicht rückgängig machen. Rechnungen und Zustimmungen werden aufbewahrt, die Benutzerkonten bleiben bestehen.'),
     el('label', { class: 'feld' }, 'Zur Bestätigung den Namen des Reviers eintippen', feld),
@@ -94,6 +95,8 @@ function loeschTeil(r) {
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     if (feld.value.trim() !== r.name.trim()) return melde('Der Name stimmt nicht.');
+    // Dritte Stufe: noch einmal ausdrücklich nachfragen
+    if (!await frage(`Willst du das Revier „${r.name}“ wirklich löschen? Alle Daten sind danach weg.`, 'Löschen')) return;
     weg.disabled = true;
     try {
       await api.aufrufen('revier_loeschen', { p_revier: r.id, p_name: feld.value, p_gebiet_vergessen: merken.checked });

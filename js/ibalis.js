@@ -1,6 +1,7 @@
 // iBALIS-Import: Shape-Export (ZIP mit Feldstueck.shp/.dbf/.prj) im Browser lesen und je Bogen speichern.
 // Die Datei verlässt das Gerät nicht; gespeichert werden nur FID, Nummer, Name, Fläche und Umriss.
 import * as api from './api.js';
+import { namenFelder } from './dialog.js';
 import { imBogen } from './jagd.js';
 
 /* ---------- ZIP ---------- */
@@ -146,9 +147,9 @@ export function importKasten({ el, S, fertig, nurBogen = () => null }) {
 
     const wahl = el('select', {}, el('option', { value: '' }, 'Neuer Landwirt …'));
     for (const l of S.landwirte) wahl.append(el('option', { value: l.id }, l.name));
-    const name = el('input', { type: 'text', maxlength: 60 }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
+    const name = namenFelder({}, 'Nachname oder Betrieb'), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const neu = el('div', { class: 'setzblock' },
-      el('label', { class: 'feld' }, 'Name', name), el('label', { class: 'feld' }, 'Handynummer (für WhatsApp, freiwillig)', handy));
+      ...name.knoten, el('label', { class: 'feld' }, 'Handynummer (für WhatsApp, freiwillig)', handy));
     wahl.addEventListener('change', () => { neu.hidden = !!wahl.value; });
     const knopf = el('button', { class: 'btn pri', type: 'button' }, `${drin.length} Feldstücke importieren`);
     knopf.addEventListener('click', async () => {
@@ -159,11 +160,11 @@ export function importKasten({ el, S, fertig, nurBogen = () => null }) {
         if (!a || !a.admin_modus) throw new Error('„Revieradmin“ ist ausgeschaltet. Bitte oben rechts aus- und wieder einschalten, dann erneut importieren.');
         let landwirt = Number(wahl.value);
         if (!landwirt) {
-          if (!name.value.trim()) throw new Error('Bitte den Namen des Landwirts eingeben.');
+          if (name.fehlt()) throw new Error('Bitte Nachname oder Betrieb des Landwirts eingeben.');
           // Nummer in die Form für wa.me bringen: 0151… -> 49151…
           const nr = handy.value.replace(/[^0-9+]/g, '').replace(/^\+|^00/, '').replace(/^0/, '49');
           if (handy.value.trim() && !/^[0-9]{6,15}$/.test(nr)) throw new Error('Die Handynummer ist nicht gültig.');
-          const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, name: name.value.trim(), handy: nr || null });
+          const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, ...name.werte(), name: name.name(), handy: nr || null });
           landwirt = l.id; S.landwirte.push(l);
           wahl.append(el('option', { value: l.id }, l.name)); wahl.value = l.id; neu.hidden = true;
         }

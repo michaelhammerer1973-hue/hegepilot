@@ -8,7 +8,7 @@ import { linkKasten, rolleText } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
 import { polygon, ecken, hektar } from './zeichnen.js';
-import { frage, hinweis } from './dialog.js';
+import { frage, hinweis, namenFelder } from './dialog.js';
 
 // Umrisse aus einer KML-Datei (z. B. aus dem BayernAtlas exportiert)
 export function leseKml(text) {
@@ -175,18 +175,19 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
       : 'Lege zuerst unter „Bögen“ einen Revierbogen an.'));
     if (V.link) ziel.append(linkKasten(el, V.link));
-    const name = el('input', { type: 'text', maxlength: 80, required: '' }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
+    const namen = namenFelder(), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const felder = rechteFelder();
     const pilot = el('input', { type: 'checkbox' });
-    const form = el('form', { class: 'tool' }, feld('Name', name), feld('Handynummer (freiwillig, für WhatsApp)', handy), felder.node,
+    const form = el('form', { class: 'tool' }, ...namen.knoten, feld('Handynummer (freiwillig, für WhatsApp)', handy), felder.node,
       el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)'),
       el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen'));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       aktion(async () => {
-        const nr = handyNummer(handy.value), w = felder.werte(), wer = name.value.trim();
+        const nr = handyNummer(handy.value), w = felder.werte(), wer = namen.name();
         if (!w.p_kitz && !w.p_jagd) throw new Error('Bitte eine Rolle für Kitzsuche oder Jagd wählen.');
         const code = await api.aufrufen('einladung_anlegen', { p_revier: S.revierId, p_name: wer, ...w });
+        await api.aufrufen('einladung_namen', { p_code: code, p_vorname: namen.werte().vorname, p_nachname: namen.werte().nachname }).catch(() => {});
         // Fehlt das Kennzeichen, bleibt die Einladung gültig; es lässt sich unter „Mitglieder“ nachholen
         if (pilot.checked) await api.aufrufen('einladung_drohnenpilot', { p_code: code }).catch(() => {});
         V.link = { code, name: wer, revier: revierName(), handy: nr, kitz: w.p_kitz, jagd: w.p_jagd };
@@ -246,12 +247,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (seine.length > meine.length) karte.append(el('p', { class: 'leer' }, `${seine.length - meine.length} weitere Fläche(n) liegen in einem anderen Bogen.`));
     if (!l) return karte;
 
-    const name = el('input', { type: 'text', maxlength: 60, value: l.name, required: '' });
+    const namen = namenFelder(l.nachname ? l : { nachname: l.name }, 'Nachname oder Betrieb');
     const handy = el('input', { type: 'tel', value: l.handy || '', placeholder: 'z. B. 0151 2345678' });
-    karte.append(el('b', {}, 'Daten'), feld('Name', name), feld('Handynummer', handy),
+    karte.append(el('b', {}, 'Daten'), ...namen.knoten, feld('Handynummer', handy),
       knopf('Speichern', () => aktion(async () => {
-        if (!name.value.trim()) throw new Error('Bitte den Namen eingeben.');
-        await geprueft(api.aendern('landwirte', `id=eq.${l.id}`, { name: name.value.trim(), handy: handyNummer(handy.value) }));
+        if (namen.fehlt()) throw new Error('Bitte den Nachnamen oder Betrieb eingeben.');
+        await geprueft(api.aendern('landwirte', `id=eq.${l.id}`, { ...namen.werte(), name: namen.name(), handy: handyNummer(handy.value) }));
       }, 'Gespeichert.'), 'klein speichern'));
 
     karte.append(el('b', {}, 'Ansicht für den Landwirt'));

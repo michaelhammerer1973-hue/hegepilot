@@ -2,7 +2,7 @@
 import * as api from './api.js';
 import { imBogen } from './jagd.js';
 import { hektar, polygon, ecken } from './zeichnen.js';
-import { frage } from './dialog.js';
+import { frage, namenFelder } from './dialog.js';
 
 // Nummer in die Form für wa.me bringen: 0151… -> 49151…
 export function handyNummer(text) {
@@ -31,9 +31,9 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
       const wahl = el('select', {}, el('option', { value: '' }, 'Neuer Landwirt …'));
       for (const l of S.landwirte) wahl.append(el('option', { value: l.id }, l.name));
       wahl.value = alt && alt.landwirt_id ? String(alt.landwirt_id) : '';
-      const lname = el('input', { type: 'text', maxlength: 60 }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
+      const lname = namenFelder({}, 'Nachname oder Betrieb'), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
       const neu = el('div', { class: 'setzblock' },
-        el('label', { class: 'feld' }, 'Name des Landwirts', lname), el('label', { class: 'feld' }, 'Handynummer (freiwillig)', handy));
+        ...lname.knoten, el('label', { class: 'feld' }, 'Handynummer (freiwillig)', handy));
       neu.hidden = !!wahl.value;
       wahl.addEventListener('change', () => { neu.hidden = !!wahl.value; });
       const meldung = el('p', { class: 'meldung', role: 'status' });
@@ -51,8 +51,8 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
           const bogen = bogenFuer(punkte);
           let landwirt = Number(wahl.value);
           if (!landwirt) {
-            if (!lname.value.trim()) throw new Error('Bitte den Namen des Landwirts eingeben.');
-            const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, name: lname.value.trim(), handy: handyNummer(handy.value) });
+            if (lname.fehlt()) throw new Error('Bitte Nachname oder Betrieb des Landwirts eingeben.');
+            const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, ...lname.werte(), name: lname.name(), handy: handyNummer(handy.value) });
             landwirt = l.id; S.landwirte.push(l);
             wahl.append(el('option', { value: l.id }, l.name)); wahl.value = l.id; neu.hidden = true;
           }
@@ -76,9 +76,9 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
     wahl.append(el('option', { value: 'neu' }, 'Neuer Landwirt …'));
     if (!ohneLoesen) wahl.append(el('option', { value: 'keiner' }, 'keinem (Zuordnung lösen)'));
     if (ohneLoesen) wahl.setAttribute('aria-label', 'Neuer Bewirtschafter');
-    const name = el('input', { type: 'text', maxlength: 60 }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
+    const name = namenFelder({}, 'Nachname oder Betrieb'), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const neu = el('div', { class: 'setzblock' },
-      el('label', { class: 'feld' }, 'Name des Landwirts', name), el('label', { class: 'feld' }, 'Handynummer (freiwillig)', handy));
+      ...name.knoten, el('label', { class: 'feld' }, 'Handynummer (freiwillig)', handy));
     neu.hidden = true;
     wahl.addEventListener('change', () => { neu.hidden = wahl.value !== 'neu'; });
     return {
@@ -88,7 +88,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
         if (wahl.value === 'keiner') return null;
         if (wahl.value !== 'neu') return Number(wahl.value);
         if (!name.value.trim()) throw new Error('Bitte den Namen des Landwirts eingeben.');
-        const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, name: name.value.trim(), handy: handyNummer(handy.value) });
+        const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, ...name.werte(), name: name.name(), handy: handyNummer(handy.value) });
         S.landwirte.push(l);
         return l.id;
       },
