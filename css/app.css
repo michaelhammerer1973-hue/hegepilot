@@ -789,3 +789,6 @@ table.kurz.beob.fbliste td.fbstatus{padding-inline:0;text-overflow:clip}
 .fbwahl{width:40px;height:44px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--muted);font:700 18px/1 system-ui,sans-serif;cursor:pointer;vertical-align:middle}
 .fbwahl.ja[aria-pressed=true]{background:#2f9e44;border-color:#2f9e44;color:#fff}.fbwahl.nein[aria-pressed=true]{background:#e03131;border-color:#e03131;color:#fff}
 .fbliste .detail p{white-space:pre-line;margin:0 0 4px}
+/* Quellenzeile auf allen Karten unten in der Mitte; Knöpfe unten rechts bleiben rechts darüber */
+.leaflet-container .leaflet-bottom.leaflet-right{left:0}
+.leaflet-container .leaflet-bottom.leaflet-right .leaflet-control-attribution{float:none;clear:both;width:fit-content;max-width:100%;margin:0 auto;text-align:center}

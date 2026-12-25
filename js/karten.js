@@ -76,7 +76,7 @@ export function kartenwahl(karte) {
   const quellen = karte.attributionControl && karte.attributionControl.getContainer();
   if (quellen && window.ResizeObserver) {
     const abstand = () => {
-      const breit = quellen.offsetWidth > karte.getContainer().clientWidth - 70;
+      const breit = quellen.offsetWidth > karte.getContainer().clientWidth - 120;   // mittig: reicht sie bis unter die Knöpfe?
       box.style.marginBottom = breit ? `${quellen.offsetHeight + 8}px` : '';
     };
     const beobachter = new ResizeObserver(abstand);
