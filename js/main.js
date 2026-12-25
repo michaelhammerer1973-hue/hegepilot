@@ -559,7 +559,7 @@ const kitz = erzeugeKitz({
   S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
   uebersicht: () => bericht.uebersicht(),
 });
-const feedback = erzeugeFeedback({ S, el, adminModus, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
+const feedback = erzeugeFeedback({ S, el, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
 const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
 const ansichtLaden = () => ({ jagd, jagdzeiten }[S.ansicht] || kitz).laden();
@@ -737,6 +737,7 @@ async function start() {
   const nachricht = await push.holeNachricht().catch(() => null);
   // Mit einer angetippten Nachricht zuerst diese zeigen, die Einsätze öffnet dann „Ansehen“
   if (arbeitAusLink()) { history.replaceState(null, '', location.pathname); if (!nachricht && verfuegbareAnsichten().jagd) arbeit.oeffnen(); }
+  if (location.hash === '#feedback') { history.replaceState(null, '', location.pathname); if (!nachricht) feedback.oeffnen(); }
   if (nachricht) push.zeigeNachricht(nachricht, nachrichtAnsehen);
   if (verfuegbareAnsichten().jagd) {
     jagdzeiten.meldeTermine();
@@ -752,6 +753,7 @@ async function start() {
 }
 
 function nachrichtAnsehen(ziel) {
+  if (ziel === '#feedback') return feedback.oeffnen();
   if (arbeitAusLink(ziel)) { if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); } else location.hash = ziel;
 }
 // Die App war schon offen: angetippte Nachricht sofort zeigen (auch beim Zurückkehren)
