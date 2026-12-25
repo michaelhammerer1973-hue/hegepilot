@@ -3,7 +3,7 @@
 import * as api from './api.js';
 import { eingabe, hinweis } from './dialog.js';
 
-export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleAnsicht, jagd, kitz }) {
+export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleAnsicht, jagd, kitz , neuZeichnen}) {
   let klein = false;
   const knoten = el('div', { id: 'assistent', hidden: true, 'aria-label': 'Einrichtung' });
   document.querySelector('#app').append(knoten);
@@ -19,6 +19,8 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
   const gewaehlt = r => { try { return !!localStorage.getItem(startSchluessel(r)); } catch { return true; } };
   const merke = r => { try { localStorage.setItem(startSchluessel(r), '1'); } catch { /* egal */ } };
 
+  const bw = () => revier()?.bundesland === 'BW';
+
   const SCHRITTE = [
     { titel: 'Revier abstecken', fertig: gezeichnet,
       text: 'Zeichne die Grenze deines Reviers oder lade eine KML-Datei. Aufteilen in Revierbögen kannst du, musst du aber nicht.',
@@ -27,8 +29,9 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
       text: 'Setze Hochsitze, Kanzeln, Leitern, Fütterungen und Kirrungen: Art antippen, auf die Karte tippen, Namen eingeben.',
       tun: () => [knopf('Auf der Karte setzen', async () => { klein = true; await wechsleAnsicht('jagd'); jagd.anlegen(); zeichne(); }, 'pri')] },
     { titel: 'Flächen', fertig: () => S.feldstuecke.length > 0,
-      text: 'Wiesen für die Kitzsuche: den iBALIS-Export eines Landwirts importieren (nur Bayern) oder die Flächen selbst einzeichnen. Das geht auch später.',
-      tun: () => [knopf('Importieren oder einzeichnen', async () => { klein = true; await wechsleAnsicht('kitz'); kitz.oeffne('flaechen'); zeichne(); }, 'pri')] },
+      // Der Flächen-Import richtet sich nach dem Bundesland des Reviers (iBALIS gibt es nur in Bayern)
+      get text() { return `Wiesen für die Kitzsuche: ${bw() ? 'die Flächen selbst einzeichnen. Den Import aus FIONA (Baden-Württemberg) gibt es noch nicht' : 'den iBALIS-Export eines Landwirts importieren oder die Flächen selbst einzeichnen'}. Der Knopf öffnet unten den Bereich „Flächen“; dort findest du das auch später.`; },
+      tun: () => [knopf(bw() ? 'Flächen einzeichnen' : 'Importieren oder einzeichnen', async () => { klein = true; await wechsleAnsicht('kitz'); kitz.oeffne('flaechen'); neuZeichnen(); zeichne(); }, 'pri')] },
     { titel: 'Mitglieder einladen', fertig: () => false,
       text: 'Lade Jäger, Planer und Kitz-Helfer mit ihrer Rolle ein. Jeder bekommt einen Link per WhatsApp.',
       tun: () => [knopf('Einladen', () => { klein = true; zeichne(); verwaltung.oeffnen('einladen'); }, 'pri')] },

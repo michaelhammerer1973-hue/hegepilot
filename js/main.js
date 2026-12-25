@@ -386,13 +386,14 @@ function zeichnePanel() {
   kitz.zeichnePanel(p);
   const chef = adminModus() || bogenAdminVon();
   if (!S.boegen.length) p.append(el('p', { class: 'leer' }, 'Lege zuerst die Revierbögen an: Benutzer-Symbol oben rechts → Revier verwalten.'));
-  else if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import oder werden eingezeichnet.'));
+  else if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, revier()?.bundesland === 'BW' ? 'Noch keine Feldstücke. Bitte einzeichnen.' : 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import oder werden eingezeichnet.'));
   // Einzeichnen und iBALIS-Import stehen im Bereich „Flächen“, ohne gewählte Fläche
   const ziel = p.querySelector(':scope > .flaechentab');
   if (chef && S.boegen.length && ziel) {
     const neu = el('button', { class: 'btn', type: 'button' }, '✏ Fläche einzeichnen');
     neu.addEventListener('click', () => flaechen.neu());
-    ziel.append(el('div', { class: 'tool' }, neu), importFeld());
+    ziel.append(el('div', { class: 'tool' }, neu));
+    ziel.append(revier()?.bundesland === 'BW' ? el('p', { class: 'leer' }, 'FIONA-Import (ZIP) folgt.') : importFeld());
   } else if (!chef && ziel && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts „Revieradmin“ einschalten.'));
 }
 
@@ -578,7 +579,7 @@ const kitz = erzeugeKitz({
   S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
   uebersicht: () => bericht.uebersicht(),
 });
-assistent = erzeugeAssistent({ S, el, revier: () => S.reviere.find(r => r.id === S.revierId), verwaltung, zeichner, wechsleAnsicht, jagd, kitz });
+assistent = erzeugeAssistent({ S, el, revier: () => S.reviere.find(r => r.id === S.revierId), verwaltung, zeichner, wechsleAnsicht, jagd, kitz, neuZeichnen: () => zeichneAlles() });
 const feedback = erzeugeFeedback({ S, el, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
 const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });

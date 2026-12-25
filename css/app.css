@@ -882,3 +882,4 @@ body.setzt :is(.kartendatum,#legende,#juhr,.windbox,.kschalter,.kexport,#kleiste
 .btn.textknopf.wechsel{justify-content:center;width:100%;background:none;border:0;text-decoration:none;font-weight:400}
 .btn.textknopf.wechsel b{text-decoration:underline}
 .neupakete small.wofuer{color:var(--ink);font-style:italic;margin-top:3px}
+@media(max-width:880px){body.kitzansicht:has(#panel:not(.zu)) #assistent.klein{top:calc(82px + env(safe-area-inset-top,0px));bottom:auto;left:auto;right:64px;transform:none}}
