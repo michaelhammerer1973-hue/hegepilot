@@ -1,7 +1,7 @@
 // HegePilot – UVV: jede Ansitzeinrichtung einzeln prüfen, Mängel, Sperre, Nachweis je Jahr.
 // Ändern darf nur der Admin des Revierbogens (die Datenbank setzt das durch), alle anderen sehen nur.
 import * as api from './api.js';
-import { frage, eingabe } from './dialog.js';
+import { frage, eingabe, bogenTitel } from './dialog.js';
 
 const datum = s => new Date(String(s).length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const datum2 = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -73,12 +73,12 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     window.print();
   }
   // Aktueller Stand: alle Einrichtungen mit ihrer letzten Prüfung
-  const blattHeute = b => ({ titel: `UVV-Liste Ansitzeinrichtungen – Revierbogen ${b.name}`, angabe: `Stand ${datum(heute())}`,
+  const blattHeute = b => ({ titel: `UVV-Liste Ansitzeinrichtungen – ${bogenTitel(S.boegen, b.name)}`, angabe: `Stand ${datum(heute())}`,
     kopf: ['Einrichtung', 'Zuletzt geprüft', 'Durch', 'Nächste Prüfung', 'Stand', 'Mängel'],
     zeilen: ansitze(b.id).map(e => { const p = checks(e)[0]; return [`${e.typ} ${e.name}`, p ? datum(p.geprueft_am) : '–', p ? p.pruefer_name : '–', datum2(faelligAm(e)), zustand(e),
       [e.gesperrt && e.sperrgrund ? 'Sperrgrund: ' + e.sperrgrund : '', ...offen(e).map(m => m.text)].filter(Boolean).join('; ')]; }) });
   // Nachweis: alle dokumentierten Prüfungen eines Jahres
-  const blattJahr = (b, jahr) => ({ titel: `UVV-Prüfprotokoll ${jahr} – Revierbogen ${b.name}`,
+  const blattJahr = (b, jahr) => ({ titel: `UVV-Prüfprotokoll ${jahr} – ${bogenTitel(S.boegen, b.name)}`,
     angabe: 'Prüfung nach SVLFG, Unfallverhütungsvorschrift Jagd (VSG 4.4).',
     kopf: ['Datum', 'Einrichtung', 'Ergebnis', 'Mängel', 'Geprüft von'],
     zeilen: U.checks.filter(p => p.bogen_id === b.id && p.geprueft_am.startsWith(jahr)).reverse().map(p => {
@@ -138,7 +138,7 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     const kopf = el('div', { class: 'zeile' }, el('h2', {}, 'UVV'), info);
     if (adminModus() && S.boegen.length > 1) {
       const sel = el('select', { 'aria-label': 'Revierbogen' }, el('option', { value: 0 }, 'Alle Bögen'),
-        ...S.boegen.map(b => el('option', { value: b.id }, 'Revierbogen ' + b.name)));
+        ...S.boegen.map(b => el('option', { value: b.id }, bogenTitel(S.boegen, b.name))));
       sel.value = U.wahl;
       sel.addEventListener('change', () => { U.wahl = Number(sel.value); neuZeichnen(); });
       kopf.append(sel);
@@ -152,7 +152,7 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     for (const b of boegen) {
       const orte = ansitze(b.id), faellig = orte.filter(istFaellig).length;
       const jahre = [...new Set(U.checks.filter(p => p.bogen_id === b.id).map(p => p.geprueft_am.slice(0, 4)))];
-      ziel.append(el('h3', {}, `Revierbogen ${b.name}`));
+      ziel.append(el('h3', {}, bogenTitel(S.boegen, b.name)));
       if (orte.length) ziel.append(el('div', { class: 'zeile' }, el('span', { class: 'leer' }, faellig ? `${faellig} von ${orte.length} zu prüfen` : `${orte.length} Einrichtungen, nichts fällig`),
         ...(adminModus() || darf(b.id) ? jahre.map(j => knopf(`Protokoll ${j}`, () => drucke([blattJahr(b, j)]), 'klein')) : [])));
       ziel.append(orte.length ? el('div', { class: 'msgs' }, ...orte.map(einrichtung)) : el('p', { class: 'leer' }, 'Noch keine Ansitzeinrichtungen angelegt.'));
@@ -167,7 +167,7 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     const dlg = el('dialog', { class: 'feedback', 'aria-labelledby': 'uvvtitel' });
     const zu = () => { dlg.close(); dlg.remove(); };
     dlg.append(el('h3', { id: 'uvvtitel' }, 'Reviereinrichtungen auf UVV prüfen'),
-      ...faellig.map(f => el('p', {}, `Revierbogen ${bogenName(f.bogen_id)}: ${f.anzahl} ${f.anzahl === 1 ? 'Einrichtung ist' : 'Einrichtungen sind'} zu prüfen.`)),
+      ...faellig.map(f => el('p', {}, `${bogenTitel(S.boegen, bogenName(f.bogen_id))}: ${f.anzahl} ${f.anzahl === 1 ? 'Einrichtung ist' : 'Einrichtungen sind'} zu prüfen.`)),
       el('div', { class: 'acts' }, knopf('Jetzt prüfen', () => { zu(); oeffnen(); }, 'pri'), knopf('Später', zu)));
     document.body.append(dlg);
     dlg.showModal();

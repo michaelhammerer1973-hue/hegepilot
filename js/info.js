@@ -4,9 +4,9 @@ const BEREICHE = [
   // Nur für alle, die ein Revier einrichten (Revieradmin und Admin Revierbogen)
   ['start', 'Erste Schritte: Revier einrichten', [
     ['Vorab', 'Hast du dein Revier selbst angelegt, führt dich die Karte „Einrichtung 1/4“ durch die ersten Schritte. Sonst oben rechts im Benutzermenü „Revieradmin“ einschalten.'],
-    ['1. Revierbögen', '„Revier verwalten“ → „Bögen“: je Bogen Namen und Farbe anlegen. Alle Bögen zusammen sind das Gesamtrevier.'],
+    ['1. Revier', '„Revier verwalten“ → „Revier“: die Grenze einzeichnen. Wer Jagd und Kasse trennt, teilt es in Revierbögen auf; alle Bögen zusammen sind das Gesamtrevier.'],
     ['2. Grenzen', 'Beim Bogen „Grenze zeichnen“ (Ecken auf der Karte antippen) oder eine KML-Datei aus dem BayernAtlas laden.'],
-    ['3. Teams', 'Ebenfalls unter „Bögen“: je Bogen die Teams der Kitzsuche mit Farbe anlegen.'],
+    ['3. Suchteams', 'Ebenfalls unter „Revier“: den Stift antippen und die Drohnenteams mit Farbe anlegen.'],
     ['4. Ansitz und Sonstiges', 'Menü „Jagd“ → ＋ auf der Karte: Art wählen, Standort antippen, Namen vergeben. Eigene Arten unter „Arten verwalten“.'],
     ['5. Flächen', 'Kitzsuche → unteres Fenster → Reiter „Flächen“: iBALIS-Datei je Landwirt importieren oder Fläche einzeichnen.'],
     ['6. Mitglieder', '„Revier verwalten“ → „Einladen“: Name, Bogen und Rolle wählen (Jäger, Planer, Team-Mitglied), Link per WhatsApp schicken.'],

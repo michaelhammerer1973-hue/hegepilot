@@ -29,7 +29,7 @@ import { erzeugeVerwaltung } from './verwalten.js';
 import { codeAusLink, zeigeEinladung } from './einladung.js';
 import { neuAusLink, zeigeNeuesRevier } from './neu.js';
 import { erzeugeAssistent } from './assistent.js';
-import { frage, hinweis } from './dialog.js';
+import { frage, hinweis, kartenhinweis } from './dialog.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -322,7 +322,7 @@ function zeichneKarte() {
   for (const b of boegenGeordnet()) {
     const layer = L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 4, fillOpacity: 0.03 } });
     // In der Jagd-Ansicht stehen die Bogennamen nur in der Legende, sonst verdecken sie die Einrichtungen
-    if (S.ansicht !== 'jagd' && !isNaN(bogenMitte(b))) layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
+    if (S.ansicht !== 'jagd' && S.boegen.length > 1 && !isNaN(bogenMitte(b))) layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
     layer.addTo(kartenEbenen);
   }
   if (S.ansicht === 'kitz') {
@@ -356,7 +356,7 @@ function zeichneLegende() {
   const bogenzeile = el('div', { class: 'bogenzeile' });
   for (const b of boegenGeordnet()) {
     // Der Bogenname steht nur am Tablet/PC in der Legende, am Handy reicht die Beschriftung auf der Karte
-    const kopf = punkt(b.farbe, 'Revierbogen ' + b.name); kopf.classList.add('bogenname');
+    const kopf = punkt(b.farbe, S.boegen.length === 1 ? 'Reviergrenze' : 'Revierbogen ' + b.name); kopf.classList.add('bogenname');
     const spalte = el('div', { class: 'gruppe bogen' }, kopf);
     if (S.ansicht === 'kitz') for (const t of teamsVon(b.id)) { const z = punkt(t.farbe, t.name); z.classList.add('teamname'); spalte.append(z); }
     (S.ansicht === 'jagd' ? bogenzeile : l).append(spalte);
@@ -368,6 +368,10 @@ function zeichneBericht() { bericht.zeichne($('#kitzbereich')); }
 
 function zeichnePanel() {
   $('#kleiste').replaceChildren();   // füllt nur die Kitzsuche wieder
+  // Beim Zeichnen bzw. Setzen bleibt nur die Karte mit einer Knopfzeile
+  document.body.classList.toggle('zeichnet', zeichner.aktiv());
+  document.body.classList.remove('setzt');
+  if (!zeichner.aktiv()) kartenhinweis(null);
   if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz', 'feld'); return zeichner.zeichnePanel(z); }
   if (S.ansicht === 'jagd' && S.reviere.length) return jagd.zeichnePanel();
   const p = $('#panel'), gescrollt = p.scrollTop;
@@ -554,7 +558,7 @@ window.addEventListener('offline', () => zeigeHinweis('Kein Netz – du siehst d
 window.addEventListener('online', () => zeigeHinweis(''));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-const jagd = erzeugeJagd({ menue: stand => zeigeMenue(stand),
+const jagd = erzeugeJagd({ einrichtungWeiter: () => assistent?.weiterAus(2), menue: stand => zeigeMenue(stand),
   S, el, karte: () => karte, meineRolle, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
   hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
 });

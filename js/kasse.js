@@ -2,7 +2,7 @@
 // Die Rechte prüft die Datenbank (Ausgaben sehen alle im Bogen, Einnahmen nur der Erfasser und der Admin des Bogens;
 // Änderungen nur per Antrag, den der Admin des Bogens bestätigt). Hier wird nur angezeigt, was dort erlaubt ist.
 import * as api from './api.js';
-import { frage } from './dialog.js';
+import { frage, bogenTitel } from './dialog.js';
 
 const euro = v => Number(v).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const datumKurz = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -100,10 +100,10 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
 
     const kopf = el('div', { class: 'zeile kassenkopf' });
     if (optionen.length > 1) {
-      const sel = el('select', { 'aria-label': 'Revierbogen' }, ...optionen.map(b => el('option', { value: b.id }, 'Revierbogen ' + b.name)));
+      const sel = el('select', { 'aria-label': 'Revierbogen' }, ...optionen.map(b => el('option', { value: b.id }, bogenTitel(S.boegen, b.name))));
       sel.value = bogen; sel.addEventListener('change', () => { Q.bogen = Number(sel.value); zeichne(z); });
       kopf.append(sel);
-    } else kopf.append(el('b', {}, 'Kasse Revierbogen ' + bogenName(bogen)));
+    } else kopf.append(el('b', {}, 'Kasse ' + bogenTitel(S.boegen, bogenName(bogen))));
     const jahre = []; for (let j = new Date().getFullYear(); j >= new Date().getFullYear() - 4; j--) jahre.push(j);
     const jsel = el('select', { 'aria-label': 'Jahr' }, ...jahre.map(j => el('option', { value: j }, String(j)))); jsel.value = Q.jahr;
     jsel.addEventListener('change', () => { Q.jahr = Number(jsel.value); zeichne(z); });
@@ -159,7 +159,7 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
         el('thead', {}, el('tr', {}, el('th', {}, 'Person'), el('th', {}, 'Ausgaben'))),
         el('tbody', {}, ...[...je].sort((a, b) => b[1] - a[1]).map(([n, s]) => el('tr', {}, el('td', {}, n), el('td', { class: 'betrag' }, euro(s))))))));
     }
-    const text = [`Kasse Revierbogen ${bogenName(bogen)} – ${Q.jahr}`, `Ausgaben: ${euro(summe(aus))}`, `Einnahmen: ${euro(summe(ein))}`,
+    const text = [`Kasse ${bogenTitel(S.boegen, bogenName(bogen))} – ${Q.jahr}`, `Ausgaben: ${euro(summe(aus))}`, `Einnahmen: ${euro(summe(ein))}`,
       ...(admin ? [`Kosten netto: ${euro(summe(aus) - summe(ein))}`] : []), '',
       ...[...liste].sort((a, b) => a.datum.localeCompare(b.datum)).map(b => `${datumKurz(b.datum)}  ${b.art === 'einnahme' ? '+' : '−'}${euro(b.betrag)}  ${b.wofuer}${b.gegenueber ? ' (' + b.gegenueber + ')' : ''}  [${b.erfasser_name}]`)].join('\n');
     const kop = knopf('Liste kopieren', async () => { try { await navigator.clipboard.writeText(text); kop.textContent = 'Kopiert'; } catch { kop.textContent = 'Kopieren nicht möglich'; } });

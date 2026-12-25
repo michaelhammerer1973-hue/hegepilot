@@ -11,7 +11,7 @@ export async function zeigeNeuesRevier(el, fertig) {
   main.querySelector('.neubox')?.remove();
   const box = el('div', { class: 'login-box neubox' });
   main.append(box);
-  const logo = () => el('img', { class: 'logo', src: 'icons/logo-login.png?v=4', width: '360', height: '288', alt: 'HegePilot' });
+  const logo = () => el('img', { class: 'neulogo', src: 'icons/logo-kopf.png?v=4', width: '911', height: '192', alt: 'HegePilot' });
   const verlassen = () => { history.replaceState(null, '', location.pathname); box.remove(); login.hidden = false; };
   const zurueck = el('button', { class: 'btn', type: 'button' }, 'Zur Anmeldung');
   zurueck.addEventListener('click', () => { api.abmelden(); verlassen(); location.reload(); });
@@ -27,17 +27,25 @@ export async function zeigeNeuesRevier(el, fertig) {
     fehler.hidden = true; taste.disabled = true;
     try { await fn(); } catch (e) { zeige(e.message); taste.disabled = false; }
   };
-  const preise = () => el('div', { class: 'preisbox' }, el('b', {}, '6 Monate kostenlos, danach je Revier und Jahr:'),
-    el('ul', {}, ...abr.PAKETE.map(p => el('li', {}, `${p.name} (${p.umfang}): ${abr.euro(p.cent)}\u00a0€`))),
-    el('p', { class: 'leer' }, 'Kitz-Helfer und Landwirte sind immer kostenlos. Jetzt wird nichts gebucht.'));
+  const UMFANG = { small: ['bis 2', 'Jagd-Nutzer'], medium: ['bis 6', 'Jagd-Nutzer'], unlimited: ['unbegrenzt', 'Jagd-Nutzer'] };
+  const preise = () => {
+    const haken = text => el('p', { class: 'neuhaken' }, el('i', { 'aria-hidden': 'true' }, '✓'), text);
+    return el('div', { class: 'neupreise' }, el('p', { class: 'neufrei' }, '6 Monate kostenlos'),
+      haken('Kitz-Helfer und Landwirte immer kostenlos'), haken('Jetzt wird nichts gebucht'),
+      el('p', { class: 'neudanach' }, 'Danach je Revier und Jahr'),
+      el('div', { class: 'neupakete' }, ...abr.PAKETE.map(p => {
+        const [a, b] = UMFANG[p.name.toLowerCase()] || [p.umfang, ''];
+        return el('div', {}, el('b', {}, p.name), el('strong', {}, `${abr.euro(p.cent)}\u00a0€`), el('small', {}, a, el('br'), b));
+      })));
+  };
 
   if (!api.eingeloggt()) {
-    const email = el('input', { type: 'email', autocomplete: 'username', required: '' });
-    const pass = el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8' });
+    const email = el('input', { type: 'email', autocomplete: 'username', required: '', placeholder: 'E-Mail', 'aria-label': 'E-Mail' });
+    const pass = el('input', { type: 'password', autocomplete: 'new-password', required: '', minlength: '8', placeholder: 'Passwort (mindestens 8 Zeichen)', 'aria-label': 'Passwort, mindestens 8 Zeichen' });
     const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen');
-    const habe = el('button', { class: 'btn', type: 'button' }, 'Ich habe schon ein Konto');
-    const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort (mindestens 8 Zeichen)', pass),
-      el('p', { class: 'leer' }, 'Wie wir mit deinen Daten umgehen, steht in der ', recht.link('datenschutz', 'Datenschutzerklärung'), '.'), fehler, neu, habe);
+    const habe = el('button', { class: 'btn textknopf', type: 'button' }, 'Ich habe schon ein Konto');
+    const form = el('form', { class: 'einlform' }, email, pass, fehler, neu, habe,
+      el('p', { class: 'leer klein' }, 'Wie wir mit deinen Daten umgehen, steht in der ', recht.link('datenschutz', 'Datenschutzerklärung'), '.'));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       ausfuehren(neu, async () => {
@@ -47,11 +55,12 @@ export async function zeigeNeuesRevier(el, fertig) {
           el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann „Ich habe schon ein Konto“ wählen.'), zurueck, recht.linkZeile());
       });
     });
+    // Ohne Eingabe geht es zurück zur Anmeldung, mit Eingabe wird gleich angemeldet
     habe.addEventListener('click', () => {
-      if (!email.value.trim() || !pass.value) return zeige('Bitte E-Mail und Passwort deines Kontos eingeben.');
+      if (!email.value.trim() || !pass.value) { verlassen(); return; }
       ausfuehren(habe, async () => { await api.anmelden(email.value.trim(), pass.value); await zeigeNeuesRevier(el, fertig); });
     });
-    box.replaceChildren(logo(), el('h2', {}, 'Neues Revier anlegen'), preise(), form, zurueck, recht.linkZeile());
+    box.replaceChildren(logo(), preise(), el('h2', {}, 'Neues Revier anlegen'), form, recht.linkZeile());
     return;
   }
 

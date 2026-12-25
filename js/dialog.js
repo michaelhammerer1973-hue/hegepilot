@@ -35,18 +35,38 @@ function fenster({ text, ja, nein, feld, wert, ohne }) {
     d.addEventListener('close', () => { const antwort = d.returnValue === 'ja' ? wert() : ohne; d.remove(); fertig(antwort); });
     document.body.append(d);
     d.showModal();
-    (feld || (ab && HEIKEL.test(ja) ? ab : ok)).focus();
+    (feld ? feld.querySelector('input') || feld : ab && HEIKEL.test(ja) ? ab : ok).focus();
   });
 }
 
 export const frage = (text, ja = 'Ja', mehr = {}) => fenster({ text, ja, nein: 'Abbrechen', wert: () => true, ohne: false, ...mehr });
 // Hinweise haben nur „OK“
 export const hinweis = text => fenster({ text, ja: 'OK', wert: () => true, ohne: true });
-export function eingabe(text, vorgabe = '', ja = 'Speichern') {
-  const feld = bau('input');
-  feld.type = 'text'; feld.value = vorgabe; feld.maxLength = 500; feld.setAttribute('aria-label', text);
-  return fenster({ text, ja, nein: 'Abbrechen', feld, wert: () => feld.value, ohne: null });
+export function eingabe(text, vorgabe = '', ja = 'Speichern', mehr = {}) {
+  const i = bau('input');
+  i.type = mehr.typ || 'text'; i.value = vorgabe; i.maxLength = 500; i.setAttribute('aria-label', mehr.beschriftung || text);
+  let feld = i;
+  if (mehr.beschriftung) {
+    feld = bau('label', 'feld', mehr.beschriftung);
+    feld.append(i);
+    if (mehr.zusatz) feld.append(bau('small', 'leer', mehr.zusatz));
+  }
+  return fenster({ text, ja, nein: 'Abbrechen', feld, wert: () => i.value, ohne: null });
 }
+
+// Kurzer Hinweis, der oben auf der Karte schwebt; ohne Text verschwindet er
+export function kartenhinweis(text) {
+  let h = document.querySelector('#kartenhinweis');
+  if (!text) { h?.remove(); return; }
+  if (!h) {
+    h = bau('div'); h.id = 'kartenhinweis'; h.setAttribute('role', 'status');
+    document.querySelector('.kartenbox').append(h);
+  }
+  h.textContent = text;
+}
+
+// Solange es nur einen Bogen gibt, heißt er überall „Gesamtrevier“
+export const bogenTitel = (boegen, name) => (boegen.length === 1 ? 'Gesamtrevier' : `Revierbogen ${name}`);
 
 // Vor- und Nachname als zwei Felder; bei Betrieben reicht der Nachname
 export function namenFelder(start = {}, nachText = 'Nachname') {

@@ -1,6 +1,8 @@
 // Umrisse auf der Karte zeichnen: Ecken antippen, ziehen zum Verschieben. Wird für Feldstücke und Bogengrenzen benutzt.
 // Punkte sind [lat, lng]; gespeichert wird als GeoJSON [lng, lat].
 
+import { kartenhinweis } from './dialog.js';
+
 // Fläche in Hektar (für Reviergrößen genau genug: ebene Näherung um die Breite des ersten Punkts)
 export function hektar(punkte) {
   if (punkte.length < 3) return 0;
@@ -72,21 +74,20 @@ export function erzeugeZeichner({ el, karte, neuZeichnen }) {
   const abbruch = klick => { const b = knopf('✕', klick, 'zux abbruch'); b.title = 'Abbrechen'; b.setAttribute('aria-label', 'Abbrechen'); return b; };
 
   function zeichnePanel(p) {
-    const griff = el('button', { class: 'griff', type: 'button', 'aria-label': 'Bedienfeld auf- oder zuklappen' });
-    griff.addEventListener('click', () => p.classList.toggle('zu'));
-    p.append(griff, el('div', { class: 'leiste zeile planmodus' }, el('b', {}, Z.ziel.titel), abbruch(ende)));
-    if (Z.form) return p.append(Z.form);
     const n = Z.punkte.length;
-    p.append(el('p', { class: 'leer' }, n < 3
-      ? `Tippe die Ecken nacheinander auf der Karte an (${n} von mindestens 3).`
-      : `${n} Ecken, ${hektar(Z.punkte).toLocaleString('de-DE', { maximumFractionDigits: 2 })} ha. Ecken lassen sich ziehen.`));
-    const zurueck = knopf('Letzte Ecke zurück', () => { Z.punkte.pop(); neuZeichnen(); });
+    const ha = n > 2 ? ` · ${hektar(Z.punkte).toLocaleString('de-DE', { maximumFractionDigits: 1 })} ha` : '';
+    if (Z.form) {
+      kartenhinweis(null);
+      return p.append(el('div', { class: 'leiste zeile planmodus' }, el('b', {}, Z.ziel.titel), abbruch(ende)), Z.form);
+    }
+    kartenhinweis(n ? `${Z.ziel.titel}: ${n} ${n === 1 ? 'Ecke' : 'Ecken'}${ha}` : `${Z.ziel.titel}: Ecken antippen`);
+    const zurueck = knopf('↶ Zurück', () => { Z.punkte.pop(); neuZeichnen(); });
     const weiter = knopf('Weiter', () => {
       Z.form = Z.ziel.formular(Z.punkte, ende, () => { Z.form = null; neuZeichnen(); });
       neuZeichnen();
     }, 'pri');
     zurueck.disabled = !n; weiter.disabled = n < 3;
-    p.append(el('div', { class: 'acts zwei' }, zurueck, weiter));
+    p.append(el('div', { class: 'zleiste' }, abbruch(ende), zurueck, weiter));
   }
 
   return { starte, ende, punkt, aktiv: () => !!Z, zeichneKarte, zeichnePanel };

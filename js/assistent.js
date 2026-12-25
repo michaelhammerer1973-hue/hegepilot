@@ -13,14 +13,18 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
     b.addEventListener('click', fn);
     return b;
   };
-  const gezeichnet = () => S.boegen.some(b => (b.geometrie?.features || []).length);
+  // Jeder Bogen braucht eine Grenze (auch für die Prüfung eines wiederholten Probeabos)
+  const gezeichnet = () => S.boegen.length > 0 && S.boegen.every(b => (b.geometrie?.features || []).length);
+  const startSchluessel = r => 'hegewerk.start.' + r.id;
+  const gewaehlt = r => { try { return !!localStorage.getItem(startSchluessel(r)); } catch { return true; } };
+  const merke = r => { try { localStorage.setItem(startSchluessel(r), '1'); } catch { /* egal */ } };
 
   const SCHRITTE = [
     { titel: 'Revier abstecken', fertig: gezeichnet,
-      text: 'Zeichne die Grenze deines Reviers oder lade eine KML-Datei. Es kann ein Gesamtrevier bleiben, oder du legst mehrere Revierbögen an.',
+      text: 'Zeichne die Grenze deines Reviers oder lade eine KML-Datei. Aufteilen in Revierbögen kannst du, musst du aber nicht.',
       tun: () => [knopf('Grenze zeichnen oder laden', () => { klein = true; zeichne(); verwaltung.oeffnen('boegen'); }, 'pri')] },
     { titel: 'Jagdeinrichtungen', fertig: () => false,
-      text: 'Setze Hochsitze, Kanzeln, Leitern, Fütterungen und Kirrungen auf die Karte: Stelle antippen, Art wählen, speichern.',
+      text: 'Setze Hochsitze, Kanzeln, Leitern, Fütterungen und Kirrungen: Art antippen, auf die Karte tippen, Namen eingeben.',
       tun: () => [knopf('Auf der Karte setzen', async () => { klein = true; await wechsleAnsicht('jagd'); jagd.anlegen(); zeichne(); }, 'pri')] },
     { titel: 'Flächen', fertig: () => S.feldstuecke.length > 0,
       text: 'Wiesen für die Kitzsuche: den iBALIS-Export eines Landwirts importieren (nur Bayern) oder die Flächen selbst einzeichnen. Das geht auch später.',
@@ -39,13 +43,29 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
   }
 
   async function hilfe(r) {
-    const nr = await eingabe('Gemeinsam einrichten per Teams, einmalig 49 €. Dein Name, deine E-Mail und die Telefonnummer (freiwillig) gehen an den Betreiber.', '', 'Anfragen');
-    if (nr === null) return;
+    const nr = await eingabe('Gemeinsam einrichten per Teams\n49 € einmalig', '', 'Anfragen',
+      { typ: 'tel', beschriftung: 'Telefon (freiwillig)', zusatz: 'Name und E-Mail werden mitgeschickt.' });
+    if (nr === null) return false;
     try {
       await api.aufrufen('einrichtung_anfragen_stellen', { p_revier: r.id, p_telefon: nr });
       api.funktion('push', { aktion: 'betreiber' }).catch(() => {});
       await hinweis('Danke! Wir melden uns bei dir, um einen Termin auszumachen.');
-    } catch (e) { await hinweis(e.message); }
+      return true;
+    } catch (e) { await hinweis(e.message); return false; }
+  }
+
+  // Vor Schritt 1: selbst oder gemeinsam
+  function startKarte(r) {
+    knoten.className = 'start';
+    const weg = (klasse, titel, zeilen, fn) => {
+      const b = knopf('', fn, klasse);
+      b.append(el('b', {}, titel), ...zeilen);
+      return b;
+    };
+    knoten.replaceChildren(el('h2', {}, 'Wie möchtest du starten?'),
+      weg('pri wegwahl', 'Selbst einrichten', [el('small', {}, '4 kurze Schritte, kostenlos')], () => { merke(r); zeichne(); }),
+      weg('wegwahl gemeinsam', 'Gemeinsam einrichten', [el('small', {}, 'Wir machen es zusammen per Teams'), el('small', {}, el('em', {}, '49 €'), ' einmalig')],
+        async () => { if (await hilfe(r)) { merke(r); zeichne(); } }));
   }
 
   function zeichne() {
@@ -54,8 +74,9 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
     knoten.hidden = !nr;
     if (!nr) return;
     const s = SCHRITTE[nr - 1];
-    // Beim Zeichnen auf der Karte ganz aus dem Weg
-    if (zeichner.aktiv()) { knoten.hidden = true; return; }
+    // Beim Zeichnen und Setzen auf der Karte ganz aus dem Weg
+    if (zeichner.aktiv() || document.body.classList.contains('setzt')) { knoten.hidden = true; return; }
+    if (nr === 1 && !gewaehlt(r) && !gezeichnet()) return startKarte(r);
     if (klein) {
       knoten.className = 'klein';
       return knoten.replaceChildren(knopf(`Einrichtung ${nr}/4${s.fertig() ? ' ✓' : ''} ▸`, () => { klein = false; zeichne(); }, 'pri klein'));
@@ -68,9 +89,17 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
       el('p', {}, s.text),
       el('div', { class: 'acts' }, ...s.tun()),
       el('div', { class: 'acts' }, ...(nr > 1 ? [knopf('‹ Zurück', () => gehe(r, nr - 1))] : []),
-        knopf(nr < 4 ? 'Weiter ›' : 'Fertig', () => gehe(r, nr + 1))),
-      knopf('Lieber gemeinsam einrichten? 49 €', () => hilfe(r), 'textknopf'));
+        knopf(nr < 4 ? 'Weiter ›' : 'Fertig', () => (nr === 1 && !gezeichnet()
+          ? hinweis(S.boegen.length > 1 ? 'Bitte zuerst für jeden Revierbogen die Grenze einzeichnen.' : 'Bitte zuerst die Reviergrenze einzeichnen.')
+          : gehe(r, nr + 1)))),
+      knopf('Lieber gemeinsam? 49 € per Teams', () => hilfe(r), 'textknopf'));
   }
 
-  return { zeichne };
+  // Für die Knopfzeile beim Setzen: weiter zum nächsten Schritt, wenn der Assistent gerade dort steht
+  function weiterAus(nr) {
+    const r = revier();
+    return r && r.einrichtung_schritt === nr ? () => gehe(r, nr + 1) : null;
+  }
+
+  return { zeichne, weiterAus };
 }
