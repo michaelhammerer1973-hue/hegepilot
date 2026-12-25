@@ -19,7 +19,7 @@ export const ortLink = o => `https://www.google.com/maps/search/?api=1&query=${o
 
 export function erzeugeKitz(c) {
   const { S, el } = c;
-  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null, unterwegs: new Set(), ladeNr: 0, setzTreff: null };
+  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null, unterwegs: new Set(), ladeNr: 0, setzTreff: null, marker: new Map() };
   const teams = erzeugeTeams(c);
   const warte = erzeugeWarteschlange({ speicher: localStorage, benutzer: () => api.meineId(), senden });
 
@@ -262,7 +262,8 @@ export function erzeugeKitz(c) {
       const icon = tropfenIcon(L, 'kitz', o.freigelassen_am ? GRUEN : ROT);
       const titel = `Kitzbox ${kitzboxNr(f, o)}`;
       const unten = window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20;
-      L.marker([o.lat, o.lng], { icon, title: titel })
+      K.marker.set(o.id, L.marker([o.lat, o.lng], { icon, title: titel }))
+      K.marker.get(o.id)
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, titel), el('span', {}, `${o.name}, ${uhr(o.erstellt_am)} Uhr`), el('div', { class: 'acts' }, ...ortLinks(f, o))),
           { minWidth: 190, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, unten] })
         // Das untere Fenster einklappen, damit es das Kitzbox-Fenster nicht verdeckt (ohne neu zu zeichnen)
@@ -377,6 +378,7 @@ export function erzeugeKitz(c) {
       if (darfPlanen() && S.feldstuecke.length) planen(unten);
       else if (istPlaner() && S.datum < c.heute()) unten.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
       if (K.modus) return;
+      if (!K.setzOrt) boxenTabelle(unten);
       // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
       if (!K.setzOrt) unten.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));
       meldungen(unten);
@@ -388,6 +390,30 @@ export function erzeugeKitz(c) {
         unten.append(d);
       }
     }
+  }
+
+  // Alle Kitzboxen des Mähtags: rot = Kitz noch in der Box, grün = freigelassen. Antippen zeigt sie auf der Karte.
+  function boxenTabelle(p) {
+    const liste = S.feldstuecke.filter(imBogen).flatMap(f => orteAuf(f).map(o => ({ f, o, nr: kitzboxNr(f, o) })))
+      .sort((a, b) => a.o.erstellt_am.localeCompare(b.o.erstellt_am) || a.o.id - b.o.id);
+    if (!liste.length) return;
+    const offen = liste.filter(x => !x.o.freigelassen_am).length;
+    const zeilen = liste.map(({ f, o, nr }) => {
+      const frei = !!o.freigelassen_am, lange = !frei && Date.now() - new Date(o.erstellt_am) > 5 * 3600000;
+      const b = el('button', { class: 'boxzeile' + (lange ? ' lange' : ''), type: 'button' },
+        el('i', { class: 'boxpunkt', style: `background:${frei ? GRUEN : ROT}` }),
+        el('b', {}, `Box ${nr}`), el('span', {}, `Fs. ${f.nummer} ${f.name}`),
+        el('small', {}, o.wartet ? '⏳ wartet' : frei ? `frei ${uhr(o.freigelassen_am)}` : `${lange ? 'über 5 h · ' : ''}seit ${uhr(o.erstellt_am)}`));
+      b.addEventListener('click', () => {
+        K.zu = true; c.neuZeichnen();
+        const m = K.marker.get(o.id);
+        if (!m) return;
+        c.karte().setView(m.getLatLng(), Math.max(c.karte().getZoom(), 16));
+        m.openPopup();
+      });
+      return b;
+    });
+    p.append(el('div', { class: 'boxliste' }, el('b', {}, offen ? `Kitzboxen · ${offen} noch belegt` : 'Kitzboxen · alle freigelassen'), ...zeilen));
   }
 
   // Tage, an denen Landwirte Flächen gemeldet haben, die noch kein Team haben: antippen wechselt den Mähtag
@@ -586,6 +612,6 @@ export function erzeugeKitz(c) {
   }
 
   // Aufruf über den Einladungslink: Anmeldung sofort sichtbar
-  const oeffne = () => { K.sel = null; K.zu = false; K.reiter = 'teams'; };
+  const oeffne = (bereich = 'teams') => { K.sel = null; K.zu = false; K.reiter = bereich; };
   return { oeffne, reiter, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = K.landwirt = null; K.reiter = null; } };
 }

@@ -18,10 +18,10 @@ export function symbol(pfad) {
   return svg;
 }
 
-// Link aus der WhatsApp-Einladung: #einsatz=JJJJ-MM-TT&bogen=Nr
+// Link aus der WhatsApp-Einladung: #einsatz=JJJJ-MM-TT&bogen=Nr; #boxen=… aus der Kitzbox-Warnung
 export function einsatzAusLink(hash = location.hash) {
-  const m = /^#einsatz=(\d{4}-\d{2}-\d{2})(?:&bogen=(\d+))?$/.exec(hash);
-  return m ? { datum: m[1], bogen: m[2] ? Number(m[2]) : null } : null;
+  const m = /^#(einsatz|boxen)=(\d{4}-\d{2}-\d{2})(?:&bogen=(\d+))?$/.exec(hash);
+  return m ? { datum: m[2], bogen: m[3] ? Number(m[3]) : null, ...(m[1] === 'boxen' && { boxen: true }) } : null;
 }
 
 export function erzeugeTeams(c) {

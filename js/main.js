@@ -709,7 +709,7 @@ async function start() {
     if (einsatz.bogen && einsatz.bogen !== jetzigerBogen() && meineBogenIds().includes(einsatz.bogen)) {
       await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: einsatz.bogen }).then(ladeRevier).catch(e => zeigeHinweis(e.message));
     }
-    S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne();
+    S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne(einsatz.boxen ? 'mahd' : 'teams');
   }
   zeichneAlles();
   if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); jagd.aktivieren(); } else await Promise.all([ansichtLaden(), ladeEinsaetze()]);

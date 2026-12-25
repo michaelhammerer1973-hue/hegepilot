@@ -20,7 +20,7 @@ const BEREICHE = [
     ['Landwirt', 'Über die Suche wählen: seine Flächen werden pink, ein Tipp plant sie ein.'],
     ['Team-Anmeldung', 'Je Mähtag unter „Teams“ das Team antippen und „Bin am Start!“ anhaken. Der Planer legt Uhrzeit und Treffpunkt fest und lädt per WhatsApp ein. Die Nadel „T“ auf der Karte antippen: Uhrzeit, wer dabei ist und Navigieren.'],
     ['Suche', 'Team übernimmt, „abgesucht“ (schraffiert) oder Kitzfund (rotes K).'],
-    ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, das Zeichen wird grün.'],
+    ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, das Zeichen wird grün. Unter „Mahd“ stehen alle Boxen des Tages; ist eine nach 5 Stunden noch belegt, bekommen die Planer eine Benachrichtigung.'],
     ['Dank', 'Ab dem 1. Juli: wie viele Kitze in deinem Revierbogen gerettet wurden. „Gelesen“ blendet die Meldung aus.'],
     ['Landwirt benachrichtigen', 'Nachricht und Flächenkarte: am Handy unter „Nachrichten“, sonst unter der Karte.'],
     ['Drohne', 'Symbol mit dem Pfeil oben rechts auf der Karte: Flächen als KML-Dateien (Admin Revierbogen).'],

@@ -726,3 +726,11 @@ dialog.aufgabe .meldung[hidden]{display:none}
 :is(#_,.btn):is(.zux,.speichern,.aendern,.loeschen,.symbol,.stift,.klein.icon):focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
 :is(#_,.btn):is(.stift,.klein.icon){font-size:0}
 :is(#_,.btn):is(.stift,.klein.icon)::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.500l4 4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.500l4 4'/%3E%3C/svg%3E") center/contain no-repeat}
+/* Kitzboxen des Tages unter „Mahd“ */
+.boxliste{display:grid;gap:4px;margin:10px 0}
+.boxzeile{display:grid;grid-template-columns:14px auto 1fr auto;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:15px system-ui,sans-serif;text-align:left;cursor:pointer}
+.boxzeile span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boxzeile small{color:var(--muted);white-space:nowrap;font-size:13px}
+.boxzeile.lange{border-color:var(--kitz);border-width:2px}
+.boxzeile.lange small{color:light-dark(#b02020,#ff8787);font-weight:700}
+.boxpunkt{width:14px;height:14px;border-radius:50%}
