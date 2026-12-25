@@ -15,7 +15,7 @@ const BEREICHE = [
   ]],
   ['kitz', 'Kitzsuche', [
     ['(P)', 'Hinter dem Namen: Drohnenpilot.'],
-    ['Drei Bereiche', 'Unten „Mahd“ (einplanen, Landwirt suchen, Übersicht), „Teams“ (anmelden, Uhrzeit, Einladen) und „Flächen“ (sperren, lösen, übertragen, einzeichnen; Planer und Admins).'],
+    ['Drei Bereiche', 'Unten „Mahd“ (einplanen, Landwirt suchen, Übersicht), „Teams“ (anmelden, Uhrzeit, Einladen) und „Flächen“ (sperren, lösen, übertragen, einzeichnen; Planer und Admins). Helfer dürfen unter „Mahd“ und „Teams“ dasselbe wie Planer.'],
     ['Mähtag', 'Oben das Datum wählen, dann die Fläche antippen und einplanen.'],
     ['Landwirt', 'Über die Suche wählen: seine Flächen werden pink, ein Tipp plant sie ein.'],
     ['Team-Anmeldung', 'Je Mähtag unter „Teams“ das Team antippen und „Bin am Start!“ anhaken. Der Planer legt Uhrzeit und Treffpunkt fest und lädt per WhatsApp ein. Die Nadel „T“ auf der Karte antippen: Uhrzeit, wer dabei ist und Navigieren.'],

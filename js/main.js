@@ -84,7 +84,9 @@ const meineRolle = bereich => {
   const gewaehlt = aktiverBogen();
   const r = S.rollen.filter(x => x.revier_id === S.revierId && x.bereich === bereich)
     .sort((a, b) => (b.bogen_id === gewaehlt) - (a.bogen_id === gewaehlt) || a.bogen_id - b.bogen_id)[0];
-  return r && r.rolle === 'bogenadmin' ? { ...r, rolle: 'planer', bogenadmin: true } : r;
+  if (r && r.rolle === 'bogenadmin') return { ...r, rolle: 'planer', bogenadmin: true };
+  // Helfer der Kitzsuche dürfen dort alles wie ein Planer, nur keine Flächen verwalten (Auftraggeber)
+  return r && bereich === 'kitz' && r.rolle === 'team' ? { ...r, rolle: 'planer', helfer: true } : r;
 };
 const bogenAdminVon = () => (S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin' && r.bogen_id === jetzigerBogen()) ? jetzigerBogen() : null);
 const adminZeile = () => S.admins.find(a => a.revier_id === S.revierId);
@@ -157,7 +159,7 @@ function rollenText() {
   if (adminModus()) t.push('Revieradmin (alle Rechte im Revier)');
   else if (adminZeile()) t.push('Revieradmin (ausgeschaltet)');
   const k = meineRolle('kitz'), j = meineRolle('jagd');
-  if (k) t.push('Kitzsuche: ' + (k.rolle === 'team' ? (k.team_id ? teamName(k.team_id) : 'Team-Mitglied ' + bogenName(k.bogen_id)) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
+  if (k) t.push('Kitzsuche: ' + (k.helfer ? (k.team_id ? teamName(k.team_id) : 'Team-Mitglied ' + bogenName(k.bogen_id)) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
   if (j) t.push('Jagd: ' + (j.bogenadmin ? 'Admin ' : j.rolle === 'planer' ? 'Planer ' : 'Jäger ') + bogenName(j.bogen_id));
   return t;
 }

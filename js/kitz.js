@@ -59,7 +59,7 @@ export function erzeugeKitz(c) {
   const istPlaner = () => admin() || (rolle() && rolle().rolle === 'planer');
   const darfPlanen = () => admin() || (istPlaner() && S.datum >= c.heute());
   const darfTeams = f => admin() || (rolle() && rolle().rolle === 'planer' && rolle().bogen_id === f.bogen_id);
-  const istHelfer = f => !admin() && !!rolle() && rolle().rolle === 'team' && rolle().bogen_id === f.bogen_id;
+  const istHelfer = f => !admin() && !!rolle() && !!rolle().helfer && rolle().bogen_id === f.bogen_id;
   // Das Team gilt je Mähtag nach der Anmeldung; ohne SQL-Skript 22 noch das fest zugeordnete
   const meinTeam = f => (!istHelfer(f) ? null : teams.vorhanden() ? teams.meinTeam(f.bogen_id) : rolle().team_id);
 
@@ -296,10 +296,10 @@ export function erzeugeKitz(c) {
   };
 
   /* ---------- Die drei Bereiche des Fensters ---------- */
-  const darfFlaechen = () => istPlaner() || c.flaechen.darf();
+  const darfFlaechen = () => (istPlaner() && !(rolle() && rolle().helfer && !admin())) || c.flaechen.darf();
   const reiter = () => {
     let k = K.reiter;
-    if (!k) k = !S.feldstuecke.length && c.flaechen.darf() ? 'flaechen' : !admin() && rolle() && rolle().rolle === 'team' ? 'teams' : 'mahd';
+    if (!k) k = !S.feldstuecke.length && c.flaechen.darf() ? 'flaechen' : !admin() && rolle() && rolle().helfer ? 'teams' : 'mahd';
     return k === 'flaechen' && !darfFlaechen() ? 'mahd' : k;
   };
   // Antippen zeigt immer die Übersicht des Bereichs, auch wenn gerade eine Fläche gewählt ist
@@ -319,11 +319,10 @@ export function erzeugeKitz(c) {
   }
 
   function zeichnePanel(p) {
-    const griff = el('button', { class: 'griff', type: 'button', 'aria-label': 'Bedienfeld auf- oder zuklappen' });
-    griff.addEventListener('click', () => { K.zu = !K.zu; K.setzTreff = null; c.neuZeichnen(); });
+    // Kein Balken zum Öffnen: ein Reiter öffnet den Bereich, ein Tipp auf die Karte schließt ihn
     p.classList.toggle('zu', K.zu);
     p.classList.toggle('feld', S.feldstuecke.some(x => x.id === K.sel));
-    p.append(griff, reiterLeiste());
+    p.append(reiterLeiste());
     const tab = reiter();
     // Gelber Kartenrand: der nächste Tipp setzt den Treffpunkt
     document.querySelector('.kartenbox').classList.toggle('setzen', !!K.setzTreff);
@@ -331,21 +330,17 @@ export function erzeugeKitz(c) {
     const geplant = S.feldstuecke.filter(f => K.plan.has(f.id));
     const ohneTeam = geplant.filter(f => !K.plan.get(f.id).team_id).length;
     // Der Planungsmodus steht in der Leiste, die auch am Handy bei zugeklapptem Fenster sichtbar bleibt
-    const leiste = el('div', { class: 'leiste zeile' + (K.modus || K.setzOrt ? ' planmodus' : '') }, el('b', {}, K.setzOrt
-      ? 'Tippe auf die Karte, wo die Kitzbox liegt'
-      : K.modus
-      ? 'Planungsmodus: Fläche antippen plant sie ein oder aus'
-      : geplant.length
+    const leiste = el('div', { class: 'leiste zeile' + (K.modus || K.setzOrt ? ' planmodus' : '') });
+    const hinweisText = K.setzOrt ? 'Tippe auf die Karte, wo die Kitzbox liegt'
+      : K.modus ? 'Planungsmodus: Fläche antippen plant sie ein oder aus'
+      : tab !== 'teams' ? '' : geplant.length
         ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
-        : 'Noch keine Fläche geplant'));
+        : 'Noch keine Fläche geplant';
+    if (hinweisText) leiste.append(el('b', {}, hinweisText));
     if (K.setzOrt) {
       const zu = knopf('✕', () => { K.setzOrt = null; K.zu = false; c.neuZeichnen(); }, 'zux abbruch');
       zu.title = 'Abbrechen'; zu.setAttribute('aria-label', 'Abbrechen');
       leiste.append(zu);
-    }
-    // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
-    if (!K.modus && !K.setzOrt && tab === 'mahd') {
-      leiste.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));
     }
     const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
     if (markiert) {
@@ -356,7 +351,7 @@ export function erzeugeKitz(c) {
     // In der Leiste, damit der Hinweis auch bei zugeklapptem Fenster zu sehen ist
     const offen = warte.offen().length;
     if (offen) leiste.append(el('p', { class: 'wartet', role: 'status' }, `⏳ ${offen} Markierung${offen > 1 ? 'en warten' : ' wartet'} auf Übertragung`));
-    p.append(leiste);
+    if (leiste.children.length) p.append(leiste);
     const abgelehnt = warte.fehler();
     if (abgelehnt.length) p.append(el('div', { class: 'meldung', role: 'alert' }, el('b', {}, 'Nicht übertragen:'), ...abgelehnt.map(x => el('div', {}, x.text)),
       knopf('Verstanden', () => { warte.fehlerGelesen(); c.neuZeichnen(); }, 'klein')));
@@ -380,6 +375,8 @@ export function erzeugeKitz(c) {
       if (darfPlanen() && S.feldstuecke.length) planen(unten);
       else if (istPlaner() && S.datum < c.heute()) unten.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
       if (K.modus) return;
+      // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
+      if (!K.setzOrt) unten.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));
       meldungen(unten);
       const uebersicht = !K.setzOrt ? c.uebersicht() : null;
       if (uebersicht) {
@@ -462,10 +459,7 @@ export function erzeugeKitz(c) {
     if (plan && mt && plan.team_id !== mt && !plan.abgesucht_am) {
       p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => markieren(f, plan, 'uebernehmen', mt, 'übernehmen'), 'pri')));
     }
-    if (plan && istHelfer(f) && teams.vorhanden() && !mt && S.datum >= c.heute()) {
-      p.append(el('p', { class: 'meldung' }, 'Melde dich zuerst für diesen Tag bei einem Team an.'),
-        knopf('Zu den Teams', () => waehle('teams'), 'pri'));
-    } else if (plan && imBogen(f)) absuche(p, f, plan, kitze);
+    if (plan && imBogen(f)) absuche(p, f, plan, kitze);
     p.append(kopf, kurzinfo);
     if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
     if (darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1) p.append(alleKnoepfe(f.landwirt_id));

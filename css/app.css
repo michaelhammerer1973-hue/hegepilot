@@ -653,3 +653,9 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .einladen .btn.erledigt::after{content:"✓";position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;background:#2f9e44;color:#fff;border:2px solid var(--card);font:700 13px/20px system-ui,sans-serif;text-align:center}
 /* Kitzsuche: Mahd, Teams, Flächen */
 .reiter.kreiter{padding:0;margin:0 0 8px}
+.reiter.kreiter{position:sticky;top:0;z-index:2;background:var(--card);padding:10px 0 8px;margin:0}
+@media(max-width:880px){.blatt:not([data-jr]) .panel.zu{padding-bottom:2px}}
+
+@media(max-width:880px){.blatt:not([data-jr]) .panel.zu>.leiste:not(.planmodus){display:none}}
+/* Geschlossenes Fenster: kein Reiter ist markiert */
+@media(max-width:880px){.blatt:not([data-jr]) .panel.zu .reiter.kreiter .btn[aria-pressed=true]{background:var(--card);color:var(--ink);border-color:var(--line)}}
