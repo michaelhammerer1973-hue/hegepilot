@@ -136,7 +136,8 @@ async function zeichne() {
   inhalt.replaceChildren();
   if (link) inhalt.append(linkKasten(el, link));
   for (const r of reviere) {
-    const knopf = el('button', { class: 'btn', type: 'button' }, offen === r.id ? 'Abbrechen' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
+    const knopf = el('button', { class: offen === r.id ? 'btn zux' : 'btn', type: 'button' }, offen === r.id ? '✕' : r.admins ? 'Weiteren Revier-Admin einladen' : 'Revier-Admin einladen');
+    if (offen === r.id) knopf.setAttribute('aria-label', 'Abbrechen');
     knopf.addEventListener('click', () => { offen = offen === r.id ? null : r.id; zeichne(); });
     inhalt.append(el('div', { class: 'msg' }, el('b', {}, r.name),
       el('div', {}, r.admins ? `Admin: ${r.admins}` : 'Noch kein Admin'),

@@ -9,8 +9,9 @@ function bau(tag, klasse, text) {
   return e;
 }
 
-// wert() liefert das Ergebnis bei Bestätigung; bei ✕, Abbrechen oder Esc gilt "ohne"
-function fenster({ text, ja, nein, feld, wert, ohne, ohneX }) {
+// wert() liefert das Ergebnis bei Bestätigung; bei ✕ oder Esc gilt "ohne".
+// Unter dem Text: ✕ (abbrechen) links, die Aktion rechts – kein zweiter Knopf für dasselbe.
+function fenster({ text, ja, nein, feld, wert, ohne }) {
   return new Promise(fertig => {
     const d = bau('dialog', 'feedback frage');
     const form = bau('form');
@@ -19,20 +20,16 @@ function fenster({ text, ja, nein, feld, wert, ohne, ohneX }) {
       b.type = 'button'; b.addEventListener('click', fn);
       return b;
     };
-    const zu = knopf('✕', 'btn zux', () => d.close());
-    zu.setAttribute('aria-label', 'Schließen');
-    const kopf = bau('div', 'vkopf');
-    kopf.append(bau('p', 'fragetext', text), ...(ohneX ? [] : [zu]));
     // Speichern und Löschen auch hier als Diskette und Mülltonne
     const zeichen = ja === 'Speichern' ? ' speichern' : ja === 'Löschen' ? ' loeschen' : '';
     const ok = bau('button', 'btn ' + (HEIKEL.test(ja) ? 'gefahr' : 'pri') + zeichen, ja);
     if (zeichen) ok.title = ja;
     ok.type = 'submit';
     const reihe = bau('div', 'acts');
-    const ab = nein ? knopf(nein, 'btn', () => d.close()) : null;
-    if (ab) reihe.append(ab);
+    const ab = nein ? knopf('✕', 'btn zux', () => d.close()) : null;
+    if (ab) { ab.setAttribute('aria-label', nein); ab.title = nein; reihe.append(ab); }
     reihe.append(ok);
-    form.append(kopf, ...(feld ? [feld] : []), reihe);
+    form.append(bau('p', 'fragetext', text), ...(feld ? [feld] : []), reihe);
     form.addEventListener('submit', ev => { ev.preventDefault(); d.close('ja'); });
     d.append(form);
     d.addEventListener('close', () => { const antwort = d.returnValue === 'ja' ? wert() : ohne; d.remove(); fertig(antwort); });
@@ -43,8 +40,8 @@ function fenster({ text, ja, nein, feld, wert, ohne, ohneX }) {
 }
 
 export const frage = (text, ja = 'Ja', mehr = {}) => fenster({ text, ja, nein: 'Abbrechen', wert: () => true, ohne: false, ...mehr });
-// Hinweise haben nur „OK“: ein ✕ daneben hätte keine eigene Funktion
-export const hinweis = text => fenster({ text, ja: 'OK', wert: () => true, ohne: true, ohneX: true });
+// Hinweise haben nur „OK“
+export const hinweis = text => fenster({ text, ja: 'OK', wert: () => true, ohne: true });
 export function eingabe(text, vorgabe = '', ja = 'Speichern') {
   const feld = bau('input');
   feld.type = 'text'; feld.value = vorgabe; feld.maxLength = 500; feld.setAttribute('aria-label', text);

@@ -51,6 +51,7 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
   }
 
   const knopf = (text, fn, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', fn); return b; };
+  const abbruch = klick => { const b = knopf('✕', klick, 'zux abbruch'); b.title = 'Abbrechen'; b.setAttribute('aria-label', 'Abbrechen'); return b; };
   const feld = (text, ...kinder) => el('label', { class: 'feld' }, text, ...kinder);
 
   /* ---------- Formular (neu, Änderung beantragen, direkt ändern) ---------- */
@@ -71,7 +72,7 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
     if (art === 'antrag') form.append(el('p', { class: 'leer' }, 'Du kannst die Buchung nicht selbst ändern. Der Admin des Revierbogens prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
     form.append(feld('Art', artWahl), feld('Betrag in Euro', betrag), feld('Wofür', wofuer), feld('Gegenüber (freiwillig)', gegen), feld('Datum', datum));
     if (art === 'antrag') form.append(feld('Bemerkung für den Admin', bem), el('label', { class: 'chk' }, streichen, 'Buchung ganz streichen (zum Beispiel doppelt erfasst)'));
-    form.append(info, el('div', { class: 'acts' }, el('button', { class: 'btn pri' + (art === 'antrag' ? '' : ' speichern'), type: 'submit' }, art === 'antrag' ? 'Antrag senden' : 'Speichern'), knopf('Abbrechen', () => dialog.close())));
+    form.append(info, el('div', { class: 'acts' }, abbruch(() => dialog.close()), el('button', { class: 'btn pri' + (art === 'antrag' ? '' : ' speichern'), type: 'submit' }, art === 'antrag' ? 'Antrag senden' : 'Speichern')));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       const zahl = Math.round(parseFloat(betrag.value.replace(/\./g, '').replace(',', '.')) * 100) / 100;

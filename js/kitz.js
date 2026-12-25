@@ -314,7 +314,11 @@ export function erzeugeKitz(c) {
       : geplant.length
         ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
         : 'Noch keine Fläche geplant'));
-    if (K.setzOrt) leiste.append(knopf('Abbrechen', () => { K.setzOrt = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
+    if (K.setzOrt) {
+      const zu = knopf('✕', () => { K.setzOrt = null; K.zu = false; c.neuZeichnen(); }, 'zux abbruch');
+      zu.title = 'Abbrechen'; zu.setAttribute('aria-label', 'Abbrechen');
+      leiste.append(zu);
+    }
     // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
     if (!K.modus && !K.setzOrt) {
       leiste.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));

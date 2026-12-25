@@ -69,11 +69,12 @@ export function erzeugeZeichner({ el, karte, neuZeichnen }) {
     b.addEventListener('click', fn);
     return b;
   };
+  const abbruch = klick => { const b = knopf('✕', klick, 'zux abbruch'); b.title = 'Abbrechen'; b.setAttribute('aria-label', 'Abbrechen'); return b; };
 
   function zeichnePanel(p) {
     const griff = el('button', { class: 'griff', type: 'button', 'aria-label': 'Bedienfeld auf- oder zuklappen' });
     griff.addEventListener('click', () => p.classList.toggle('zu'));
-    p.append(griff, el('div', { class: 'leiste zeile planmodus' }, el('b', {}, Z.ziel.titel), knopf('Abbrechen', ende)));
+    p.append(griff, el('div', { class: 'leiste zeile planmodus' }, el('b', {}, Z.ziel.titel), abbruch(ende)));
     if (Z.form) return p.append(Z.form);
     const n = Z.punkte.length;
     p.append(el('p', { class: 'leer' }, n < 3

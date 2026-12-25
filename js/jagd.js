@@ -259,6 +259,8 @@ export function erzeugeJagd(c) {
     return s;
   };
   const knopf = (text, klick, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', klick); return b; };
+  // Abbrechen ist überall das ✕ (Auftraggeber), in Formularen links neben dem Speichern
+  const abbruch = klick => { const b = knopf('✕', klick, 'zux abbruch'); b.title = 'Abbrechen'; b.setAttribute('aria-label', 'Abbrechen'); return b; };
 
   // Beobachtung notieren: nur für den Benutzer selbst sichtbar
   function beobFormular(p) {
@@ -270,8 +272,8 @@ export function erzeugeJagd(c) {
     const form = el('form', { class: 'tool' }, el('h3', {}, `Beobachtung – ${einr ? einr.name : ''}`),
       el('p', { class: 'leer' }, 'Nur du kannst deine Beobachtungen sehen.'), text,
       el('div', { class: 'zeile' }, feld('Datum', datum), feld('Ansitz', ansitz)),
-      el('div', { class: 'zeile' }, el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern'),
-        knopf('Abbrechen', () => { J.formular = null; c.neuZeichnen(); })));
+      el('div', { class: 'zeile' }, abbruch(() => { J.formular = null; c.neuZeichnen(); }),
+        el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern')));
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       const t = text.value.trim(); if (!t) return;
@@ -319,8 +321,8 @@ export function erzeugeJagd(c) {
         el('label', { class: 'chk' }, el('input', { id: 'f-loeschen', type: 'checkbox' }), 'Meldung ganz streichen (zum Beispiel doppelt gemeldet)'));
     }
     form.append(el('div', { class: 'zeile' },
-      el('button', { class: 'btn pri' + (f.art === 'antrag' ? '' : ' speichern'), type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern'),
-      knopf('Abbrechen', () => { J.formular = null; c.neuZeichnen(); })));
+      abbruch(() => { J.formular = null; c.neuZeichnen(); }),
+      el('button', { class: 'btn pri' + (f.art === 'antrag' ? '' : ' speichern'), type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern')));
     form.addEventListener('submit', ev => { ev.preventDefault(); sendeFormular(); });
     p.append(form);
   }
@@ -498,7 +500,7 @@ export function erzeugeJagd(c) {
     if (J.platzieren) {
       p.append(el('div', { class: 'setzblock' },
         el('p', { class: 'setzhinweis', role: 'status' }, `Jetzt auf die Karte tippen: ${J.neuTyp} „${J.neuName.trim() || 'ohne Namen'}“ dort anlegen.`),
-        knopf('Abbrechen', () => { beende_setzen(); c.neuZeichnen(); }, 'klein')));
+        abbruch(() => { beende_setzen(); c.neuZeichnen(); })));
       return;
     }
 

@@ -70,7 +70,7 @@ export async function zeigeNachricht(n, ansehen) {
   const ziel = new URL(n.url || './', location.href).hash;
   const text = `${n.titel}\n\n${n.text}`;
   if (!ziel) return hinweis(text);
-  if (await frage(text, 'Ansehen', { nein: 'Schließen', ohneX: true })) ansehen(ziel);
+  if (await frage(text, 'Ansehen', { nein: 'Schließen' })) ansehen(ziel);
 }
 
 // Knopf „Benachrichtigen“ für Planer (mit Rückfrage, damit nichts versehentlich rausgeht)

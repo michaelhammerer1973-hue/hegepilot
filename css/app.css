@@ -574,10 +574,11 @@ dialog.arbeit{width:min(560px,calc(100vw - 24px))}
 .arbeit .namen{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
 /* Rückfragen und Hinweise */
 dialog.frage{width:min(92vw,420px)}
-dialog.frage .vkopf{display:flex;justify-content:space-between;align-items:flex-start}
 .frage .fragetext{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere;font-size:17px;line-height:1.45}
 .frage input{width:100%;box-sizing:border-box;min-height:44px;font:16px system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px}
-dialog.frage .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+dialog.frage .acts{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:18px}
+dialog.frage .acts .zux{margin-right:auto}
+dialog.frage .acts .btn{justify-content:center;min-width:56px;min-height:46px}
 /* Einheitliche Zeichen: Ändern = Stift, Löschen = rote Mülltonne (Speichern = Diskette, siehe oben). Der Text bleibt für Vorleser im Knopf. */
 .btn.aendern,.btn.loeschen{font-size:0;display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:44px;flex:none}
 .btn.loeschen{background:var(--kitz);border-color:var(--kitz);color:#fff}
@@ -637,3 +638,7 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .arbeit .einsatz.wischt{box-shadow:14px 0 0 #e03131;border-color:#e03131}
 .arbeit .einsatz>summary{padding-right:52px}
 .arbeit .einsatz>summary .stift{position:absolute;right:0;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;justify-content:center}
+/* Knöpfe nur mit Symbol: ohne Abstand zum unsichtbaren Text, sonst sitzt das Symbol nicht mittig */
+.btn.speichern,.btn.aendern,.btn.loeschen{gap:0;justify-content:center}
+/* ✕ zum Abbrechen steht links, die Aktion rechts daneben */
+.zeile>.btn.abbruch,.acts>.btn.abbruch{margin-right:auto;align-self:center}

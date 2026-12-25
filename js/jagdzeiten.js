@@ -28,6 +28,7 @@ const el = (tag, attrs = {}, ...kinder) => {
   return e;
 };
 const knopf = (text, klick, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', klick); return b; };
+const abbruch = klick => { const b = knopf('✕', klick, 'zux abbruch'); b.title = 'Abbrechen'; b.setAttribute('aria-label', 'Abbrechen'); return b; };
 
 const J = { eintraege: [], pruefungen: [], favoriten: STANDARD, geladen: false, suche: '', gruppe: '', meldung: '' };
 const heute = () => astro.datumText(new Date());
@@ -182,7 +183,7 @@ function formular(e, bereich, ort, pflege) {
     feld('hinweis', 'Hinweistext', e && e.hinweis, 'textarea'), feld('quelle', 'Quelle', (e && e.quelle) || quelle()),
     feld('gueltig_ab', 'gültig ab', heute(), 'date'), feld('gueltig_bis', 'gültig bis (leer = unbefristet)', e && e.gueltig_bis, 'date'),
     fehler,
-    el('div', { class: 'zeile' }, el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern'), knopf('Abbrechen', () => dlg.close()),
+    el('div', { class: 'zeile' }, abbruch(() => dlg.close()), el('button', { class: 'btn pri speichern', type: 'submit', title: 'Speichern' }, 'Speichern'),
       ...(e ? [knopf('Eintrag beenden', async () => { if (!await frage(`„${e.wildart}“ ab heute nicht mehr anzeigen?`, 'Entfernen')) return; dlg.close(); aendern(bereich, ort, pflege, () => api.aufrufen('jagdzeit_beenden', { p_id: e.id, p_revier: revier }), 'Eintrag beendet.'); }, 'gefahr')] : [])));
   form.addEventListener('submit', ev => {
     ev.preventDefault();
