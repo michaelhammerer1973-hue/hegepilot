@@ -697,14 +697,18 @@ function zeigeGesperrt() {
 
 // Erinnerung an den Betreiber: Rechnungen zu stellen oder Zahlungen überfällig
 async function betreiberErinnern() {
-  const [stellen, zahlungen] = await Promise.all(['rechnungen_offen', 'zahlungen_offen'].map(f => api.aufrufen(f).catch(() => [])));
+  const [stellen, zahlungen, anfragen, alle] = await Promise.all(['rechnungen_offen', 'zahlungen_offen', 'einrichtung_anfragen_liste', 'reviere_uebersicht'].map(f => api.aufrufen(f).catch(() => [])));
+  const proben = alle.filter(r => r.probe_verdacht_zu && !r.probe_geprueft_am && !r.kostenlos);
   const spaet = zahlungen.filter(z => z.faellig < heute()).length;
-  if (!stellen.length && !spaet) return;
-  const dlg = el('dialog', { class: 'feedback', 'aria-label': 'Abrechnung' });
+  if ((!stellen.length && !spaet && !anfragen.length && !proben.length) || document.querySelector('dialog.offenes')) return;
+  const dlg = el('dialog', { class: 'feedback offenes', 'aria-label': 'Offen' });
   dlg.addEventListener('close', () => dlg.remove());
   const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen' }, '✕');
   zu.addEventListener('click', () => dlg.close());
-  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, 'Abrechnung'), zu),
+  dlg.append(el('div', { class: 'vkopf' }, el('h3', {}, 'Offen'), zu),
+    // Bitten um Einrichtung erscheinen bei jedem Öffnen, bis sie in der Verwaltung erledigt sind
+    ...anfragen.map(a => el('p', {}, el('b', {}, 'Bitte um Einrichtung: '), `${a.revier} (${a.name})`)),
+    ...proben.map(r => el('p', {}, el('b', {}, 'Probeabo prüfen: '), `${r.name}, gleiches Gebiet wie ${r.probe_verdacht_zu}`)),
     ...(stellen.length ? [el('p', {}, `${stellen.length === 1 ? 'Eine Rechnung ist' : `${stellen.length} Rechnungen sind`} zu erstellen: ${[...new Set(stellen.map(r => r.revier))].join(', ')}.`)] : []),
     ...(spaet ? [el('p', {}, `${spaet === 1 ? 'Eine Zahlung ist' : `${spaet} Zahlungen sind`} überfällig.`)] : []),
     el('div', { class: 'acts' }, el('a', { class: 'btn pri', href: 'verwaltung.html' }, 'Zur Verwaltung')));
@@ -775,7 +779,11 @@ async function start() {
     await recht.probeHinweis({ id: S.revierId, name: (S.reviere.find(r => r.id === S.revierId) || {}).name || 'Revier' });
     await recht.kostenhinweis({ id: S.revierId, name: (S.reviere.find(r => r.id === S.revierId) || {}).name || 'Revier' }, S.abo, heute());
   }
-  if (S.benutzer.ist_betreiber) betreiberErinnern();
+  if (S.benutzer.ist_betreiber) {
+    betreiberErinnern();
+    // Die installierte App bleibt oft offen: beim Zurückkehren erneut nachsehen
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && api.eingeloggt() && !document.querySelector('dialog[open]')) betreiberErinnern(); });
+  }
   if (S.jagdGesperrt) zeigeGesperrt();
   else uvv.erinnern(() => oeffneAufgabe('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();
