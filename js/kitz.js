@@ -497,13 +497,13 @@ export function erzeugeKitz(c) {
     const landwirt = c.flaechen.darf(f) && S.landwirte.find(l => l.id === f.landwirt_id);
     const block = el('div', { class: 'tool knopfzeilen' });
     if (darfTeams(f)) {
-      if (f.gesperrt) block.append(knopf('Sperre aufheben', () => setzen(false), 'pri'), el('span'));
+      if (f.gesperrt) block.append(knopf('Sperre\naufheben', () => setzen(false), 'pri'), el('span'));
       else {
         const grund = el('textarea', { rows: 2, maxlength: 80, placeholder: 'z. B. Acker oder Mahd erst im Juli', 'aria-label': 'Grund der Sperre' });
-        block.append(knopf('Fläche sperren', () => setzen(true, grund.value)), grund);
+        block.append(knopf('Fläche\nsperren', () => setzen(true, grund.value)), grund);
       }
     }
-    if (landwirt) block.append(knopf('Fläche lösen', async () => {
+    if (landwirt) block.append(knopf('Fläche\nlösen', async () => {
       if (!await frage(`Fs. ${f.nummer} ${f.name} von ${landwirt.name} lösen? Die Fläche bleibt im Revier.`, 'Lösen')) return;
       aktion(async () => { await c.flaechen.zuordnen([f], null); K.meldung = 'Vom Bewirtschafter gelöst.'; });
     }), el('span', { class: 'leer' }, 'kein Bewirtschafter bekannt'));

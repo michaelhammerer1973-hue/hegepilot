@@ -27,8 +27,8 @@ export function erzeugeBericht(c) {
   }
 
   function nachricht(titel, handy, text) {
-    const link = el('a', { class: 'btn pri', target: '_blank', rel: 'noopener',
-      href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}` }, 'WhatsApp öffnen');
+    const link = el('a', { class: 'btn wazeichen', target: '_blank', rel: 'noopener',
+      href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}` }, 'WhatsApp');
     const kopieren = el('button', { class: 'btn', type: 'button' }, 'Text kopieren');
     kopieren.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(text); kopieren.textContent = 'Kopiert ✓'; }

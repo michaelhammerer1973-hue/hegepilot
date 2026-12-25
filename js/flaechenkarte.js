@@ -98,7 +98,7 @@ export async function karteZeigen(el, daten, dateiname) {
     const acts = el('div', { class: 'acts' });
     const info = el('p', { class: 'leer' });
     if (navigator.canShare && navigator.canShare({ files: [datei] })) {
-      const teilen = el('button', { class: 'btn pri', type: 'button' }, 'Bild an WhatsApp senden');
+      const teilen = el('button', { class: 'btn wazeichen', type: 'button', 'aria-label': 'Bild an WhatsApp senden' }, 'WhatsApp');
       teilen.addEventListener('click', async () => { try { await navigator.share({ files: [datei] }); } catch { /* abgebrochen */ } });
       acts.append(teilen);
       info.textContent = 'Im Teilen-Menü WhatsApp und den Landwirt wählen.';
