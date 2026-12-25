@@ -295,12 +295,36 @@ export function erzeugeKitz(c) {
     return b;
   };
 
+  /* ---------- Die drei Bereiche des Fensters ---------- */
+  const darfFlaechen = () => istPlaner() || c.flaechen.darf();
+  const reiter = () => {
+    let k = K.reiter;
+    if (!k) k = !S.feldstuecke.length && c.flaechen.darf() ? 'flaechen' : !admin() && rolle() && rolle().rolle === 'team' ? 'teams' : 'mahd';
+    return k === 'flaechen' && !darfFlaechen() ? 'mahd' : k;
+  };
+  // Antippen zeigt immer die Übersicht des Bereichs, auch wenn gerade eine Fläche gewählt ist
+  function waehle(k) {
+    K.reiter = k; K.sel = null; K.zu = false; K.modus = false; K.setzOrt = null; K.setzTreff = null; K.meldung = '';
+    if (k === 'flaechen') K.zeige = K.landwirt = null;   // hier soll ein Tipp nicht einplanen
+    c.neuZeichnen();
+  }
+  function reiterLeiste() {
+    const aktiv = reiter();
+    return el('div', { class: 'reiter kreiter', role: 'group', 'aria-label': 'Bereich' },
+      ...[['mahd', 'Mahd'], ['teams', 'Teams'], ['flaechen', 'Flächen']].filter(([k]) => k !== 'flaechen' || darfFlaechen()).map(([k, name]) => {
+        const b = knopf(name, () => waehle(k));
+        b.disabled = false; b.setAttribute('aria-pressed', String(k === aktiv));
+        return b;
+      }));
+  }
+
   function zeichnePanel(p) {
     const griff = el('button', { class: 'griff', type: 'button', 'aria-label': 'Bedienfeld auf- oder zuklappen' });
     griff.addEventListener('click', () => { K.zu = !K.zu; K.setzTreff = null; c.neuZeichnen(); });
     p.classList.toggle('zu', K.zu);
     p.classList.toggle('feld', S.feldstuecke.some(x => x.id === K.sel));
-    p.append(griff);
+    p.append(griff, reiterLeiste());
+    const tab = reiter();
     // Gelber Kartenrand: der nächste Tipp setzt den Treffpunkt
     document.querySelector('.kartenbox').classList.toggle('setzen', !!K.setzTreff);
 
@@ -320,7 +344,7 @@ export function erzeugeKitz(c) {
       leiste.append(zu);
     }
     // Handy: Tagesübersicht und Nachrichten sind eine eigene Seite, nicht ein zweites Fenster hinter diesem
-    if (!K.modus && !K.setzOrt) {
+    if (!K.modus && !K.setzOrt && tab === 'mahd') {
       leiste.append(knopf('Nachrichten', () => { document.body.classList.add('bericht'); document.querySelector('#rollbereich').scrollTop = 0; }, 'nurhandy'));
     }
     const markiert = K.zeige && S.landwirte.find(l => l.id === K.zeige);
@@ -336,33 +360,35 @@ export function erzeugeKitz(c) {
     const abgelehnt = warte.fehler();
     if (abgelehnt.length) p.append(el('div', { class: 'meldung', role: 'alert' }, el('b', {}, 'Nicht übertragen:'), ...abgelehnt.map(x => el('div', {}, x.text)),
       knopf('Verstanden', () => { warte.fehlerGelesen(); c.neuZeichnen(); }, 'klein')));
-    // Teams mit Anmeldung nur, solange keine Fläche gewählt ist: beim Rückmelden stören sie nicht
-    let fuesse = [];
-    if (!K.modus && !K.setzOrt && K.sel === null) {
-      if (teams.vorhanden() && (geplant.length || teams.hatAnmeldungen())) fuesse = teams.zeichne(p, { knopf, aktion, sichern, geplant, plan: K.plan, treffpunktWaehlen, setzTeam: K.setzTreff });
-      else if (!teams.vorhanden() && geplant.length) teamUebersicht(p);
-    }
     if (K.meldung) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
-
     const f = S.feldstuecke.find(x => x.id === K.sel);
-    K.mehrDa = false;
-    if (f) detail(p, f);
+    if (f) return tab === 'flaechen' ? verwalten(p, f) : detail(p, f);
 
-    // Ohne gewählte Fläche: dritter Bereich unter den Teams mit Planung, Einladung und Flächenpflege
-    const unten = f ? p : el('div', { class: 'planblock' });
-    if (!f) unten.append(...fuesse);
-    const uebersicht = !f && !K.modus && !K.setzOrt ? c.uebersicht() : null;
-    if (uebersicht) {
-      const d = el('details', { class: 'mehr' }, el('summary', {}, 'Tagesübersicht'), uebersicht);
-      d.open = !!K.uebersichtOffen;
-      d.addEventListener('toggle', () => { if (d.isConnected) K.uebersichtOffen = d.open; });
-      unten.append(d);
+    // Ohne gewählte Fläche: die Übersicht des Bereichs
+    const unten = el('div', { class: 'planblock' + (tab === 'flaechen' ? ' flaechentab' : '') });
+    p.append(unten);
+    if (tab === 'teams') {
+      if (K.modus || K.setzOrt) return;
+      let fuesse = [];
+      if (teams.vorhanden()) fuesse = teams.zeichne(unten, { knopf, aktion, sichern, geplant, plan: K.plan, treffpunktWaehlen, setzTeam: K.setzTreff });
+      else teamUebersicht(unten);
+      unten.append(...fuesse);
+      if (!unten.children.length) unten.append(el('p', { class: 'leer' }, 'Für dich ist hier kein Team eingerichtet.'));
+    } else if (tab === 'flaechen') {
+      if (S.feldstuecke.length) unten.append(el('p', { class: 'leer' }, 'Tippe auf eine Fläche, um sie zu sperren, zu lösen oder zu übertragen.'));
+    } else {
+      if (darfPlanen() && S.feldstuecke.length) planen(unten);
+      else if (istPlaner() && S.datum < c.heute()) unten.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
+      if (K.modus) return;
+      meldungen(unten);
+      const uebersicht = !K.setzOrt ? c.uebersicht() : null;
+      if (uebersicht) {
+        const d = el('details', { class: 'mehr' }, el('summary', {}, 'Tagesübersicht'), uebersicht);
+        d.open = !!K.uebersichtOffen;
+        d.addEventListener('toggle', () => { if (d.isConnected) K.uebersichtOffen = d.open; });
+        unten.append(d);
+      }
     }
-    if (!f && !K.modus) meldungen(unten);
-    if (f && K.mehrDa) { /* Planen steckt unter „Weitere Funktionen“ */ }
-    else if (darfPlanen() && S.feldstuecke.length) planen(unten);
-    else if (istPlaner() && S.datum < c.heute()) unten.append(el('p', { class: 'leer' }, 'Vergangene Mähtage lassen sich nicht mehr ändern.'));
-    if (!f) p.append(unten);
   }
 
   // Tage, an denen Landwirte Flächen gemeldet haben, die noch kein Team haben: antippen wechselt den Mähtag
@@ -438,31 +464,32 @@ export function erzeugeKitz(c) {
     }
     if (plan && istHelfer(f) && teams.vorhanden() && !mt && S.datum >= c.heute()) {
       p.append(el('p', { class: 'meldung' }, 'Melde dich zuerst für diesen Tag bei einem Team an.'),
-        knopf('Zu den Teams', () => { K.sel = null; K.zu = false; c.neuZeichnen(); }, 'pri'));
+        knopf('Zu den Teams', () => waehle('teams'), 'pri'));
     } else if (plan && imBogen(f)) absuche(p, f, plan, kitze);
     p.append(kopf, kurzinfo);
     if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
     if (darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1) p.append(alleKnoepfe(f.landwirt_id));
-    // Alles Weitere erst nach dem Aufklappen
-    if (istPlaner() || c.flaechen.darf(f) || (darfPlanen() && S.feldstuecke.length)) {
-      const mehr = el('details', { class: 'mehr' }, el('summary', {}, 'Weitere Funktionen'));
-      // Bleibt beim Neuzeichnen offen, solange dieselbe Fläche gewählt ist
-      mehr.open = K.mehrOffen === f.id;
-      mehr.addEventListener('toggle', () => { if (mehr.isConnected) K.mehrOffen = mehr.open ? f.id : null; });
-      if (darfTeams(f) || c.flaechen.darf(f)) sperre(mehr, f);
-      if (c.flaechen.darf(f)) {
-        const acts = el('div', { class: 'acts zwei' });
-        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f), 'aendern'));
-        // Entfernen nur bei selbst gezeichneten Flächen (iBALIS-Flächen gehören zum Betrieb und werden nur gelöst)
-        if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; }), 'loeschen'));
-        if (acts.children.length) mehr.append(acts);
-        const wechsel = c.flaechen.landwirtWahl(f.landwirt_id);
-        mehr.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
-          knopf('Fläche übertragen', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }))));
-      }
-      if (darfPlanen() && S.feldstuecke.length) planen(mehr, true);
-      p.append(mehr); K.mehrDa = true;
-    }
+  }
+
+  // Bereich „Flächen“: alles, was die Fläche selbst betrifft
+  function verwalten(p, f) {
+    const landwirt = S.landwirte.find(l => l.id === f.landwirt_id);
+    const zu = knopf('✕', () => { K.sel = null; c.neuZeichnen(); }, 'zux');
+    zu.setAttribute('aria-label', 'Fläche schließen');
+    p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
+      el('p', { class: 'status' + (f.gesperrt ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : '')), zu),
+      el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha`));
+    if (!darfTeams(f) && !c.flaechen.darf(f)) return p.append(el('p', { class: 'leer' }, 'Diese Fläche kannst du nicht ändern.'));
+    sperre(p, f);
+    if (!c.flaechen.darf(f)) return;
+    const acts = el('div', { class: 'acts zwei' });
+    if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f), 'aendern'));
+    // Entfernen nur bei selbst gezeichneten Flächen (iBALIS-Flächen gehören zum Betrieb und werden nur gelöst)
+    if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; }), 'loeschen'));
+    if (acts.children.length) p.append(acts);
+    const wechsel = c.flaechen.landwirtWahl(f.landwirt_id);
+    p.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
+      knopf('Fläche übertragen', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }))));
   }
 
   // Dauerhaft sperren (Acker, Programme mit Mahd erst nach Juni ...) und vom Bewirtschafter lösen
@@ -525,8 +552,7 @@ export function erzeugeKitz(c) {
     return el('div', { class: 'acts zwei' }, knopf('Alle einplanen', () => alle(true)), knopf('Alle herausnehmen', () => alle(false)));
   }
 
-  // nurSuche: bei einer gewählten Fläche stehen die Knöpfe „Alle …“ schon oben
-  function planen(p, nurSuche) {
+  function planen(p) {
     const tool = el('div', { class: 'tool' });
 
     const mitFlaechen = S.landwirte.filter(l => S.feldstuecke.some(f => f.landwirt_id === l.id));
@@ -554,13 +580,13 @@ export function erzeugeKitz(c) {
       if (gewaehlt) {
         const anzahl = S.feldstuecke.filter(f => f.landwirt_id === gewaehlt.id && !f.gesperrt).length;
         tool.append(el('p', { class: 'kurzinfo' }, `${gewaehlt.name} · ${anzahl} Fläche${anzahl === 1 ? '' : 'n'}`));
-        if (!nurSuche) tool.append(alleKnoepfe(gewaehlt.id));
+        tool.append(alleKnoepfe(gewaehlt.id));
       }
     }
     p.append(tool);
   }
 
   // Aufruf über den Einladungslink: Anmeldung sofort sichtbar
-  const oeffne = () => { K.sel = null; K.zu = false; };
-  return { oeffne, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = K.landwirt = null; } };
+  const oeffne = () => { K.sel = null; K.zu = false; K.reiter = 'teams'; };
+  return { oeffne, reiter, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = K.landwirt = null; K.reiter = null; } };
 }

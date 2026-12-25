@@ -348,13 +348,13 @@ function zeichnePanel() {
   const chef = adminModus() || bogenAdminVon();
   if (!S.boegen.length) p.append(el('p', { class: 'leer' }, 'Lege zuerst die Revierbögen an: Benutzer-Symbol oben rechts → Revier verwalten.'));
   else if (!S.feldstuecke.length) p.append(el('p', { class: 'leer' }, 'Noch keine Feldstücke. Sie kommen mit dem iBALIS-Import oder werden eingezeichnet.'));
-  if (chef && S.boegen.length) {
+  // Einzeichnen und iBALIS-Import stehen im Bereich „Flächen“, ohne gewählte Fläche
+  const ziel = p.querySelector(':scope > .flaechentab');
+  if (chef && S.boegen.length && ziel) {
     const neu = el('button', { class: 'btn', type: 'button' }, '✏ Fläche einzeichnen');
     neu.addEventListener('click', () => flaechen.neu());
-    // Ohne gewählte Fläche ganz unten im dritten Bereich, sonst unter „Weitere Funktionen“ der Fläche
-    const ziel = (S.feldstuecke.some(x => x.id === kitz.gewaehlt()) && p.querySelector(':scope > details.mehr')) || p.querySelector(':scope > .planblock') || p;
     ziel.append(el('div', { class: 'tool' }, neu), importFeld());
-  } else if (!chef && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts „Revieradmin“ einschalten.'));
+  } else if (!chef && ziel && adminZeile()) p.append(el('p', { class: 'leer' }, 'Flächen pflegen: oben rechts „Revieradmin“ einschalten.'));
 }
 
 // Das Import-Feld bleibt beim Neuzeichnen erhalten (gewählte Datei, Meldung)

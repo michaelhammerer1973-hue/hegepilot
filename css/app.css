@@ -171,7 +171,7 @@ span.slot.still{font-weight:600}
     transition:transform .2s;overscroll-behavior:contain}
   .blatt:not(.karte-sichtbar) .panel{transform:translateY(110%)}
   .blatt .panel.setz{max-height:none}
-  .blatt .panel.zu>:not(.griff):not(.leiste):not(.pflegekopf){display:none}
+  .blatt .panel.zu>:not(.griff):not(.leiste):not(.pflegekopf):not(.kreiter){display:none}
   .blatt .panel .griff{display:block;position:sticky;top:0;z-index:1;width:100%;min-height:26px;border:0;background:var(--card);cursor:pointer;padding:0}
   .blatt .panel .griff::after{content:"";display:block;width:48px;height:5px;border-radius:3px;background:var(--line);margin:10px auto}
   .blatt .kartenbox{border-radius:0;margin:0 -16px}
@@ -651,3 +651,5 @@ dialog.aufgabe .meldung[hidden]{display:none}
 /* Grünes Häkchen: schon eingeladen */
 .einladen .btn.erledigt{position:relative}
 .einladen .btn.erledigt::after{content:"✓";position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;background:#2f9e44;color:#fff;border:2px solid var(--card);font:700 13px/20px system-ui,sans-serif;text-align:center}
+/* Kitzsuche: Mahd, Teams, Flächen */
+.reiter.kreiter{padding:0;margin:0 0 8px}
