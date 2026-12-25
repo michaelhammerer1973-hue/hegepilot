@@ -245,6 +245,8 @@ export function erzeugeKitz(c) {
       if (K.unterwegs.has(`${S.datum}:${f.id}`)) return;   // wird gerade gespeichert
       // Markierter Landwirt: ein Tipp plant ein, erst der nächste öffnet das Menü
       if (K.zeige && f.landwirt_id === K.zeige && darfPlanen() && !f.gesperrt && !K.plan.has(f.id)) return sofortEinplanen(f);
+      // Tipp auf eine Fläche öffnet „Mahd“; nur wer gerade unter „Flächen“ arbeitet, bleibt dort
+      if (K.reiter !== 'flaechen' || (K.zu && window.matchMedia('(max-width:880px)').matches)) K.reiter = 'mahd';
       K.sel = f.id; K.meldung = ''; K.zu = false; c.neuZeichnen();
       // Handy: das untere Fenster verdeckt die Karte, daher die Fläche in den oberen Teil schieben
       if (window.matchMedia('(max-width:880px)').matches) {
@@ -476,14 +478,14 @@ export function erzeugeKitz(c) {
     if (!darfTeams(f) && !c.flaechen.darf(f)) return p.append(el('p', { class: 'leer' }, 'Diese Fläche kannst du nicht ändern.'));
     sperre(p, f);
     if (!c.flaechen.darf(f)) return;
+    const wechsel = c.flaechen.landwirtWahl(f.landwirt_id, true);
+    p.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
+      knopf('Speichern', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }), 'speichern')));
     const acts = el('div', { class: 'acts zwei' });
     if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f), 'aendern'));
     // Entfernen nur bei selbst gezeichneten Flächen (iBALIS-Flächen gehören zum Betrieb und werden nur gelöst)
     if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche entfernen', () => aktion(async () => { if (await c.flaechen.entfernen(f)) K.sel = null; }), 'loeschen'));
     if (acts.children.length) p.append(acts);
-    const wechsel = c.flaechen.landwirtWahl(f.landwirt_id);
-    p.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln'), wechsel.node,
-      knopf('Fläche übertragen', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }))));
   }
 
   // Dauerhaft sperren (Acker, Programme mit Mahd erst nach Juni ...) und vom Bewirtschafter lösen
@@ -492,17 +494,20 @@ export function erzeugeKitz(c) {
       await api.aufrufen('flaeche_sperren', { p_feldstueck: f.id, p_gesperrt: an, p_grund: grund || null });
       await c.ladeRevier();
     });
-    const grund = darfTeams(f) && !f.gesperrt ? el('input', { type: 'text', maxlength: 80, placeholder: 'z. B. Acker oder Mahd erst nach Juni' }) : null;
     const landwirt = c.flaechen.darf(f) && S.landwirte.find(l => l.id === f.landwirt_id);
-    const reihe = el('div', { class: 'acts' });
-    if (darfTeams(f)) reihe.append(f.gesperrt ? knopf('Sperre aufheben', () => setzen(false), 'pri') : knopf('Fläche sperren', () => setzen(true, grund.value)));
-    if (landwirt) reihe.append(knopf('Fläche lösen', async () => {
+    const block = el('div', { class: 'tool knopfzeilen' });
+    if (darfTeams(f)) {
+      if (f.gesperrt) block.append(knopf('Sperre aufheben', () => setzen(false), 'pri'), el('span'));
+      else {
+        const grund = el('input', { type: 'text', maxlength: 80, placeholder: 'Acker / Mahd erst nach Juni', 'aria-label': 'Grund der Sperre' });
+        block.append(knopf('Fläche sperren', () => setzen(true, grund.value)), grund);
+      }
+    }
+    if (landwirt) block.append(knopf('Fläche lösen', async () => {
       if (!await frage(`Fs. ${f.nummer} ${f.name} von ${landwirt.name} lösen? Die Fläche bleibt im Revier.`, 'Lösen')) return;
       aktion(async () => { await c.flaechen.zuordnen([f], null); K.meldung = 'Vom Bewirtschafter gelöst.'; });
-    }));
-    if (!reihe.children.length) return;
-    p.append(el('div', { class: 'tool' }, ...(grund ? [el('label', { class: 'feld' }, 'Dauerhaft für die Mahd sperren', grund)] : []), reihe,
-      ...(landwirt ? [el('span', { class: 'leer' }, 'Lösen: vom Bewirtschafter trennen.')] : [])));
+    }), el('span', { class: 'leer' }, '= vom Bewirtschafter trennen'));
+    if (block.children.length) p.append(block);
   }
 
   function absuche(p, f, plan, kitze) {

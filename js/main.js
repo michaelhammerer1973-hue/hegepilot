@@ -206,7 +206,6 @@ function zeichneKopf() {
   zeigeMenue(jagd.menueStand());
   // In der Jagd-Ansicht steht das Datum erst bei der Ansitzeinrichtung und über der Belegungstabelle
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
-  $('#datumlabel').textContent = 'Mähtag';
   $('#datum').value = S.datum;
 }
 
@@ -221,6 +220,7 @@ function zeigeMenue({ reiter, strecke, offen }) {
     if (an) $('#navtitel').textContent = k === 'strecke' ? 'Strecke' : t.textContent;
   }
   if (S.ansicht === 'jagd' && reiter === 'karte' && !S.fenster) $('#navtitel').textContent = 'Jagd';
+  $('#jagdgruppe').toggleAttribute('data-aktiv', S.ansicht === 'jagd' || !!S.fenster);
   zaehler($('#jagdgruppe'), offen); zaehler($('#navknopf'), offen);
 }
 // Runder Kreis mit Ziffer: hier wartet etwas auf eine Entscheidung
@@ -440,12 +440,13 @@ for (const t of document.querySelectorAll('.tab[data-ansicht]')) t.addEventListe
   if (S.ansicht !== 'jagd') await wechsleAnsicht('jagd'); else zeichneAlles();
   $('#aufgabe').scrollTop = 0;
 });
-// „Jagd“ zeigt sofort die Karte und klappt die Aufgaben darunter auf; nochmal antippen schließt das Menü
+// Erster Tipp auf „Jagd“ führt zur Jagdkarte; erst in der Jagd klappt ein weiterer Tipp die Unterpunkte auf
 $('#jagdgruppe').addEventListener('click', async () => {
-  const kannKarte = verfuegbareAnsichten().jagd;
-  if (kannKarte && S.ansicht === 'jagd' && !$('#jagdmenue').hidden) return navToggle(false);
-  jagdOffen(kannKarte || $('#jagdmenue').hidden);
-  if (kannKarte && S.ansicht !== 'jagd') { await wechsleAnsicht('jagd'); jagdOffen(true); }
+  if (verfuegbareAnsichten().jagd && S.ansicht !== 'jagd') {
+    navToggle(false); zeigeHinweis(''); S.fenster = null; jagd.waehle('karte');
+    return wechsleAnsicht('jagd');
+  }
+  jagdOffen($('#jagdmenue').hidden);
 });
 $('#aufgabezu').addEventListener('click', () => $('#aufgabe').close());
 $('#aufgabe').addEventListener('close', () => {
@@ -486,8 +487,6 @@ async function datumGeaendert(neu) {
   await ansichtLaden();
   zeichneAlles();
 }
-$('#tagzurueck').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, -1)));
-$('#tagvor').addEventListener('click', () => datumGeaendert(tagPlus(S.datum, 1)));
 $('#datum').addEventListener('change', ev => datumGeaendert(ev.target.value));
 
 // Burger-Menü (Ansichten)

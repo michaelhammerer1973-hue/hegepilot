@@ -70,10 +70,11 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
   }
 
   // Auswahl „neuer Landwirt“ für den Wechsel: wert() legt einen neuen Landwirt bei Bedarf an (null = lösen)
-  function landwirtWahl(ohne) {
+  function landwirtWahl(ohne, ohneLoesen) {
     const wahl = el('select', {}, el('option', { value: '' }, 'Bitte wählen …'));
     for (const l of S.landwirte) if (l.id !== ohne) wahl.append(el('option', { value: l.id }, l.name));
-    wahl.append(el('option', { value: 'neu' }, 'Neuer Landwirt …'), el('option', { value: 'keiner' }, 'keinem (Zuordnung lösen)'));
+    wahl.append(el('option', { value: 'neu' }, 'Neuer Landwirt …'));
+    if (!ohneLoesen) wahl.append(el('option', { value: 'keiner' }, 'keinem (Zuordnung lösen)'));
     const name = el('input', { type: 'text', maxlength: 60 }), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const neu = el('div', { class: 'setzblock' },
       el('label', { class: 'feld' }, 'Name des Landwirts', name), el('label', { class: 'feld' }, 'Handynummer (freiwillig)', handy));
