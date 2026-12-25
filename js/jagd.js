@@ -420,7 +420,7 @@ export function erzeugeJagd(c) {
         return b;
       };
       J.pflegeknoepfe.addTo(c.karte());
-      const ic = (zeichen, tipp, klick) => { const b = knopf(zeichen, klick, 'klein icon'); b.title = tipp; b.setAttribute('aria-label', tipp); return b; };
+      const ic = (zeichen, tipp, klick) => { const b = knopf(zeichen, klick, zeichen === '✎' ? 'klein icon stift' : 'klein icon'); b.title = tipp; b.setAttribute('aria-label', tipp); return b; };
       J.pflegeknoepfe.getContainer().append(el('div', { class: 'kpflege' },
         ic('✎', 'Einrichtungen bearbeiten oder löschen', () => { J.pflege = true; J.neu = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }),
         ic('＋', 'Neue Einrichtung anlegen', () => { J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); })));
@@ -677,7 +677,7 @@ export function erzeugeJagd(c) {
       if (!strecke && offen) tasten.append(el('span', { class: 'wartet', title: 'Änderung beantragt' }, '⏳'));
       else if (!strecke || admin) {
         const text = strecke ? 'Ändern' : 'Änderung beantragen';
-        const stift = knopf('✎', () => formularOeffnen(strecke ? 'aendern' : 'antrag', a), 'klein icon');
+        const stift = knopf('✎', () => formularOeffnen(strecke ? 'aendern' : 'antrag', a), 'klein icon stift');
         stift.setAttribute('aria-label', text); stift.title = text;
         tasten.append(stift);
       }

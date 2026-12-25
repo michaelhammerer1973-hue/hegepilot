@@ -6,9 +6,9 @@ const L = window.L;
 const MERKEN = 'hegepilot.karte';
 export const LAENDER = {
   BY: { name: 'Bayern', wms: 'https://geoservices.bayern.de/od/wms/dop/v1/dop20', ebene: 'by_dop20c', grenzen: [[47.2, 8.9], [50.6, 13.9]],
-    quelle: 'Bayerische Vermessungsverwaltung (CC BY 4.0)' },
+    quelle: 'Bayer. Vermessungsverw. (CC BY 4.0)' },
   BW: { name: 'Baden-Württemberg', wms: 'https://owsproxy.lgl-bw.de/owsproxy/ows/WMS_LGL-BW_ATKIS_DOP_20_C', ebene: 'IMAGES_DOP_20_RGB', grenzen: [[47.4, 7.2], [50.0, 10.7]],
-    quelle: 'LGL-BW, dl-de/by-2-0, www.lgl-bw.de' },
+    quelle: 'LGL, www.lgl-bw.de (dl-de/by-2.0)' },
 };
 let land = 'BY';
 const karten = [];   // damit ein Wechsel des Bundeslandes alle Karten neu zeichnet
@@ -25,7 +25,7 @@ const optionen = { version: '1.3.0', tileSize: 512, zoomOffset: -1, crossOrigin:
 function luftbild() {
   const eigen = LAENDER[land], neben = LAENDER[nachbar(land)];
   return L.layerGroup([
-    L.tileLayer.wms(eigen.wms, { ...optionen, layers: eigen.ebene, format: 'image/jpeg', zIndex: 1, attribution: 'Luftbild © ' + eigen.quelle }),
+    L.tileLayer.wms(eigen.wms, { ...optionen, layers: eigen.ebene, format: 'image/jpeg', zIndex: 1, attribution: '© ' + eigen.quelle }),
     L.tileLayer.wms(neben.wms, { ...optionen, layers: neben.ebene, format: 'image/png', transparent: true, zIndex: 2,
       bounds: L.latLngBounds(neben.grenzen), attribution: '© ' + neben.quelle }),
   ]);
@@ -42,6 +42,8 @@ const ZEICHEN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 
 export function kartenwahl(karte) {
   let ebene = null, aktiv = '';
+  // Quellennachweis ist Pflicht (CC BY, dl-de/by); der Hinweis auf Leaflet ist es nicht
+  if (karte.attributionControl) karte.attributionControl.setPrefix(false);
   const box = L.DomUtil.create('div', 'kwahl');
   const knopf = L.DomUtil.create('button', 'kwahl-knopf', box);
   const liste = L.DomUtil.create('div', 'kwahl-liste', box);

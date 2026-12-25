@@ -76,7 +76,7 @@ export function zeige(karte, revierId, ort) {
     control.onAdd = () => box;
     control.addTo(karte);
     box.parentNode.prepend(box);   // ganz oben links
-    karte.attributionControl.addAttribution(QUELLTEXT);
+    // Der Quellennachweis des Wetterdienstes steht im Fenster, das beim Antippen der Fahne aufgeht (Zeile unten bleibt kurz)
   }
   male();
   hole();
@@ -85,7 +85,6 @@ export function zeige(karte, revierId, ort) {
 export function weg() {
   if (!control) return;
   control.remove(); control = null; box = null;
-  karteJetzt.attributionControl.removeAttribution(QUELLTEXT);
 }
 
 function uebersicht() {

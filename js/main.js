@@ -636,7 +636,7 @@ $('#panel').addEventListener('click', ev => {
 new ResizeObserver(() => {
   const p = $('#panel');
   // darunter schwebt die Leiste Mahd/Teams/Flächen
-  if (p.classList.contains('zu')) document.documentElement.style.setProperty('--blatt', (p.offsetHeight ? p.offsetHeight + 92 : 84) + 'px');
+  if (p.classList.contains('zu')) document.documentElement.style.setProperty('--blatt', (p.offsetHeight ? p.offsetHeight + 102 : 94) + 'px');
 }).observe($('#panel'));
 new ResizeObserver(() => { if (karte) karte.invalidateSize(); }).observe($('#karte'));
 
