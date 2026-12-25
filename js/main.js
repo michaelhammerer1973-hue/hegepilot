@@ -576,6 +576,7 @@ $('#pushknopf').addEventListener('click', async () => {
   if (push.erstInstallieren()) return hinweis('Auf dem iPhone oder iPad zuerst die App installieren („App installieren“), dann hier einschalten.');
   try {
     const an = await push.an();
+    push.merkeEntscheidung(api.meineId());
     if (an) await push.ausschalten(); else await push.einschalten();
     await zeigePush();
     await hinweis(an ? 'Benachrichtigungen ausgeschaltet.' : 'Benachrichtigungen eingeschaltet.');

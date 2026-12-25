@@ -83,6 +83,10 @@ export const eingeloggt = () => !!session;
 export const meineId = () => session && session.user.id;
 export const meineEmail = () => session && session.user.email;
 
+// Supabase meldet falsche Adressen auf Englisch
+const MAILTEXT = 'Unzulässige E-Mail-Adresse.';
+const falscheMail = e => /e-?mail.*(invalid|validate|format)|(invalid|validate).*e-?mail/i.test(e.message);
+
 export async function anmelden(email, passwort) {
   try {
     const t = await call('POST', '/auth/v1/token?grant_type=password', { body: await mitPruefung({ email, password: passwort }), auth: false });
@@ -109,10 +113,11 @@ export async function registrieren(email, passwort, code) {
     if (e.offline) throw e;
     if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
     if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
+    if (falscheMail(e)) throw new ApiError(MAILTEXT, e.status);
     if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Ich habe schon ein Konto“ wählen.', e.status);
     if (/signups? not allowed|disabled/i.test(e.message)) throw new ApiError('Neue Konten sind derzeit abgeschaltet. Bitte sag deinem Admin Bescheid.', e.status);
     if (/password/i.test(e.message)) throw new ApiError('Das Passwort ist zu kurz oder zu einfach.', e.status);
-    throw e;
+    throw new ApiError('Das hat nicht geklappt. Bitte später noch einmal versuchen.', e.status);
   }
   if (!t || !t.access_token) return false;
   saveSession(fromToken(t));
@@ -138,6 +143,7 @@ export async function passwortAnfordern(email) {
     if (e.offline) throw e;
     if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
     if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
+    if (falscheMail(e)) throw new ApiError(MAILTEXT, e.status);
     throw new ApiError('Die E-Mail konnte nicht gesendet werden. Bitte sag deinem Admin Bescheid.', e.status);
   }
 }

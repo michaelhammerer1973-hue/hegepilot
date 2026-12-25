@@ -60,3 +60,10 @@ export function namenFelder(start = {}, nachText = 'Nachname') {
   const werte = () => ({ vorname: v.value.trim(), nachname: n.value.trim() });
   return { knoten: [lv, ln], werte, name: () => `${v.value.trim()} ${n.value.trim()}`.trim(), fehlt: () => !n.value.trim() };
 }
+
+// Die Prüfung des Browsers bei E-Mail-Feldern ebenfalls auf Deutsch
+if (typeof document !== 'undefined') document.addEventListener('invalid', ev => {
+  const f = ev.target;
+  if (f.type === 'email' && f.validity.typeMismatch) f.setCustomValidity('Unzulässige E-Mail-Adresse');
+}, true);
+if (typeof document !== 'undefined') document.addEventListener('input', ev => { if (ev.target.type === 'email') ev.target.setCustomValidity(''); }, true);

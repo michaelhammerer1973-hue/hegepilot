@@ -1,3 +1,4 @@
+import { hinweis } from './dialog.js';
 // Kartenhintergrund: Luftbild, Straßenkarte oder topografische Karte. Die Wahl merkt sich das Gerät.
 // An der Landesgrenze wird das Luftbild des Nachbarlandes darübergelegt (außerhalb seines Landes ist es durchsichtig),
 // damit es keine weißen Flächen gibt. Die Straßenkarte (basemap.de) gilt bundesweit.
@@ -82,4 +83,43 @@ export function kartenwahl(karte) {
   offen(false);
   waehle(localStorage.getItem(MERKEN));
   karten.push(() => waehle(localStorage.getItem(MERKEN), true));
+  standortanzeige(karte);
+}
+
+// Eigene Position als blauer Punkt mit Genauigkeitskreis. Sie bleibt auf dem Gerät und wird nirgends gespeichert.
+function standortanzeige(karte) {
+  if (!navigator.geolocation) return;
+  for (const [name, hoehe] of [['genauigkeit', 390], ['standort', 640]]) {
+    const ebene = karte.createPane(name);
+    ebene.style.zIndex = hoehe; ebene.style.pointerEvents = 'none';
+  }
+  let punkt = null, kreis = null, lauf = null, ort = null, hin = false, abgelehnt = false;
+  const zeigen = p => {
+    ort = [p.coords.latitude, p.coords.longitude];
+    if (!punkt) {
+      kreis = L.circle(ort, { pane: 'genauigkeit', interactive: false, color: '#1a73e8', weight: 1, fillOpacity: 0.12 }).addTo(karte);
+      punkt = L.marker(ort, { pane: 'standort', interactive: false, keyboard: false, icon: L.divIcon({ className: 'ichpunkt', iconSize: [18, 18] }) }).addTo(karte);
+    }
+    punkt.setLatLng(ort); kreis.setLatLng(ort).setRadius(Math.min(p.coords.accuracy || 0, 2000));
+    if (hin) { hin = false; springen(); }
+  };
+  const springen = () => karte.setView(ort, Math.max(karte.getZoom(), 16));
+  const fehler = e => {
+    if (e.code !== 1) return;   // ohne Empfang läuft die Suche weiter
+    abgelehnt = true; stoppen();
+    if (hin) { hin = false; hinweis('Der Standort ist gesperrt. Bitte in den Einstellungen des Geräts für HegePilot erlauben.'); }
+  };
+  const starten = () => { if (lauf === null) lauf = navigator.geolocation.watchPosition(zeigen, fehler, { enableHighAccuracy: true, maximumAge: 5000 }); };
+  const stoppen = () => { if (lauf !== null) navigator.geolocation.clearWatch(lauf); lauf = null; };
+  // Im Hintergrund kein GPS: schont den Akku
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stoppen(); else if (!abgelehnt) starten(); });
+
+  const knopf = L.DomUtil.create('button', 'ichknopf');
+  knopf.type = 'button'; knopf.title = 'Zu meinem Standort'; knopf.setAttribute('aria-label', 'Zu meinem Standort');
+  L.DomEvent.disableClickPropagation(knopf);
+  knopf.addEventListener('click', () => { if (ort) return springen(); hin = true; abgelehnt = false; stoppen(); starten(); });
+  const control = L.control({ position: 'bottomleft' });   // steht über dem Kartenumschalter
+  control.onAdd = () => knopf;
+  control.addTo(karte);
+  starten();
 }

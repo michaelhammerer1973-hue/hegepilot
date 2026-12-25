@@ -42,6 +42,9 @@ export async function ausschalten() {
 
 // Beim ersten Öffnen einmal je Person und Gerät: Es erscheint nur die Abfrage des Geräts, kein eigenes Fenster davor
 // (Auftraggeber: keine Doppelung). Die Browser erlauben sie nur nach einem Tipp, daher beim ersten Tipp in der App.
+// Wer die Glocke selbst benutzt hat, wird nicht mehr gefragt
+export const merkeEntscheidung = person => localStorage.setItem(`hegepilot.pushgefragt.${person}`, '1');
+
 export async function einmalFragen(person) {
   const ablage = `hegepilot.pushgefragt.${person}`;
   if (!moeglich() || localStorage.getItem(ablage) || Notification.permission === 'denied' || await an()) return;
@@ -49,8 +52,9 @@ export async function einmalFragen(person) {
   const beimTipp = ev => {
     if (ev.target.closest('#pushknopf')) return;   // die Glocke schaltet selbst
     document.removeEventListener('click', beimTipp, true);
-    localStorage.setItem(ablage, '1');
-    einschalten().then(() => document.dispatchEvent(new Event('pushstand'))).catch(() => {});
+    // Gemerkt wird erst eine Entscheidung; wer die Abfrage nur wegtippt, wird beim nächsten Öffnen wieder gefragt
+    const merken = () => { if (Notification.permission !== 'default') localStorage.setItem(ablage, '1'); };
+    einschalten().then(() => document.dispatchEvent(new Event('pushstand'))).catch(() => {}).finally(merken);
   };
   document.addEventListener('click', beimTipp, true);
 }
