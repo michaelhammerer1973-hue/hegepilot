@@ -443,7 +443,7 @@ body.jzansicht .inhalt{display:none}
 .jz-zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:6px 0;border-top:1px solid var(--line);align-items:center}
 .jz-klasse{font-weight:600}
 .jz-status{justify-self:end;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;text-align:center}
-.jz-status.frei{background:#2b8a3e;color:#fff}.jz-status.ruht{background:#d3f9d8;color:#14532d;border:1px solid #2b8a3e}
+.jz-status.frei{background:#2b8a3e;color:#fff}.jz-status.ruht{background:#54687c;color:#fff}
 .jz-status.schon{background:#868e96;color:#fff}.jz-status.sonder{background:#ffd43b;color:#3d2c00}
 .jz-info,.jz-hinweis{grid-column:1/-1;font-size:13px;color:var(--muted)}
 .jz-hinweis.jz-gelb{color:#3d2c00}
@@ -642,8 +642,9 @@ dialog.aufgabe .meldung[hidden]{display:none}
 /* Arbeitseinsätze: Stift in der Kopfzeile, nach links wischen löscht */
 .arbeit .einsatz{touch-action:pan-y}
 .arbeit .einsatz.wischt{box-shadow:14px 0 0 #e03131;border-color:#e03131}
-.arbeit .einsatz>summary{padding-right:52px}
-.arbeit .einsatz>summary .stift{position:absolute;right:0;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;justify-content:center}
+.arbeit .einsatz>summary{padding-right:104px}
+.arbeit .einsatz>summary .loeschen{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+.arbeit .einsatz>summary .stift{position:absolute;right:52px;top:50%;transform:translateY(-50%);min-width:44px;min-height:44px;justify-content:center}
 /* Knöpfe nur mit Symbol: ohne Abstand zum unsichtbaren Text, sonst sitzt das Symbol nicht mittig */
 .btn.speichern,.btn.aendern,.btn.loeschen{gap:0;justify-content:center}
 /* ✕ zum Abbrechen steht links, die Aktion rechts daneben */
@@ -723,7 +724,7 @@ dialog.aufgabe .meldung[hidden]{display:none}
 :is(#_,.btn,.installzu).zux.zux{color:#ffc043;font-size:21px}
 :is(#_,.btn).speichern.speichern{color:#5fd37a}
 :is(#_,.btn).loeschen.loeschen{color:#ff6b6b}
-:is(#_,.btn):is(.zux,.speichern,.aendern,.loeschen,.symbol,.stift,.klein.icon):focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
+:is(#_,.btn):is(.speichern,.aendern,.loeschen,.symbol,.stift,.klein.icon):focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
 :is(#_,.btn):is(.stift,.stift.klein){font-size:0}
 :is(#_,.btn):is(.stift,.stift.klein)::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.500l4 4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.500l4 4'/%3E%3C/svg%3E") center/contain no-repeat}
 /* Kitzboxen des Tages unter „Mahd“ */
@@ -759,3 +760,16 @@ body.kitzansicht:not(.bericht) .installleiste{bottom:calc(102px + env(safe-area-
 /* Quellennachweis: eine kleine Zeile ganz unten, in allen Ansichten gleich */
 .leaflet-container .leaflet-control-attribution{font-size:9px;line-height:13px;padding:0 4px;text-align:right}
 :is(#_,.btn).klein.icon:not(.stift){font-size:22px;line-height:1}
+/* ✕ beim Öffnen eines Fensters ohne gelben Ring */
+:is(#_,.btn).zux.zux:focus,:is(#_,.btn).zux.zux:focus-visible{outline:none}
+/* Kopf der Fläche: Speichern direkt links neben dem ✕ */
+.detailkopf>.btn.speichern{margin-left:auto}.detailkopf>.btn.speichern+.zux{margin-left:8px}
+/* Benutzermenü liegt über der Leiste Mahd/Teams/Flächen */
+header{z-index:1400}
+/* „Revier verwalten“ bleibt beim Blättern an derselben Stelle, knapp unter der Kopfzeile */
+dialog.verwaltung{margin-top:calc(80px + env(safe-area-inset-top,0px));margin-bottom:auto;max-height:calc(100dvh - 92px - env(safe-area-inset-top,0px))}
+.jz-legende{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:14px}
+/* Verwaltung aller Reviere: mehr Luft */
+.betreiber h2{margin:32px 0 10px}.betreiber .vzeile{margin-bottom:12px;gap:10px}
+/* UVV: Kopf und Protokoll-Zeile mit eigenem Platz */
+.uvv>.zeile,.uvv .zeile:has(.klein){margin-bottom:12px}.uvv h3{margin:6px 0 8px}.uvv .msgs{clear:both}

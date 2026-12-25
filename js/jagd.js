@@ -21,7 +21,7 @@ function filterLaden() {
   try { return { ansitz: true, sonst: true, ...JSON.parse(localStorage.getItem(FILTER_KEY) || '{}') }; } catch { return { ansitz: true, sonst: true }; }
 }
 const FARBE = { frei: '#2f9e44', belegt: '#e03131', ich: '#f08c00', futter: '#8d6e63' };
-const ANSITZ = { morgen: 'Morgen', abend: 'Abend' };
+const ANSITZ = { morgen: 'morgens', abend: 'abends' };
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const zahl = (v, d = 0) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: d });
@@ -270,7 +270,7 @@ export function erzeugeJagd(c) {
     const einr = J.einr.find(e => e.id === w.einrichtung_id);
     const text = el('textarea', { rows: 3, maxlength: 1000, required: '', 'aria-label': 'Beobachtung', placeholder: 'z. B. 2 Rehe, 1 junger Bock, 19:45 Uhr' });
     const datum = el('input', { type: 'date', value: w.datum, required: '' });
-    const ansitz = auswahl('b-slot', [['morgen', 'Morgen'], ['abend', 'Abend']], w.ansitz);
+    const ansitz = auswahl('b-slot', [['morgen', 'morgens'], ['abend', 'abends']], w.ansitz);
     const form = el('form', { class: 'tool' }, el('h3', {}, `Beobachtung – ${einr ? einr.name : ''}`),
       el('p', { class: 'leer' }, 'Nur du kannst deine Beobachtungen sehen.'), text,
       el('div', { class: 'zeile' }, feld('Datum', datum), feld('Ansitz', ansitz)),
@@ -305,7 +305,7 @@ export function erzeugeJagd(c) {
       feld('Gewicht aufgebrochen in kg', el('input', { id: 'f-kg', type: 'number', min: 0, step: 0.5, inputmode: 'decimal', value: w.gewicht_kg ?? '' })),
       el('div', { class: 'zeile' },
         feld('Datum', el('input', { id: 'f-datum', type: 'date', value: w.datum, required: '' })),
-        feld('Ansitz', auswahl('f-slot', [['morgen', 'Morgen'], ['abend', 'Abend']], w.ansitz))));
+        feld('Ansitz', auswahl('f-slot', [['morgen', 'morgens'], ['abend', 'abends']], w.ansitz))));
     // Foto: Pflicht bei Rehbock, Schwarzwild und Biber; nur der Erleger kann es hochladen
     if (f.art === 'neu' || (f.art === 'aendern' && f.abschuss.erleger_id === api.meineId())) {
       const datei = el('input', { id: 'f-foto', type: 'file', accept: 'image/*' });

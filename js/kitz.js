@@ -514,14 +514,17 @@ export function erzeugeKitz(c) {
     const zu = knopf('✕', () => { K.sel = null; c.neuZeichnen(); }, 'zux');
     zu.setAttribute('aria-label', 'Fläche schließen');
     p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
-      el('p', { class: 'status' + (f.gesperrt ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : '')), zu),
-      el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha`));
+      el('p', { class: 'status' + (f.gesperrt ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : '')), zu));
+    const kopfzeile = p.lastChild;
+    p.append(el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha`));
     if (!darfTeams(f) && !c.flaechen.darf(f)) return p.append(el('p', { class: 'leer' }, 'Diese Fläche kannst du nicht ändern.'));
     sperre(p, f);
     if (!c.flaechen.darf(f)) return;
     const wechsel = c.flaechen.landwirtWahl(f.landwirt_id, true);
-    p.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln zu'), wechsel.node,
-      knopf('Speichern', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }), 'speichern')));
+    p.append(el('div', { class: 'tool' }, el('b', {}, 'Bewirtschafter wechseln zu'), wechsel.node));
+    const speichern = knopf('Speichern', () => aktion(async () => { await c.flaechen.zuordnen([f], await wechsel.wert()); K.meldung = 'Fläche übertragen.'; }), 'speichern');
+    speichern.title = 'Bewirtschafter speichern';
+    kopfzeile.insertBefore(speichern, zu);
     const acts = el('div', { class: 'acts zwei' });
     if (c.flaechen.aenderbar(f)) acts.append(knopf('Fläche ändern', () => c.flaechen.aendern(f), 'aendern'));
     // Entfernen nur bei selbst gezeichneten Flächen (iBALIS-Flächen gehören zum Betrieb und werden nur gelöst)

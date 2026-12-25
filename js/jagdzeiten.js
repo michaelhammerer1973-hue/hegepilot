@@ -148,7 +148,8 @@ function liste(bereich, ort, pflege) {
     ...abschnitt('Favoriten', arten.filter(favorit)),
     ...['Haarwild', 'Federwild'].flatMap(g => abschnitt(g, arten.filter(a => !favorit(a) && passend.some(e => e.wildart === a && e.gruppe === g)))),
   ];
-  ziel.replaceChildren(...inhalt, el('p', { class: 'jz-unbekannt' }, 'Nicht aufgeführte Wildarten: nicht bejagen.'));
+  const ruht = nacht && passend.some(e => !e.nachts && R.status(e, tag).art === 'frei');
+  ziel.replaceChildren(...(ruht ? [el('p', { class: 'jz-legende' }, el('span', { class: 'jz-status ruht' }, '☾ frei'), ' = nicht zur Nachtzeit')] : []), ...inhalt, el('p', { class: 'jz-unbekannt' }, 'Nicht aufgeführte Wildarten: nicht bejagen.'));
 }
 
 /* ---------- Pflege (nur Revieradmin) ---------- */

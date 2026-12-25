@@ -127,7 +127,7 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen, zaehlerNeu
 
   const loeschen = async e => { if (await frage('Diesen Arbeitseinsatz löschen?', 'Löschen')) aktion(() => api.aufrufen('arbeit_loeschen', { p_id: e.id })); };
 
-  // Nach links wischen löscht (nach Rückfrage); am PC gibt es die Mülltonne im aufgeklappten Einsatz
+  // Nach links wischen löscht (nach Rückfrage); dazu die Mülltonne neben dem Stift
   function wischen(kasten, weg) {
     let start = null, dx = 0;
     const zurueck = () => { start = null; dx = 0; kasten.style.transform = ''; kasten.classList.remove('wischt'); };
@@ -156,7 +156,9 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen, zaehlerNeu
       // Stift schon in der Überschriftenzeile, auch wenn der Einsatz zugeklappt ist
       const stift = knopf('✎', ev => { ev.preventDefault(); ev.stopPropagation(); form = { ...e }; meldung = ''; zeichne(); }, 'klein icon stift');
       stift.setAttribute('aria-label', 'Einsatz ändern'); stift.title = 'Ändern';
-      kasten.querySelector('summary').append(stift);
+      const tonne = knopf('Löschen', ev => { ev.preventDefault(); ev.stopPropagation(); loeschen(e); }, 'klein loeschen');
+      tonne.setAttribute('aria-label', 'Einsatz löschen'); tonne.title = 'Löschen';
+      kasten.querySelector('summary').append(stift, tonne);
       wischen(kasten, () => loeschen(e));
     }
     kasten.open = klappe.has(e.id) ? klappe.get(e.id) : daten.einsaetze.length === 1;
@@ -184,10 +186,9 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen, zaehlerNeu
       const wahl = el('select', { 'aria-label': 'Person eintragen' }, el('option', { value: '' }, 'Person eintragen …'),
         ...ohne.map(l => el('option', { value: l.benutzer_id }, l.name)));
       wahl.addEventListener('change', () => { if (wahl.value) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: true, p_benutzer: wahl.value })); });
-      const aendern = el('div', { class: 'acts' }, knopf('Löschen', () => loeschen(e), 'klein loeschen'));
       kasten.append(einladenZeile(el, 'Einladen',
         `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}`,
-        'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id }, e.datum), ...(ohne.length ? [wahl] : []), aendern);
+        'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id }, e.datum), ...(ohne.length ? [wahl] : []));
     }
     return kasten;
   }

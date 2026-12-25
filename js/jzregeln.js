@@ -31,7 +31,7 @@ export function status(e, datum) {
 }
 
 export const statusText = (s, e, nachtzeit) => (s.art === 'sonder' ? 'Sonderregel' : s.art === 'schon' ? 'Schonzeit'
-  : nachtzeit && !e.nachts ? 'frei, aber nicht zur Nachtzeit' : 'frei');
+  : nachtzeit && !e.nachts ? '☾ frei' : 'frei');
 
 // Prüfung: gelber Hinweis, wenn die letzte Prüfung älter als 12 Monate ist oder fehlt
 export const pruefungAlt = (zuletzt, heute) => !zuletzt || zuletzt < (Number(heute.slice(0, 4)) - 1) + heute.slice(4);

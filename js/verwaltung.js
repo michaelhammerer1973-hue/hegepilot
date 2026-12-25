@@ -284,7 +284,7 @@ async function zeichne() {
   if (link) inhalt.append(linkKasten(el, link));
   inhalt.append(...tabelle(reviere), ...geloeschtTeil(geloeschte));
   const name = el('input', { type: 'text', maxlength: 60, required: '', 'aria-label': 'Name des neuen Reviers', placeholder: 'z. B. GJR Musterdorf' });
-  const form = el('form', { class: 'vzeile' }, name, el('button', { class: 'btn pri', type: 'submit' }, 'Anlegen'));
+  const form = el('form', { class: 'vzeile' }, name, el('button', { class: 'btn speichern', type: 'submit', title: 'Anlegen', 'aria-label': 'Revier anlegen' }, 'Anlegen'));
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     try { await api.aufrufen('revier_anlegen', { p_name: name.value.trim() }); melde('Revier angelegt. Jetzt den Admin einladen.'); await zeichne(); }
