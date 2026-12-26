@@ -21,7 +21,6 @@ select,input{font:16px system-ui,sans-serif;min-height:44px;border-radius:10px;b
 /* Kopf */
 header{background:var(--forest);color:#fff;padding:10px 16px}
 header .sub{color:#cfe3d4;font-size:15px}
-body.am header{background:#5a1e1e}
 .kopf{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"logo ctl nav user";gap:8px 16px;align-items:center;max-width:1400px;margin:0 auto}
 header h1{font-size:30px}
 .navmenu{grid-area:nav;position:relative}
