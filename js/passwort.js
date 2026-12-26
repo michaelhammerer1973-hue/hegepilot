@@ -47,7 +47,7 @@ export function zeigeNeuesPasswort(el, link, fertig) {
   const [einsBox, eins] = passwortFeld(), [zweiBox, zwei] = passwortFeld();
   const fehler = el('p', { class: 'fehler', role: 'alert' }); fehler.hidden = true;
   const taste = el('button', { class: 'btn pri speichern', type: 'submit', title: 'Passwort speichern' }, 'Passwort speichern');
-  const form = el('form', { class: 'einlform' }, el('label', {}, 'Neues Passwort (mindestens 8 Zeichen)', einsBox), el('label', {}, 'Passwort wiederholen', zweiBox), fehler, taste);
+  const form = el('form', { class: 'einlform' }, el('label', {}, 'Neues Passwort', einsBox), el('p', { class: 'leer klein' }, api.PASSWORTREGEL), el('label', {}, 'Passwort wiederholen', zweiBox), fehler, taste);
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     const zeige = t => { fehler.textContent = t; fehler.hidden = false; };

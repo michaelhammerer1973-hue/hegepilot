@@ -109,11 +109,29 @@ export async function anmelden(email, passwort) {
 // Funktion ohne Anmeldung aufrufen (Einladung ansehen)
 export const anonym = (funktion, parameter = {}) => call('POST', `/rest/v1/rpc/${funktion}`, { body: parameter, auth: false });
 
+// Passwortregel (Auftraggeber, 26.12.2026): Länge vor Sonderzeichen. Länge, Buchstaben und Zahlen prüft auch Supabase
+// (Authentication → Email), die offensichtlichen Muster nur die App.
+export const PASSWORTREGEL = 'Mindestens 10 Zeichen mit Buchstaben und Zahlen. Tipp: drei Wörter und eine Zahl.';
+const REIHEN = ['abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertzuiop', 'qwertyuiop', 'asdfghjkl', 'yxcvbnm'];
+export function passwortMangel(passwort, email = '') {
+  if (passwort.length < 10 || !/[a-z]/i.test(passwort) || !/[0-9]/.test(passwort)) return PASSWORTREGEL;
+  const p = passwort.toLowerCase(), name = String(email).split('@')[0].toLowerCase();
+  const reihe = REIHEN.flatMap(r => [r, [...r].reverse().join('')]).some(r => [...r].some((_, i) => i + 5 <= r.length && p.includes(r.slice(i, i + 5))));
+  if (reihe || /(.)\1{4}/.test(p) || /passwor[dt]|hegepilot/.test(p) || (name.length >= 4 && p.includes(name))) {
+    return 'Das Passwort ist zu leicht zu erraten. Bitte keine Reihen wie „12345“, keine Wiederholungen, nicht „Passwort“, „HegePilot“ oder deine E-Mail-Adresse.';
+  }
+  return '';
+}
+// Die Adresse steht im Schlüssel aus dem E-Mail-Link
+const mailAus = token => { try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; } catch { return ''; } };
+
 // Neues Konto, nur über eine Einladung genutzt. Verlangt Supabase eine Bestätigung, kommt false zurück;
 // der Link in der E-Mail führt dann wieder zu dieser Einladung.
 export async function registrieren(email, passwort, code, anhang) {
   const ziel = location.origin + location.pathname.replace(/[^/]*$/, '') + (code ? `?einladung=${code}` : anhang || '');
   if (!mailForm(email)) throw new ApiError(MAILTEXT);
+  const mangel = passwortMangel(passwort, email);
+  if (mangel) throw new ApiError(mangel);
   let t;
   try {
     t = await call('POST', '/auth/v1/signup?redirect_to=' + encodeURIComponent(ziel), { body: await mitPruefung({ email, password: passwort, ...(code ? { data: { einladung: code } } : {}) }), auth: false });
@@ -124,7 +142,7 @@ export async function registrieren(email, passwort, code, anhang) {
     if (falscheMail(e)) throw new ApiError(MAILTEXT, e.status);
     if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Schon registriert? Anmelden“ wählen.', e.status);
     if (/signups? not allowed|disabled/i.test(e.message)) throw new ApiError('Neue Konten sind derzeit abgeschaltet. Bitte sag deinem Admin Bescheid.', e.status);
-    if (/password/i.test(e.message)) throw new ApiError('Das Passwort ist zu kurz oder zu einfach.', e.status);
+    if (/password/i.test(e.message)) throw new ApiError(PASSWORTREGEL, e.status);
     if (versandFehler(e)) throw new ApiError(VERSANDTEXT, e.status);
     throw new ApiError('Das hat nicht geklappt. ' + MAILTEXT + ' Stimmt sie, versuche es später noch einmal.', e.status);
   }
@@ -160,13 +178,15 @@ export async function passwortAnfordern(email) {
 
 // Neues Passwort mit den Angaben aus dem E-Mail-Link; danach ist man angemeldet
 export async function passwortSetzen(link, passwort) {
+  const mangel = passwortMangel(passwort, mailAus(link.access_token));
+  if (mangel) throw new ApiError(mangel);
   let user;
   try {
     user = await call('PUT', '/auth/v1/user', { body: { password: passwort }, auth: false, zusatz: { Authorization: 'Bearer ' + link.access_token } });
   } catch (e) {
     if (e.offline) throw e;
     if (e.status === 401 || e.status === 403) throw new ApiError('Der Link ist abgelaufen. Bitte fordere einen neuen an.', e.status);
-    if (e.status === 422) throw new ApiError('Bitte wähle ein anderes, längeres Passwort.', e.status);
+    if (e.status === 422) throw new ApiError('Bitte wähle ein anderes Passwort. ' + PASSWORTREGEL, e.status);
     throw e;
   }
   vergissDaten();

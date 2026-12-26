@@ -44,11 +44,11 @@ export async function zeigeNeuesRevier(el, fertig) {
 
   if (!api.eingeloggt()) {
     const email = el('input', { type: 'email', autocomplete: 'username', required: '', placeholder: 'E-Mail', 'aria-label': 'E-Mail' });
-    const [passBox, pass] = passwortFeld({ placeholder: 'Passwort (min. 8 Zeichen)', 'aria-label': 'Passwort, mindestens 8 Zeichen' });
+    const [passBox, pass] = passwortFeld({ placeholder: 'Passwort', 'aria-label': 'Passwort' });
     const [wdhBox, wdh] = passwortFeld({ placeholder: 'Passwort wiederholen', 'aria-label': 'Passwort wiederholen' });
     const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen');
     const habe = el('button', { class: 'btn textknopf wechsel', type: 'button' }, 'Schon registriert? ', el('b', {}, 'Anmelden'));
-    const form = el('form', { class: 'einlform' }, email, passBox, wdhBox, fehler, neu, habe,
+    const form = el('form', { class: 'einlform' }, email, passBox, el('p', { class: 'leer klein' }, api.PASSWORTREGEL), wdhBox, fehler, neu, habe,
       el('p', { class: 'leer klein' }, 'Wie wir mit deinen Daten umgehen, steht in der ', recht.link('datenschutz', 'Datenschutzerklärung'), '.'));
     form.addEventListener('submit', ev => {
       ev.preventDefault();

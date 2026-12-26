@@ -109,7 +109,7 @@ export async function zeigeEinladung(el, code, fertig) {
     const [passBox, pass] = passwortFeld();
     const [wdhBox, wdh] = passwortFeld();
     const neu = el('button', { class: 'btn pri', type: 'submit' }, 'Konto anlegen und beitreten');
-    const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort (mindestens 8 Zeichen)', passBox),
+    const form = el('form', { class: 'einlform' }, el('label', {}, 'E-Mail', email), el('label', {}, 'Passwort', passBox), el('p', { class: 'leer klein' }, api.PASSWORTREGEL),
       el('label', {}, 'Passwort wiederholen', wdhBox), okZeile, datenschutz, fehler, neu);
     form.addEventListener('submit', ev => {
       ev.preventDefault();
