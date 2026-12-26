@@ -1,4 +1,4 @@
-// Markieren ohne Netz: „Übernommen“, „Abgesucht“, „Kitzfund“ und Kitzbox-Standorte werden zuerst auf dem
+// Markieren ohne Netz: „Übernommen“, „Abgesucht“, „Kitzfund“, „Gemäht“ und Kitzbox-Standorte werden zuerst auf dem
 // Gerät gemerkt und der Reihe nach übertragen. Ob etwas erlaubt ist, entscheidet immer die Datenbank.
 const SCHLUESSEL = 'hegewerk.warteschlange';
 
@@ -68,6 +68,7 @@ export function erzeugeWarteschlange({ speicher, benutzer, senden, jetzt = () =>
       const absuchen = () => { if (!p.abgesucht_am) { p.abgesucht_am = e.zeit; if (e.team) p.team_id = e.team; } };
       if (e.art === 'uebernehmen') p.team_id = e.wert;
       else if (e.art === 'abgesucht') { if (e.wert) absuchen(); else { p.abgesucht_am = null; kitze.delete(p.id); orte.delete(p.id); } }
+      else if (e.art === 'gemaeht') p.gemaeht_am = e.wert ? e.zeit : null;
       else if (e.art === 'kitz') { if (e.wert > 0) { absuchen(); kitze.set(p.id, e.wert); } else { kitze.delete(p.id); orte.delete(p.id); } }
       else if (e.art === 'ort') {
         const liste = orte.get(p.id) || [];

@@ -2,6 +2,7 @@
 // Absuche und Kitzfund melden.
 // Rechte prüft die Datenbank; hier wird nur angezeigt, was dort auch erlaubt ist.
 import * as api from './api.js';
+import * as push from './push.js';
 import { erzeugeTeams, symbol, HIN } from './teams.js';
 import { erzeugeWarteschlange } from './offline.js';
 import { frage } from './dialog.js';
@@ -18,6 +19,7 @@ const LEISTE = {
   flaechen: '<path d="M3 6l8-3 10 4-2 12-9 2-7-5zM11 3l-1 18M10 11l11-4"/>',
 };
 const MARKE = '#e64980';   // Flächen des gewählten Landwirts
+const GEMAEHT = '#2f9e44';
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 // Kartenlink zu einem Kitzbox-Standort: öffnet auf jedem Handy die Karten-App zum Hinfinden
@@ -35,6 +37,11 @@ export function erzeugeKitz(c) {
     if (e.art === 'uebernehmen') return api.aufrufen('uebernehmen', { p_plan: e.plan }, zeit);
     if (e.art === 'abgesucht') return api.aufrufen('abgesucht_setzen', { p_plan: e.plan, p_abgesucht: e.wert }, zeit);
     if (e.art === 'kitz') return api.aufrufen('kitz_setzen', { p_plan: e.plan, p_anzahl: e.wert }, zeit);
+    if (e.art === 'gemaeht') {
+      await api.aufrufen('gemaeht_setzen', { p_plan: e.plan, p_gemaeht: e.wert }, zeit);
+      if (e.wert) push.ausgang();
+      return;
+    }
     // Kam der Standort beim letzten Versuch doch an, nicht ein zweites Mal speichern
     const { lat, lng } = e.wert;
     const da = await api.abfragen('kitz_standorte', `maehplan_id=eq.${e.plan}&lat=eq.${lat}&lng=eq.${lng}&select=id`);
@@ -242,6 +249,7 @@ export function erzeugeKitz(c) {
       Object.assign(stil, { color: gewaehlt ? '#14201a' : MARKE, weight: 5 });
       if (!p && !f.gesperrt) Object.assign(stil, { fillColor: MARKE, fillOpacity: 0.45 });
     }
+    if (p && p.gemaeht_am) Object.assign(stil, { color: gewaehlt ? '#14201a' : GEMAEHT, weight: 4 });
     if (p && p.wartet) Object.assign(stil, { color: '#14201a', weight: 3, dashArray: '4 5' });
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => {
@@ -296,6 +304,7 @@ export function erzeugeKitz(c) {
     l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, 'Mahd geplant, noch kein Team'),
       punkt('repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'schraffiert = abgesucht, mähbar'),
       el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen'),
+      el('span', {}, el('i', { class: 'sw', style: `background:transparent;border:3px solid ${GEMAEHT}` }), 'grüner Rand = gemäht'),
       el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'gesperrt, wird nicht gemäht')));
   }
 
@@ -410,14 +419,16 @@ export function erzeugeKitz(c) {
   function boxenTabelle(p) {
     const liste = S.feldstuecke.filter(imBogen).flatMap(f => orteAuf(f).map(o => ({ f, o, nr: kitzboxNr(f, o) })))
       .sort((a, b) => a.o.erstellt_am.localeCompare(b.o.erstellt_am) || a.o.id - b.o.id);
-    if (!liste.length) return;
+    const einstellen = erinnerungWahl();
+    if (!liste.length && !einstellen) return;
     const offen = liste.filter(x => !x.o.freigelassen_am).length;
     const zeilen = liste.map(({ f, o, nr }) => {
-      const frei = !!o.freigelassen_am, lange = !frei && Date.now() - new Date(o.erstellt_am) > 5 * 3600000;
+      const stunden = stundenFuer(f.bogen_id);
+      const frei = !!o.freigelassen_am, lange = !frei && Date.now() - new Date(o.erstellt_am) > stunden * 3600000;
       const b = el('button', { class: 'boxzeile' + (lange ? ' lange' : ''), type: 'button' },
         el('i', { class: 'boxpunkt', style: `background:${frei ? GRUEN : ROT}` }),
         el('b', {}, `Box ${nr}`), el('span', {}, `Fs. ${f.nummer} ${f.name}`),
-        el('small', {}, o.wartet ? '⏳ wartet' : frei ? `frei ${uhr(o.freigelassen_am)}` : `${lange ? 'über 5 h · ' : ''}seit ${uhr(o.erstellt_am)}`));
+        el('small', {}, o.wartet ? '⏳ wartet' : frei ? `frei ${uhr(o.freigelassen_am)}` : `${lange ? `über ${stunden} h · ` : ''}seit ${uhr(o.erstellt_am)}`));
       b.addEventListener('click', () => {
         K.zu = true; c.neuZeichnen();
         const m = K.marker.get(o.id);
@@ -428,10 +439,29 @@ export function erzeugeKitz(c) {
       return b;
     });
     // Ein Kasten wie die Tagesübersicht; offen, solange noch ein Kitz in einer Box ist, sonst wie zuletzt gewählt
-    const d = el('details', { class: 'mehr' }, el('summary', {}, offen ? `Kitzboxen · ${offen} noch belegt` : 'Kitzboxen · alle freigelassen'), el('div', { class: 'boxliste' }, ...zeilen));
+    const titel = !liste.length ? 'Kitzboxen' : offen ? `Kitzboxen · ${offen} noch belegt` : 'Kitzboxen · alle freigelassen';
+    const d = el('details', { class: 'mehr' }, el('summary', {}, titel), el('div', { class: 'boxliste' }, ...zeilen, ...(einstellen || [])));
     d.open = K.boxenOffen ?? offen > 0;
     d.addEventListener('toggle', () => { if (d.isConnected && d.open !== (K.boxenOffen ?? offen > 0)) K.boxenOffen = d.open; });
     p.append(d);
+  }
+
+  // Nach wie vielen Stunden die Planer erinnert werden, stellt jeder Revierbogen selbst ein (ohne SQL 62 fest 5)
+  const stundenFuer = bogenId => (S.boegen.find(b => b.id === bogenId) || {}).kitzbox_stunden || 5;
+  function erinnerungWahl() {
+    if (!istPlaner() || (!admin() && rolle() && rolle().helfer)) return null;
+    const boegen = S.boegen.filter(b => b.kitzbox_stunden && (admin() || b.id === (rolle() && rolle().bogen_id)));
+    if (!boegen.length) return null;
+    return boegen.map(b => {
+      const wahl = el('select', { 'aria-label': 'Erinnerung bei belegter Kitzbox' },
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el('option', { value: n }, `nach ${n} Stunde${n > 1 ? 'n' : ''}`)));
+      wahl.value = b.kitzbox_stunden;
+      wahl.addEventListener('change', () => sichern(async () => {
+        await api.aufrufen('kitzbox_zeit_setzen', { p_bogen: b.id, p_stunden: Number(wahl.value) });
+        await c.ladeRevier();
+      }));
+      return el('label', { class: 'boxzeit' }, el('span', {}, boegen.length > 1 ? `Erinnerung ${b.name}` : 'Erinnerung, wenn noch belegt'), wahl);
+    });
   }
 
   // Tage, an denen Landwirte Flächen gemeldet haben, die noch kein Team haben: antippen wechselt den Mähtag
@@ -473,10 +503,12 @@ export function erzeugeKitz(c) {
     const plan = K.plan.get(f.id), team = plan && S.teams.find(t => t.id === plan.team_id);
     const landwirt = S.landwirte.find(l => l.id === f.landwirt_id);
     const kitze = kitzeAuf(f);
+    const gemaeht = plan && plan.gemaeht_am;
+    const boxOffen = orteAuf(f).some(o => !o.freigelassen_am);
     const zu = knopf('✕', () => { K.sel = null; c.neuZeichnen(); }, 'zux');
     zu.setAttribute('aria-label', 'Fläche schließen');
     const kopf = el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
-      el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu);
+      el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || gemaeht || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : gemaeht ? `Gemäht ${uhr(gemaeht)} Uhr${boxOffen ? ' – Kitze freilassen' : ''}` : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu);
     // Landwirt und Größe in einer Zeile (Bogen und Team stehen schon in Karte und Knöpfen)
     const kurzinfo = el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha${plan && plan.vom_landwirt ? ' · vom Landwirt gemeldet' : ''}`);
 
@@ -506,9 +538,20 @@ export function erzeugeKitz(c) {
       p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => markieren(f, plan, 'uebernehmen', mt, 'übernehmen'), 'pri')));
     }
     if (plan && imBogen(f)) absuche(p, f, plan, kitze);
+    if (plan && imBogen(f) && S.datum <= c.heute()) maeh(p, f, plan);
     p.append(kopf, kurzinfo);
     if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
     if (darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1) p.append(alleKnoepfe(f.landwirt_id));
+  }
+
+  // Gemäht: tippt an, wer es weiß (Planer nach dem Anruf des Landwirts). Planer und Suchteam bekommen Bescheid.
+  function maeh(p, f, plan) {
+    const setzen = an => markieren(f, plan, 'gemaeht', an, an ? 'gemäht' : '„gemäht“ zurücknehmen');
+    p.append(el('div', { class: 'acts zwei' }, plan.gemaeht_am
+      ? knopf('„Gemäht“ zurücknehmen', () => setzen(false))
+      : knopf('Gemäht', async () => {
+        if (await frage(`Fs. ${f.nummer} ${f.name} ist gemäht? Planer und Suchteam bekommen eine Nachricht.`, 'Gemäht')) setzen(true);
+      })));
   }
 
   // Bereich „Flächen“: alles, was die Fläche selbst betrifft

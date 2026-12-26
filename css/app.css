@@ -305,6 +305,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .lwfeld.mähbar{border-left:6px solid #2f9e44}
 .lwfeld.warten{border-left:6px solid var(--gelb)}
 .lwfeld.kitz{border-left:6px solid var(--kitz)}
+.lwfeld.gemaeht{border-left:6px solid #868e96}
 .marke{display:flex;gap:8px;align-items:center;width:100%;font-weight:600}.marke span{flex:1;min-width:0}
 /* Handy: bei gewählter Fläche nur die Aktionsknöpfe oben, Zusammenfassung und Markierung ausblenden */
 @media(max-width:880px){.panel.feld:not(.zu)>.leiste{display:none}}
@@ -346,6 +347,7 @@ html,body{overscroll-behavior-y:none}
   #druck section{break-after:page}#druck section:last-child{break-after:auto}
   #druck table{width:100%;border-collapse:collapse}#druck th,#druck td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
   #druck .unterschrift{margin-top:40px}
+  #druck.quer table{font-size:10px}
 }
 .uvv .chk{align-items:flex-start;font-weight:400}.uvv .chk input{flex:none}
 .ortpopup .acts:has(>span){flex-direction:column;align-items:stretch}
@@ -734,6 +736,11 @@ dialog.aufgabe .meldung[hidden]{display:none}
 :is(#_,.btn):is(.stift,.stift.klein)::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.500l4 4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.500l4 4'/%3E%3C/svg%3E") center/contain no-repeat}
 /* Kitzboxen des Tages unter „Mahd“ */
 .boxliste{display:grid;gap:4px;margin:10px 0}
+.boxzeit{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:400}
+.boxzeit select{min-height:44px;flex:none;width:auto}
+.nachweis{display:grid;gap:8px;margin:8px 0}
+.nachweis h4{margin:8px 0 0}
+.nachweis .msg p{margin:2px 0 0}
 .boxzeile{display:grid;grid-template-columns:14px auto 1fr auto;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:15px system-ui,sans-serif;text-align:left;cursor:pointer}
 .boxzeile span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .boxzeile small{color:var(--muted);white-space:nowrap;font-size:13px}

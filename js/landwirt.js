@@ -3,6 +3,8 @@
 import { kartenwahl } from './karten.js';
 import * as api from './api.js';
 import * as recht from './recht.js';
+import * as push from './push.js';
+import { frage } from './dialog.js';
 import './darstellung.js';
 import { willkommen } from './installieren.js';
 import { ortLink } from './kitz.js';
@@ -33,11 +35,12 @@ function stand(f) {
   const p = eintrag(f);
   if (f.gesperrt) return { art: 'gesperrt', text: `Gesperrt, wird nicht gemäht${f.sperrgrund ? ': ' + f.sperrgrund : ''}` };
   if (!p) return { art: 'frei', text: 'Nicht zum Mähen gemeldet' };
-  if (p.kitze) return { art: 'kitz', text: `Kitz gefunden (${p.kitze}) – bitte zuerst mähen und kurz melden, damit wir das Kitz wieder freilassen können` };
+  if (p.gemaeht_am) return { art: 'gemaeht', text: p.kitze && p.boxen.some(o => !o.freigelassen_am) ? 'Gemäht – danke! Wir lassen jetzt die Kitze frei.' : 'Gemäht – danke!' };
+  if (p.kitze) return { art: 'kitz', text: `Kitz gefunden (${p.kitze}) – bitte zuerst mähen und danach „Fertig gemäht“ antippen, damit wir das Kitz wieder freilassen können` };
   if (p.abgesucht) return { art: 'mähbar', text: 'Abgesucht, mähbar' };
   return { art: 'warten', text: 'Noch nicht abgesucht – bitte noch nicht mähen' };
 }
-const FARBE = { frei: '#ffffff', warten: '#f4c430', 'mähbar': '#2f9e44', kitz: '#d62828', gesperrt: '#c92a2a' };
+const FARBE = { frei: '#ffffff', warten: '#f4c430', 'mähbar': '#2f9e44', kitz: '#d62828', gesperrt: '#c92a2a', gemaeht: '#868e96' };
 
 async function laden() {
   const [felder, plan] = await Promise.all([
@@ -68,7 +71,19 @@ async function melde(f, an) {
   if (S.laeuft) return;
   S.laeuft = true; zeichne();
   let fehler = '';
-  try { await api.aufrufen('landwirt_maehtag', { p_feldstueck: f.id, p_datum: S.datum, p_an: an }); }
+  try { await api.aufrufen('landwirt_maehtag', { p_feldstueck: f.id, p_datum: S.datum, p_an: an }); if (an) push.ausgang(); }
+  catch (e) { fehler = e.message; }
+  S.laeuft = false;
+  await aktualisiere(true);
+  if (fehler) hinweis(fehler);
+}
+
+async function gemaeht(f, datum, an) {
+  if (S.laeuft) return;
+  if (an && !await frage(`Fs. ${f.nummer} ${f.name} ist fertig gemäht? Die Kitzsucher bekommen eine Nachricht.`, 'Gemäht')) return;
+  S.laeuft = true; zeichne();
+  let fehler = '';
+  try { await api.aufrufen('landwirt_gemaeht', { p_feldstueck: f.id, p_datum: datum, p_gemaeht: an }); if (an) push.ausgang(3000); }
   catch (e) { fehler = e.message; }
   S.laeuft = false;
   await aktualisiere(true);
@@ -138,6 +153,13 @@ function zeichnePanel() {
     if (!f.gesperrt && S.datum >= heute()) {
       if (!e) kasten.append(el('div', { class: 'acts' }, knopf(`Ich mähe am ${kurz(S.datum)}`, () => melde(f, true), 'pri')));
       else if (e.vom_landwirt && !e.fest) kasten.append(el('div', { class: 'acts' }, knopf('Doch nicht – Meldung zurücknehmen', () => melde(f, false), 'klein')));
+    }
+    // Gemäht: am gewählten Tag; heute auch noch für einen gerade vergangenen Mähtag
+    const offen = S.datum <= heute() && e ? e
+      : S.datum === heute() ? [...S.plan].reverse().find(x => x.feldstueck_id === f.id && x.datum < heute() && !x.gemaeht_am) : null;
+    if (offen && !f.gesperrt) {
+      if (!offen.gemaeht_am) kasten.append(el('div', { class: 'acts' }, knopf(offen.datum === S.datum ? 'Fertig gemäht' : `Fertig gemäht (${kurz(offen.datum)})`, () => gemaeht(f, offen.datum, true), 'pri')));
+      else kasten.append(el('div', { class: 'acts' }, knopf('Doch nicht gemäht', () => gemaeht(f, offen.datum, false), 'klein')));
     }
     kasten.addEventListener('click', ev => {
       if (ev.target.closest('button,a')) return;

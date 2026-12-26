@@ -66,6 +66,20 @@ export async function ausschalten() {
   await a.unsubscribe();
 }
 
+// Mahd gemeldet oder gemäht: Die Datenbank hat die Nachricht vorgemerkt, hier wird nur der Versand angestoßen.
+// Kurz gewartet, damit mehrere Flächen nacheinander eine Nachricht ergeben; spätestens der Lauf alle 15 Minuten holt sie.
+let wartet = null;
+const abschicken = () => {
+  if (wartet === null) return;
+  clearTimeout(wartet); wartet = null;
+  api.funktion('push', { aktion: 'ausgang' }).catch(() => {});
+};
+export function ausgang(warten = 15000) {
+  clearTimeout(wartet);
+  wartet = setTimeout(abschicken, warten);
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) abschicken(); });
+
 // Beim ersten Öffnen einmal je Person und Gerät: Es erscheint nur die Abfrage des Geräts, kein eigenes Fenster davor
 // (Auftraggeber: keine Doppelung). Die Browser erlauben sie nur nach einem Tipp, daher beim ersten Tipp in der App.
 // Wer die Glocke selbst benutzt hat, wird nicht mehr gefragt

@@ -56,6 +56,70 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
 
   const datum = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+  /* ---------- Einsatznachweis: je Tag und Fläche, wer wann was gemacht hat (SQL 62) ---------- */
+  // Uhrzeit; lag der Zeitpunkt an einem anderen Tag als der Mähtag, mit Datum davor
+  const zeit = (wann, tag) => {
+    if (!wann) return '';
+    const d = new Date(wann), t = d.toLocaleDateString('sv-SE') === tag ? '' : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ';
+    return t + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  };
+  const flaeche = z => `Fs. ${z.nummer} ${z.flaeche}`.trim();
+  const team = z => z.team ? z.team + (z.helfer ? ` (${z.helfer})` : '') : '';
+  const suche = z => z.abgesucht_am ? `${zeit(z.abgesucht_am, z.datum)}${z.abgesucht_von ? ', ' + z.abgesucht_von : ''}` : 'nicht abgesucht';
+  const kitzText = z => !z.abgesucht_am ? '' : !z.kitze ? 'kein Kitz' : `${z.kitze} Kitz${z.kitze > 1 ? 'e' : ''}`
+    + (z.freigelassen_am ? `, frei ${zeit(z.freigelassen_am, z.datum)}` : z.boxen ? ', noch in der Box' : '');
+  const maehText = z => z.gemaeht_am ? `${zeit(z.gemaeht_am, z.datum)}${z.gemaeht_von ? ', ' + z.gemaeht_von : ''}` : '';
+
+  function nachweisDrucken(titel, liste) {
+    const kopf = ['Mähtag', 'Fläche', 'Landwirt', 'Team', 'Abgesucht', 'Kitze', 'Gemäht'];
+    const zelle = t => el('td', {}, t || '–');
+    const d = el('div', { id: 'druck', class: 'quer' }, el('section', {}, el('h2', {}, `Einsatznachweis Kitzsuche – ${titel}`),
+      el('p', {}, `Erstellt am ${new Date().toLocaleDateString('de-DE')}`),
+      el('table', {}, el('thead', {}, el('tr', {}, ...kopf.map(t => el('th', {}, t)))),
+        el('tbody', {}, ...liste.map(z => el('tr', {}, ...[datum(z.datum), `${flaeche(z)}, ${zahl(z.ha, 2)} ha`, z.landwirt, team(z), suche(z), kitzText(z), maehText(z)].map(zelle)))))));
+    document.querySelector('#druck')?.remove();
+    document.body.append(d);
+    window.print();
+  }
+
+  async function nachweis(ziel, titel) {
+    ziel.replaceChildren(el('p', { class: 'meldung', role: 'status' }, 'Wird geladen …'));
+    let zeilen;
+    try { zeilen = await api.aufrufen('einsatznachweis', { p_revier: S.revierId, p_bogen: Z.bogen, p_jahr: Z.jahr }); }
+    catch (e) { ziel.replaceChildren(el('p', { class: 'meldung', role: 'alert' }, e.message)); return; }
+    if (!zeilen.length) { ziel.replaceChildren(el('p', { class: 'leer' }, 'In diesem Jahr gibt es noch keine Einsätze.')); return; }
+    const namen = [...new Map(zeilen.map(z => [z.landwirt_id || 0, z.landwirt || 'ohne Landwirt']))].sort((a, b) => a[1].localeCompare(b[1], 'de'));
+    const wahl = el('select', { 'aria-label': 'Landwirt' }, el('option', { value: '' }, 'Alle Landwirte'), ...namen.map(([id, name]) => el('option', { value: id }, name)));
+    const liste = el('div', { class: 'nachweis' }), knoepfe = el('div', { class: 'acts zwei' });
+    const zeige = () => {
+      const auswahl = zeilen.filter(z => wahl.value === '' || String(z.landwirt_id || 0) === wahl.value);
+      const wer = wahl.value === '' ? titel : `${wahl.selectedOptions[0].textContent} – ${titel}`;
+      liste.replaceChildren();
+      let tag = '';
+      for (const z of auswahl) {
+        if (z.datum !== tag) { tag = z.datum; liste.append(el('h4', {}, datum(tag))); }
+        liste.append(el('div', { class: 'msg' }, el('b', {}, `${flaeche(z)} · ${z.landwirt || 'ohne Landwirt'}`),
+          el('p', {}, `Abgesucht: ${suche(z)}`),
+          ...[team(z), kitzText(z), maehText(z) && 'Gemäht: ' + maehText(z)].filter(Boolean).map(t => el('p', {}, t))));
+      }
+      const text = [`Einsatznachweis Kitzsuche – ${wer}`, ...auswahl.map(z => [`${datum(z.datum)}: ${flaeche(z)} (${z.landwirt || 'ohne Landwirt'})`,
+        `abgesucht: ${suche(z)}`, team(z), kitzText(z), maehText(z) && 'gemäht: ' + maehText(z)].filter(Boolean).join(' | '))].join('\n');
+      const drucken = el('button', { class: 'btn', type: 'button' }, 'Drucken');
+      drucken.addEventListener('click', () => nachweisDrucken(wer, auswahl));
+      const teilen = el('button', { class: 'btn', type: 'button' }, navigator.share ? 'Weiterschicken' : 'Kopieren');
+      teilen.addEventListener('click', async () => {
+        try {
+          if (navigator.share) await navigator.share({ title: 'Einsatznachweis', text });
+          else { await navigator.clipboard.writeText(text); teilen.textContent = 'Kopiert'; }
+        } catch { /* abgebrochen */ }
+      });
+      knoepfe.replaceChildren(drucken, teilen);
+    };
+    wahl.addEventListener('change', zeige);
+    ziel.replaceChildren(wahl, knoepfe, liste);
+    zeige();
+  }
+
   async function zeichne() {
     dialog.replaceChildren();
     const opt = waehlbar();
@@ -94,6 +158,13 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
     const kopieren = el('button', { class: 'btn pri', type: 'button' }, 'Bilanz kopieren');
     kopieren.addEventListener('click', async () => { try { await navigator.clipboard.writeText(zeilen.join('\n')); kopieren.textContent = 'Kopiert'; } catch { kopieren.textContent = 'Kopieren nicht möglich'; } });
     dialog.append(el('div', { class: 'acts' }, kopieren));
+    if (adminModus() || (Z.bogen && Z.bogen === bogenAdminVon())) {
+      const ziel = el('div', {});
+      const d = el('details', { class: 'mehr' }, el('summary', {}, 'Einsatznachweis'), ziel);
+      let geladen = false;
+      d.addEventListener('toggle', () => { if (d.open && !geladen) { geladen = true; nachweis(ziel, titel); } });
+      dialog.append(d);
+    }
   }
 
   return { darf, oeffnen: async () => { if (!darf()) return; dialog.showModal(); await zeichne(); } };

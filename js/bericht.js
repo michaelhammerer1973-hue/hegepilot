@@ -45,7 +45,7 @@ export function erzeugeBericht(c) {
     const meinBogen = rolle() && rolle().bogen_id;
     const meine = geplant.filter(f => admin() || f.bogen_id === meinBogen);
     const landwirt = f => S.landwirte.find(l => l.id === f.landwirt_id);
-    const status = f => kitz.kitzeAuf(f) ? `Kitz gefunden (${kitz.kitzeAuf(f)})` : plan.get(f.id).abgesucht_am ? 'abgesucht, mähbar' : 'offen';
+    const status = f => plan.get(f.id).gemaeht_am ? 'gemäht' : kitz.kitzeAuf(f) ? `Kitz gefunden (${kitz.kitzeAuf(f)})` : plan.get(f.id).abgesucht_am ? 'abgesucht, mähbar' : 'offen';
     const summe = l => zahl(l.reduce((s, f) => s + Number(f.ha), 0));
     return { plan, geplant, meinBogen, meine, status, summe, landwirt };
   }
@@ -97,7 +97,8 @@ export function erzeugeBericht(c) {
     const karten = [];
     // An die Landwirte: Stand dieses Tages
     for (const l of S.landwirte) {
-      const seine = meine.filter(f => f.landwirt_id === l.id);
+      // Schon Gemähtes braucht der Landwirt nicht mehr
+      const seine = meine.filter(f => f.landwirt_id === l.id && !plan.get(f.id).gemaeht_am);
       if (!seine.length) continue;
       const kitzFlaechen = seine.filter(f => kitz.kitzeAuf(f));
       const fertig = seine.filter(f => plan.get(f.id).abgesucht_am && !kitz.kitzeAuf(f));
