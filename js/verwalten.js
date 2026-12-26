@@ -67,7 +67,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
   async function aktion(fn, erfolg = '') {
     V.meldung = '';
-    try { await fn(); V.meldung = erfolg; await neuLaden(); await laden(); } catch (e) { V.meldung = e.message; }
+    try { await fn(); V.meldung = erfolg; await neuLaden(); await laden(); } catch (e) { V.meldung = e.message; zeichne(); return hinweis(e.message); }
     zeichne();
   }
   // Schreiben ohne Treffer heißt: die Datenbank hat es nicht erlaubt

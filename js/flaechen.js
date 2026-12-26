@@ -89,7 +89,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
         if (!wahl.value) throw new Error('Bitte wählen, an wen die Fläche geht.');
         if (wahl.value === 'keiner') return null;
         if (wahl.value !== 'neu') return Number(wahl.value);
-        if (!name.value.trim()) throw new Error('Bitte den Namen des Landwirts eingeben.');
+        if (name.fehlt()) throw new Error('Bitte den Nachnamen oder Betrieb eingeben.');
         const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, ...name.werte(), name: name.name(), handy: handyNummer(handy.value) });
         S.landwirte.push(l);
         return l.id;
