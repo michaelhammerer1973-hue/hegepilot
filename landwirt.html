@@ -8,7 +8,7 @@
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=132">
+<link rel="stylesheet" href="css/app.css?v=133">
 </head>
 <body>
 <div id="app">
@@ -29,28 +29,24 @@
     </div>
     <div class="ctl">
       <label id="revierwahl" hidden>Revier<select id="revier"></select></label>
-      <div class="datum">
-        <span class="dl">Mähtag</span>
-        <button class="btn" id="tagzurueck" aria-label="Vorheriger Tag">‹</button>
-        <input type="date" id="datum" aria-label="Mähtag">
-        <button class="btn" id="tagvor" aria-label="Nächster Tag">›</button>
-      </div>
     </div>
   </div>
 </header>
 
-<div id="rollbereich">
 <div id="hinweis" class="hinweis" role="status" hidden></div>
 
-<div class="inhalt">
-  <div class="kartenbox"><div id="karte" aria-label="Karte meiner Flächen"></div></div>
-  <aside class="panel" id="panel"><p class="leer">Lädt …</p></aside>
-</div>
+<div class="lwbuehne">
+  <div class="kartenbox">
+    <div id="karte" aria-label="Karte meiner Flächen"></div>
+    <div class="kartendatum"><input type="date" id="datum" aria-label="Mähtag"></div>
+    <details class="legende" id="legende"><summary aria-label="Legende" title="Legende"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h1M10 6h10M4 12h1M10 12h10M4 18h1M10 18h10"/></svg></summary><div class="legendeinhalt"></div></details>
+  </div>
+  <aside class="lwblatt" id="blatt" aria-label="Meine Fläche" hidden></aside>
 </div>
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script type="importmap">{"imports":{"./config.js":"./config.js?v=132","./js/api.js":"./js/api.js?v=132","./js/neu.js":"./js/neu.js?v=132","./js/assistent.js":"./js/assistent.js?v=132","./js/captcha.js":"./js/captcha.js?v=132","./js/arbeit.js":"./js/arbeit.js?v=132","./js/push.js":"./js/push.js?v=132","./js/dialog.js":"./js/dialog.js?v=132","./js/teams.js":"./js/teams.js?v=132","./js/installieren.js":"./js/installieren.js?v=132","./js/recht.js":"./js/recht.js?v=132","./js/abrechnung.js":"./js/abrechnung.js?v=132","./js/darstellung.js":"./js/darstellung.js?v=132","./js/astro.js":"./js/astro.js?v=132","./js/bericht.js":"./js/bericht.js?v=132","./js/einladung.js":"./js/einladung.js?v=132","./js/feedback.js":"./js/feedback.js?v=132","./js/flaechen.js":"./js/flaechen.js?v=132","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=132","./js/fotos.js":"./js/fotos.js?v=132","./js/ibalis.js":"./js/ibalis.js?v=132","./js/jagd.js":"./js/jagd.js?v=132","./js/jagduhr.js":"./js/jagduhr.js?v=132","./js/karten.js":"./js/karten.js?v=132","./js/kasse.js":"./js/kasse.js?v=132","./js/kitz.js":"./js/kitz.js?v=132","./js/landwirt.js":"./js/landwirt.js?v=132","./js/main.js":"./js/main.js?v=132","./js/offline.js":"./js/offline.js?v=132","./js/statistik.js":"./js/statistik.js?v=132","./js/uvv.js":"./js/uvv.js?v=132","./js/verwalten.js":"./js/verwalten.js?v=132","./js/verwaltung.js":"./js/verwaltung.js?v=132","./js/zeichnen.js":"./js/zeichnen.js?v=132","./js/wind.js":"./js/wind.js?v=132","./js/info.js":"./js/info.js?v=132","./js/hochsitz.js":"./js/hochsitz.js?v=132","./js/zeichen.js":"./js/zeichen.js?v=132","./js/drohne.js":"./js/drohne.js?v=132","./js/passwort.js":"./js/passwort.js?v=132","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=132","./js/jzregeln.js":"./js/jzregeln.js?v=132","./js/windfahne.js":"./js/windfahne.js?v=132","./js/wetter.js":"./js/wetter.js?v=132"}}</script>
-<script type="module" src="js/landwirt.js?v=132"></script>
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=133","./js/api.js":"./js/api.js?v=133","./js/neu.js":"./js/neu.js?v=133","./js/assistent.js":"./js/assistent.js?v=133","./js/captcha.js":"./js/captcha.js?v=133","./js/arbeit.js":"./js/arbeit.js?v=133","./js/push.js":"./js/push.js?v=133","./js/dialog.js":"./js/dialog.js?v=133","./js/teams.js":"./js/teams.js?v=133","./js/installieren.js":"./js/installieren.js?v=133","./js/recht.js":"./js/recht.js?v=133","./js/abrechnung.js":"./js/abrechnung.js?v=133","./js/darstellung.js":"./js/darstellung.js?v=133","./js/astro.js":"./js/astro.js?v=133","./js/bericht.js":"./js/bericht.js?v=133","./js/einladung.js":"./js/einladung.js?v=133","./js/feedback.js":"./js/feedback.js?v=133","./js/flaechen.js":"./js/flaechen.js?v=133","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=133","./js/fotos.js":"./js/fotos.js?v=133","./js/ibalis.js":"./js/ibalis.js?v=133","./js/jagd.js":"./js/jagd.js?v=133","./js/jagduhr.js":"./js/jagduhr.js?v=133","./js/karten.js":"./js/karten.js?v=133","./js/kasse.js":"./js/kasse.js?v=133","./js/kitz.js":"./js/kitz.js?v=133","./js/landwirt.js":"./js/landwirt.js?v=133","./js/main.js":"./js/main.js?v=133","./js/offline.js":"./js/offline.js?v=133","./js/statistik.js":"./js/statistik.js?v=133","./js/uvv.js":"./js/uvv.js?v=133","./js/verwalten.js":"./js/verwalten.js?v=133","./js/verwaltung.js":"./js/verwaltung.js?v=133","./js/zeichnen.js":"./js/zeichnen.js?v=133","./js/wind.js":"./js/wind.js?v=133","./js/info.js":"./js/info.js?v=133","./js/hochsitz.js":"./js/hochsitz.js?v=133","./js/zeichen.js":"./js/zeichen.js?v=133","./js/drohne.js":"./js/drohne.js?v=133","./js/passwort.js":"./js/passwort.js?v=133","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=133","./js/jzregeln.js":"./js/jzregeln.js?v=133","./js/windfahne.js":"./js/windfahne.js?v=133","./js/wetter.js":"./js/wetter.js?v=133"}}</script>
+<script type="module" src="js/landwirt.js?v=133"></script>
 </body>
 </html>

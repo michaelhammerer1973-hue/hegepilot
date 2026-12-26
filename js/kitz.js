@@ -304,9 +304,9 @@ export function erzeugeKitz(c) {
     const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
     l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, 'Mahd geplant, noch kein Team'),
       punkt('repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'schraffiert = abgesucht, mähbar'),
-      el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen'),
       punkt('repeating-linear-gradient(-45deg,#14201a 0 1.5px,transparent 1.5px 5px),repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'gekreuzt = gemäht'),
-      el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'gesperrt, wird nicht gemäht')));
+      el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'roter Rand = gesperrt, wird nicht gemäht'),
+      el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen')));
   }
 
   /* ---------- Seitenleiste ---------- */
