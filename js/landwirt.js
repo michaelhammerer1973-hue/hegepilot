@@ -139,7 +139,7 @@ function zeichneKarte() {
     if (p && p.kitze) {
       L.marker(flaeche.getBounds().getCenter(), { icon: tropfenIcon(L, 'K', ROT), interactive: false, keyboard: false }).addTo(ebene);
       for (const o of p.boxen) {
-        L.marker([o.lat, o.lng], { icon: tropfenIcon(L, 'kitz', o.freigelassen_am ? GRUEN : ROT), title: 'Kitzbox', interactive: false }).addTo(ebene);
+        L.marker([o.lat, o.lng], { icon: tropfenIcon(L, 'kitz', o.freigelassen_am ? GRUEN : ROT), title: `Kitzbox ${o.nr || ''}`, interactive: false }).addTo(ebene);
       }
     }
   }
@@ -180,7 +180,7 @@ function zeichneBlatt() {
   }
   if (e && e.kitze && e.boxen.length) {
     p.append(el('div', { class: 'acts' }, ...e.boxen.map((o, i) =>
-      el('a', { class: 'btn klein', href: ortLink(o), target: '_blank', rel: 'noopener' }, `📍 Kitzbox ${i + 1}`))));
+      el('a', { class: 'btn klein', href: ortLink(o), target: '_blank', rel: 'noopener' }, `📍 Kitzbox ${o.nr || i + 1}`))));
   }
   // Weitere Tage, an denen diese Fläche zum Mähen steht
   const tage = S.plan.filter(x => x.feldstueck_id === f.id && x.datum >= heute() && x.datum !== S.datum).map(x => x.datum);
