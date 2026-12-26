@@ -59,6 +59,11 @@ const AUGE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke
 export function passwortFeld(attr = {}) {
   const i = bau('input');
   for (const [k, v] of Object.entries({ type: 'password', autocomplete: 'new-password', required: '', minlength: '10', ...attr })) i.setAttribute(k, v);
+  return [mitAuge(i), i];
+}
+
+// Auge an ein Passwortfeld hängen; ein schon eingebautes Feld bleibt an seiner Stelle
+export function mitAuge(i) {
   const auge = bau('button', 'auge');
   auge.type = 'button'; auge.innerHTML = AUGE;
   const stelle = offen => {
@@ -68,8 +73,11 @@ export function passwortFeld(attr = {}) {
   auge.addEventListener('click', () => stelle(i.type === 'password'));
   stelle(false);
   const huelle = bau('span', 'passfeld');
+  if (i.parentNode) i.replaceWith(huelle);
   huelle.append(i, auge);
-  return [huelle, i];
+  // Nach dem Abschicken oder Leeren wieder verdeckt
+  i.form?.addEventListener('submit', () => stelle(false));
+  return huelle;
 }
 
 // Kurzer Hinweis, der oben auf der Karte schwebt; ohne Text verschwindet er

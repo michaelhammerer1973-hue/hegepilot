@@ -29,7 +29,8 @@ import { erzeugeVerwaltung } from './verwalten.js';
 import { codeAusLink, zeigeEinladung } from './einladung.js';
 import { neuAusLink, zeigeNeuesRevier } from './neu.js';
 import { erzeugeAssistent } from './assistent.js';
-import { frage, hinweis, kartenhinweis } from './dialog.js';
+import { frage, hinweis, kartenhinweis, mitAuge } from './dialog.js';
+mitAuge(document.querySelector('#passwort'));
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
