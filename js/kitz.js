@@ -19,7 +19,6 @@ const LEISTE = {
   flaechen: '<path d="M3 6l8-3 10 4-2 12-9 2-7-5zM11 3l-1 18M10 11l11-4"/>',
 };
 const MARKE = '#e64980';   // Flächen des gewählten Landwirts
-const GEMAEHT = '#2f9e44';
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const uhr = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 // Kartenlink zu einem Kitzbox-Standort: öffnet auf jedem Handy die Karten-App zum Hinfinden
@@ -81,14 +80,16 @@ export function erzeugeKitz(c) {
   const kitzeAuf = f => { const p = K.plan.get(f.id); return (p && K.kitze.get(p.id)) || 0; };
 
   // Schraffur in Teamfarbe: ein unsichtbares SVG hält die Muster, die Karte verweist darauf
-  function schraffur(farbe) {
-    const id = 'schraff-' + farbe.replace(/[^a-z0-9]/gi, '');
+  // Gemäht: zusätzlich dunkle Striche quer dazu (gekreuzt), das fällt auch in der Sonne auf
+  function schraffur(farbe, gekreuzt = false) {
+    const id = (gekreuzt ? 'kreuz-' : 'schraff-') + farbe.replace(/[^a-z0-9]/gi, '');
     if (!document.getElementById(id)) {
       const ns = 'http://www.w3.org/2000/svg';
       const neu = (tag, werte) => { const e = document.createElementNS(ns, tag); for (const [a, v] of Object.entries(werte)) e.setAttribute(a, v); return e; };
       const svg = neu('svg', { width: 0, height: 0, style: 'position:absolute', 'aria-hidden': 'true' });
       const muster = neu('pattern', { id, patternUnits: 'userSpaceOnUse', width: 9, height: 9, patternTransform: 'rotate(45)' });
       muster.append(neu('rect', { width: 9, height: 9, fill: farbe }), neu('rect', { width: 4, height: 9, fill: '#fff' }));
+      if (gekreuzt) muster.append(neu('rect', { width: 9, height: 2.5, fill: '#14201a' }));
       svg.append(muster); document.body.append(svg);
     }
     return `url(#${id})`;
@@ -249,7 +250,7 @@ export function erzeugeKitz(c) {
       Object.assign(stil, { color: gewaehlt ? '#14201a' : MARKE, weight: 5 });
       if (!p && !f.gesperrt) Object.assign(stil, { fillColor: MARKE, fillOpacity: 0.45 });
     }
-    if (p && p.gemaeht_am) Object.assign(stil, { color: gewaehlt ? '#14201a' : GEMAEHT, weight: 4 });
+    if (p && p.gemaeht_am) Object.assign(stil, { fillColor: schraffur(farbe, true), fillOpacity: 0.95, color: gewaehlt ? '#14201a' : farbe, weight: gewaehlt ? 4 : 2.5 });
     if (p && p.wartet) Object.assign(stil, { color: '#14201a', weight: 3, dashArray: '4 5' });
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => {
@@ -304,7 +305,7 @@ export function erzeugeKitz(c) {
     l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, 'Mahd geplant, noch kein Team'),
       punkt('repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'schraffiert = abgesucht, mähbar'),
       el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen'),
-      el('span', {}, el('i', { class: 'sw', style: `background:transparent;border:3px solid ${GEMAEHT}` }), 'grüner Rand = gemäht'),
+      punkt('repeating-linear-gradient(-45deg,#14201a 0 1.5px,transparent 1.5px 5px),repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'gekreuzt = gemäht'),
       el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'gesperrt, wird nicht gemäht')));
   }
 
