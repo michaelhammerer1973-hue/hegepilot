@@ -39,11 +39,11 @@ function einladen(revier) {
 const tag = s => new Date(s.length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
 
 // Eine Zeile je Revier; ein Tipp auf die Zeile öffnet darunter Einladen, Probeabo und Sperre
-const SPALTEN = ['Revier', 'Admin', 'Probeabo seit', 'Abo seit', 'Paket gebucht', 'Jagd-Nutzer', 'nur Kitzsuche', 'Landwirte', 'Paket berechnet', 'Bestätigt am'];
+const SPALTEN = ['Revier', 'Admin', 'Probeabo seit', 'Abo seit', 'Löschbar ab', 'Paket gebucht', 'Jagd-Nutzer', 'nur Kitzsuche', 'Landwirte', 'Paket berechnet', 'Bestätigt am'];
 let auswahl = null, suche = '', sortNach = 0, sortAb = false;
 
 const schluessel = [r => r.name, r => r.admins || '', r => r.angelegt_am || '', r => (r.kostenlos ? '' : r.pflichtig_ab || ''),
-  r => (r.kostenlos ? 'kostenlos' : abr.paket(r.paket)?.cent || 0), r => r.jagd ?? -1, r => r.kitz ?? -1, r => r.landwirte ?? -1,
+  r => r.loesch_ab || '', r => (r.kostenlos ? 'kostenlos' : abr.paket(r.paket)?.cent || 0), r => r.jagd ?? -1, r => r.kitz ?? -1, r => r.landwirte ?? -1,
   r => (r.kostenlos || !('jagd' in r) ? 0 : abr.paket(abr.passendesPaket(r.jagd)).cent), r => r.gelesen_am || ''];
 // Leeres steht immer am Ende
 function vergleich(a, b) {
@@ -60,7 +60,9 @@ function zellen(r) {
   const abo = r.kostenlos ? '–' : !r.pflichtig_ab ? '–' : r.pflichtig_ab > heute ? 'ab ' + tag(r.pflichtig_ab) : tag(r.pflichtig_ab);
   const gebucht = r.kostenlos ? 'kostenlos' : abr.paket(r.paket)?.name || '–';
   const jagd = 'jagd' in r ? String(r.jagd) : '–';
-  return [r.admins || '–', r.angelegt_am ? tag(r.angelegt_am) : '–', abo, gebucht, jagd, r.kitz ?? '–', r.landwirte ?? '–',
+  // Datum nur, wenn das Ende feststeht (Probe ohne Bestellung oder Kündigung); „jetzt“, wenn die Frist um ist
+  const weg = !r.loesch_ab ? '–' : faellig(r) ? `jetzt (seit ${tag(r.loesch_ab)})` : tag(r.loesch_ab);
+  return [r.admins || '–', r.angelegt_am ? tag(r.angelegt_am) : '–', abo, weg, gebucht, jagd, r.kitz ?? '–', r.landwirte ?? '–',
     r.kostenlos || !('jagd' in r) ? '–' : abr.paket(abr.passendesPaket(r.jagd)).name,
     r.gelesen_am ? tag(r.gelesen_am) : '–'];
 }
@@ -85,10 +87,18 @@ function probeMail(r) {
   return kasten;
 }
 
+// Letzter Tag des Probeabos; dasselbe Datum steht in der E-Mail an den Revieradmin
+function probeEnde(r) {
+  if (!r.pflichtig_ab) return `Probeabo beendet am ${tag(r.probe_beendet_am)}.`;
+  const d = new Date(r.pflichtig_ab + 'T12:00:00'); d.setDate(d.getDate() - 1);
+  const ende = d.toLocaleDateString('sv-SE');
+  return `Probeabo ${ende < new Date().toLocaleDateString('sv-SE') ? 'endete' : 'endet'} am ${tag(ende)} (entschieden am ${tag(r.probe_beendet_am)}).`;
+}
+
 function probeTeil(r) {
   if (!r.probe_verdacht_zu) return [];
   if (!probeOffen(r)) {
-    if (r.probe_beendet_am) return [el('p', { class: 'leer' }, `Probeabo beendet am ${tag(r.probe_beendet_am)}.`), probeMail(r)];
+    if (r.probe_beendet_am) return [el('p', { class: 'leer' }, probeEnde(r)), probeMail(r)];
     return [el('p', { class: 'leer' }, r.probe_geprueft_am ? 'Wiederholtes Gebiet geprüft, in Ordnung.' : '')];
   }
   const entscheiden = beenden => async () => {
@@ -129,7 +139,17 @@ function loeschTeil(r) {
       await zeichne();
     } catch (e) { melde(e.message); weg.disabled = false; }
   });
-  return el('div', {}, ...(faellig(r) ? [el('p', {}, el('b', {}, `Löschfrist seit ${tag(r.loesch_ab)} abgelaufen.`))] : []), auf, form);
+  // Nach einem beendeten Probeabo bleiben 6 Monate zum Aufwecken oder Sichern: so lange ausgegraut.
+  // Der Haken ist für Testreviere und für Kunden, die selbst um Löschung bitten.
+  const sperre = [];
+  if (r.probe_beendet_am && !r.kostenlos && r.loesch_ab > new Date().toLocaleDateString('sv-SE')) {
+    auf.disabled = true;
+    const trotzdem = el('input', { type: 'checkbox' });
+    trotzdem.addEventListener('change', () => { auf.disabled = !trotzdem.checked; if (!trotzdem.checked) zu.click(); });
+    sperre.push(el('p', { class: 'leer' }, `Löschbar ab ${tag(r.loesch_ab)} (6 Monate nach dem Ende, falls bis dahin nicht gebucht wird).`),
+      el('label', { class: 'haken' }, trotzdem, ' Trotzdem freischalten (Testrevier oder Wunsch des Kunden)'));
+  }
+  return el('div', {}, ...(faellig(r) ? [el('p', {}, el('b', {}, `Löschfrist seit ${tag(r.loesch_ab)} abgelaufen.`))] : []), auf, ...sperre, form);
 }
 
 // Fotos und Jagdscheine gelöschter Reviere aus dem Speicher nehmen; gibt zurück, wie viele übrig sind
