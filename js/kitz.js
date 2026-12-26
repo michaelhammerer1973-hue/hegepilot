@@ -455,7 +455,7 @@ export function erzeugeKitz(c) {
     if (!boegen.length) return null;
     return boegen.map(b => {
       const wahl = el('select', { 'aria-label': 'Erinnerung bei belegter Kitzbox' },
-        ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => el('option', { value: n }, `nach ${n} Stunde${n > 1 ? 'n' : ''}`)));
+        ...[1, 2, 3, 4, 5].map(n => el('option', { value: n }, `nach ${n} Stunde${n > 1 ? 'n' : ''}`)));
       wahl.value = b.kitzbox_stunden;
       wahl.addEventListener('change', () => sichern(async () => {
         await api.aufrufen('kitzbox_zeit_setzen', { p_bogen: b.id, p_stunden: Number(wahl.value) });

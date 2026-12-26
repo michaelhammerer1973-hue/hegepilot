@@ -20,7 +20,7 @@ const BEREICHE = [
     ['Landwirt', 'Über die Suche wählen: seine Flächen werden pink, ein Tipp plant sie ein.'],
     ['Team-Anmeldung', 'Je Mähtag unter „Teams“ das Team antippen und „Bin am Start!“ anhaken. Der Planer legt Uhrzeit und Treffpunkt fest und lädt per WhatsApp ein. Die Nadel „T“ auf der Karte antippen: Uhrzeit, wer dabei ist und Navigieren.'],
     ['Suche', 'Team übernimmt, „abgesucht“ (schraffiert) oder Kitzfund (rotes K).'],
-    ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, das Zeichen wird grün. Unter „Mahd“ stehen alle Boxen des Tages. Dort stellt der Planer ein, nach wie vielen Stunden (1 bis 8) bei belegter Box eine Benachrichtigung kommt.'],
+    ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, das Zeichen wird grün. Unter „Mahd“ stehen alle Boxen des Tages. Dort stellt der Planer ein, nach wie vielen Stunden (1 bis 5) bei belegter Box eine Benachrichtigung kommt.'],
     ['Gemäht', 'Fläche antippen → „Gemäht“ (etwa nach dem Anruf des Landwirts; er kann es in seiner Ansicht auch selbst antippen). Planer und Suchteam bekommen Bescheid, bei belegter Kitzbox mit „Kitze freilassen“. Die Fläche ist dann gekreuzt schraffiert.'],
     ['Mahd gemeldet', 'Meldet ein Landwirt in seiner Ansicht einen Mähtag, bekommen die Planer des Revierbogens eine Benachrichtigung (Glocke im Benutzermenü einschalten).'],
     ['Nachweis', 'Benutzermenü → Statistik → „Einsatznachweis“ (Admin Revierbogen, Revieradmin): je Tag und Landwirt ansehen, drucken, weiterschicken.'],
