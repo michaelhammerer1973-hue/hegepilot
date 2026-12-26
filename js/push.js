@@ -15,21 +15,47 @@ const melden = a => { const j = a.toJSON(); return api.aufrufen('push_anmelden',
 
 export const an = async () => moeglich() && Notification.permission === 'granted' && !!(await abo());
 
-// Beim Start: vorhandenes Gerät der angemeldeten Person zuordnen, Schlüssel für den Knopf bereitlegen
-export async function auffrischen() {
+// Die Wahl je Person und Gerät: Beim Abmelden wird das Gerät abgemeldet (sonst kämen dort fremde Nachrichten an),
+// beim nächsten Anmelden schaltet es sich von selbst wieder ein, wenn die Glocke vorher an war
+const wunschAblage = person => `hegepilot.pushwunsch.${person}`;
+export const merkeWunsch = (person, an) => localStorage.setItem(wunschAblage(person), an ? '1' : '0');
+// Ohne gemerkte Wahl (Anmeldungen von früher) zählt, dass diese Person schon gefragt wurde und das Gerät es erlaubt
+const gewollt = person => {
+  const w = localStorage.getItem(wunschAblage(person));
+  return w === '1' || (w === null && !!localStorage.getItem(`hegepilot.pushgefragt.${person}`));
+};
+
+async function anschliessen() {
+  const key = roh(await holeSchluessel());
+  const reg = await navigator.serviceWorker.ready;
+  await melden(await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+}
+
+// Beim Start: vorhandenes Gerät der angemeldeten Person zuordnen, sonst bei gemerkter Wahl wieder anschließen
+export async function auffrischen(person) {
   if (!moeglich()) return;
+  const erlaubt = Notification.permission === 'granted';
   const a = await abo();
-  if (a && Notification.permission === 'granted') await melden(a); else await holeSchluessel();
+  if (a && erlaubt) { await melden(a); merkeWunsch(person, true); return; }
+  await holeSchluessel();   // für die Glocke bereitlegen
+  if (!erlaubt || !gewollt(person)) return;
+  try { await anschliessen(); merkeWunsch(person, true); }
+  catch {
+    // Manche Geräte (iPhone) erlauben das nur nach einem Tipp: beim ersten Tipp nachholen
+    const beimTipp = ev => {
+      document.removeEventListener('click', beimTipp, true);
+      if (ev.target.closest('#pushknopf, #abmelden')) return;
+      anschliessen().then(() => { merkeWunsch(person, true); document.dispatchEvent(new Event('pushstand')); }).catch(() => {});
+    };
+    document.addEventListener('click', beimTipp, true);
+  }
 }
 
 export async function einschalten() {
   if (await Notification.requestPermission() !== 'granted') {
     throw new Error('Benachrichtigungen sind blockiert. Bitte in den Einstellungen des Geräts für HegePilot erlauben.');
   }
-  const key = roh(await holeSchluessel());
-  const reg = await navigator.serviceWorker.ready;
-  const a = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  await melden(a);
+  await anschliessen();
 }
 
 export async function ausschalten() {
@@ -54,7 +80,7 @@ export async function einmalFragen(person) {
     document.removeEventListener('click', beimTipp, true);
     // Gemerkt wird erst eine Entscheidung; wer die Abfrage nur wegtippt, wird beim nächsten Öffnen wieder gefragt
     const merken = () => { if (Notification.permission !== 'default') localStorage.setItem(ablage, '1'); };
-    einschalten().then(() => document.dispatchEvent(new Event('pushstand'))).catch(() => {}).finally(merken);
+    einschalten().then(() => { merkeWunsch(person, true); }).then(() => document.dispatchEvent(new Event('pushstand'))).catch(() => {}).finally(merken);
   };
   document.addEventListener('click', beimTipp, true);
 }

@@ -608,6 +608,7 @@ $('#pushknopf').addEventListener('click', async () => {
     const an = await push.an();
     push.merkeEntscheidung(api.meineId());
     if (an) await push.ausschalten(); else await push.einschalten();
+    push.merkeWunsch(api.meineId(), !an);
     await zeigePush();
     await hinweis(an ? 'Benachrichtigungen ausgeschaltet.' : 'Benachrichtigungen eingeschaltet.');
   } catch (e) { await hinweis(e.message); zeigePush(); }
@@ -788,7 +789,7 @@ async function start() {
   else uvv.erinnern(() => oeffneAufgabe('uvv'));
   if (!S.jagdGesperrt) scheine.erinnern();
   await speicherMelden();
-  push.auffrischen().catch(() => {}).then(zeigePush);
+  push.auffrischen(api.meineId()).catch(() => {}).then(zeigePush);
   // Link aus der WhatsApp-Einladung zum Arbeitseinsatz
   const nachricht = await push.holeNachricht().catch(() => null);
   // Mit einer angetippten Nachricht zuerst diese zeigen, die Einsätze öffnet dann „Ansehen“
