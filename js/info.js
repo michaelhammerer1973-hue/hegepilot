@@ -43,7 +43,7 @@ const BEREICHE = [
     ['Begehungsschein', 'Im Original mitführen. Der Admin Revierbogen trägt unter „Revier verwalten → Mitglieder“ ein, bis wann er gilt. Vier Wochen vor Ablauf kommt eine Erinnerung.'],
   ]],
   ['meldungen', 'Meldungen', [
-    ['Schreiben', 'Menü → „Meldungen“: an den eigenen Revierbogen oder das ganze Revier, auf Wunsch mit Ort auf der Karte.'],
+    ['Schreiben', 'Menü → „Meldungen“: an den eigenen Revierbogen; der Schalter „Ganzes Revier“ schickt sie an alle. Auf Wunsch mit Ort auf der Karte.'],
     ['Sichtbar', '30 Tage lang. Löschen kann sie der Verfasser oder der Admin Revierbogen.'],
   ]],
   ['jagdzeiten', 'Jagdzeiten', [

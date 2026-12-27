@@ -954,8 +954,12 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 .meldfenster{width:min(520px,calc(100vw - 20px));max-height:calc(100dvh - 40px)}
 .meldform{display:grid;gap:8px;margin-bottom:12px}
 .meldform textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px}
-.meldziel{display:flex;gap:8px;flex-wrap:wrap}.meldziel .btn{flex:1;justify-content:center}
-.meldziel .btn[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
+.meldziel{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.meldform .schieber{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.meldform .schieber input{appearance:none;-webkit-appearance:none;width:52px;height:30px;min-width:52px;min-height:30px;margin:0;padding:0;border:0;border-radius:999px;cursor:pointer;
+  background:radial-gradient(circle at 15px 15px,#fff 12px,transparent 13px) no-repeat,#8a938d}
+.meldform .schieber input:checked{background:radial-gradient(circle at 37px 15px,#fff 12px,transparent 13px) no-repeat,var(--forest)}
+.meldfenster h4{margin:0 0 4px}
 .meldform .acts{display:flex;gap:8px;justify-content:space-between}
 .meldung{border-top:1px solid #8884;padding:10px 0}
 .meldung.ungelesen{border-left:4px solid #f4c430;padding-left:8px}

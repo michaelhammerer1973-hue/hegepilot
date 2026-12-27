@@ -10,7 +10,7 @@ const wann = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '
 export function erzeugeMeldungen(c) {
   const { S, el } = c;
   // Der Entwurf bleibt stehen, während man den Ort auf der Karte wählt
-  const M = { liste: [], revier: null, an: undefined, text: '', ort: null, dlg: null, nadel: null };
+  const M = { liste: [], revier: null, an: null, weit: false, text: '', ort: null, dlg: null, nadel: null };
   const ablage = () => `hegepilot.meldungen.${api.meineId()}.${S.revierId}`;
   const gelesen = () => Number(localStorage.getItem(ablage())) || 0;
   const neu = () => (M.revier === S.revierId ? M.liste.filter(m => m.id > gelesen() && m.benutzer_id !== api.meineId()).length : 0);
@@ -59,38 +59,48 @@ export function erzeugeMeldungen(c) {
       el('p', {}, m.text), ...(fuss.children.length ? [fuss] : []));
   }
 
-  // An wen: zuerst der eigene Bogen (der kleinere Kreis), „ganzes Revier“ muss man bewusst wählen
+  // An wen: Grundstellung ist der eigene Bogen (der kleinere Kreis), „ganzes Revier“ schiebt man bewusst zu.
+  // Der Schalter gilt nur für die neue Meldung, er filtert die Liste nicht.
   function formular() {
     const boegen = c.boegen();
-    const ziele = [...boegen, null];
-    if (!ziele.includes(M.an)) M.an = ziele[0];
-    const an = el('div', { class: 'meldziel', role: 'group', 'aria-label': 'Wer soll die Meldung sehen?' }, ...ziele.map(id => {
-      const b = el('button', { type: 'button', class: 'btn', 'aria-pressed': String(M.an === id) }, id ? c.bogenName(id) : 'Ganzes Revier');
-      b.addEventListener('click', () => { M.an = id; for (const x of an.children) x.setAttribute('aria-pressed', String(x === b)); });
-      return b;
-    }));
+    if (!boegen.includes(M.an)) M.an = boegen[0] || null;
+    // Gibt es nur einen Bogen (oder keinen eigenen), ist nichts zu wählen
+    const nurRevier = S.boegen.length < 2 || !boegen.length;
+    const senden = el('button', { type: 'button', class: 'btn pri' });
+    const schalter = el('input', { type: 'checkbox', role: 'switch' });
+    schalter.checked = M.weit;
+    const beschriften = () => { senden.textContent = S.boegen.length < 2 ? 'Senden' : `An ${nurRevier || M.weit ? 'ganzes Revier' : c.bogenName(M.an)} senden`; };
+    schalter.addEventListener('change', () => { M.weit = schalter.checked; beschriften(); });
+    let wahl = null;
+    if (boegen.length > 1) {   // ein Schalter kennt nur zwei Stellungen
+      wahl = el('select', { 'aria-label': 'Bogen' }, ...boegen.map(id => el('option', { value: id }, c.bogenName(id))));
+      wahl.value = String(M.an);
+      wahl.addEventListener('change', () => { M.an = Number(wahl.value); beschriften(); });
+    }
+    const an = nurRevier ? null : el('div', { class: 'meldziel' }, el('label', { class: 'schieber' }, schalter, el('span', {}, 'Ganzes Revier')), ...(wahl ? [wahl] : []));
+    beschriften();
+    M.zurueck = () => { M.weit = false; schalter.checked = false; beschriften(); };
     const text = el('textarea', { rows: 3, maxlength: 1000, placeholder: 'z. B. Zaun an der Wiese beim Hochsitz', 'aria-label': 'Meldung' });
     text.value = M.text;
     text.addEventListener('input', () => { M.text = text.value; });
     const ort = el('button', { type: 'button', class: 'btn' }, M.ort ? '📍 Ort gesetzt ✕' : '📍 Ort');
     ort.addEventListener('click', () => { if (M.ort) { M.ort = null; ort.textContent = '📍 Ort'; } else waehleOrt(); });
-    const senden = el('button', { type: 'button', class: 'btn pri' }, 'Senden');
     senden.addEventListener('click', async () => {
       if (!M.text.trim()) return text.focus();
       senden.disabled = true;
       try {
-        await api.aufrufen('meldung_schreiben', { p_revier: S.revierId, p_bogen: M.an, p_text: M.text, p_lat: M.ort ? M.ort.lat : null, p_lng: M.ort ? M.ort.lng : null });
-        M.text = ''; M.ort = null; text.value = ''; ort.textContent = '📍 Ort';
+        await api.aufrufen('meldung_schreiben', { p_revier: S.revierId, p_bogen: nurRevier || M.weit ? null : M.an, p_text: M.text, p_lat: M.ort ? M.ort.lat : null, p_lng: M.ort ? M.ort.lng : null });
+        M.text = ''; M.ort = null; text.value = ''; ort.textContent = '📍 Ort'; M.zurueck();
         ausgang(500);   // Benachrichtigung anstoßen
         await laden(); merkeGelesen(); zeichneListe();
       } catch (e) { await hinweis(e.message); }
       senden.disabled = false;
     });
-    return el('div', { class: 'meldform' }, an, text, el('div', { class: 'acts' }, ort, senden));
+    return el('div', { class: 'meldform' }, text, ...(an ? [an] : []), el('div', { class: 'acts' }, ort, senden));
   }
 
   // ✕ heißt abbrechen: Entwurf und Ort sind dann weg
-  const verwerfen = () => { M.text = ''; M.ort = null; };
+  const verwerfen = () => { M.text = ''; M.ort = null; M.weit = false; };
 
   function oeffnen() {
     if (wahlEnde) wahlEnde();
@@ -100,7 +110,7 @@ export function erzeugeMeldungen(c) {
     zu.addEventListener('click', () => { verwerfen(); dlg.close(); });
     dlg.addEventListener('cancel', verwerfen);
     dlg.addEventListener('close', () => { if (M.dlg === dlg) M.dlg = null; dlg.remove(); });
-    dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Meldungen'), zu), formular(), el('div', { class: 'meldliste' }));
+    dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Meldungen'), zu), formular(), el('h4', {}, 'Bisherige Meldungen'), el('div', { class: 'meldliste' }));
     document.body.append(dlg);
     M.dlg = dlg;
     zeichneListe();
