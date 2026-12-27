@@ -29,7 +29,7 @@ import { erzeugeVerwaltung } from './verwalten.js';
 import { codeAusLink, zeigeEinladung } from './einladung.js';
 import { neuAusLink, zeigeNeuesRevier } from './neu.js';
 import { erzeugeAssistent } from './assistent.js';
-import { frage, hinweis, kartenhinweis, mitAuge } from './dialog.js';
+import { frage, hinweis, kartenhinweis, mitAuge, nachNachname } from './dialog.js';
 mitAuge(document.querySelector('#passwort'));
 
 const $ = s => document.querySelector(s);
@@ -142,6 +142,7 @@ async function ladeRevier() {
       .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
     api.abfragen('landwirte', `${q}&select=id,name,vorname,nachname,handy&order=name`),
   ]);
+  S.landwirte.sort(nachNachname);
   const [piloten, stande, zugang] = await Promise.all([
     api.abfragen('drohnenpiloten', `${q}&select=benutzer_id`).catch(() => []),
     api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []),

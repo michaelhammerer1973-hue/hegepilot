@@ -74,9 +74,10 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
   // Auswahl „neuer Landwirt“ für den Wechsel: wert() legt einen neuen Landwirt bei Bedarf an (null = lösen)
   function landwirtWahl(ohne, ohneLoesen) {
     const wahl = el('select', {}, el('option', { value: '' }, 'Bitte wählen …'));
-    for (const l of S.landwirte) if (l.id !== ohne) wahl.append(el('option', { value: l.id }, l.name));
-    wahl.append(el('option', { value: 'neu' }, 'Neuer Landwirt …'));
+    // Oben die beiden Sonderfälle, darunter die Landwirte nach Nachnamen
     if (!ohneLoesen) wahl.append(el('option', { value: 'keiner' }, 'keinem (Zuordnung lösen)'));
+    wahl.append(el('option', { value: 'neu' }, 'Neuer Landwirt …'));
+    for (const l of S.landwirte) if (l.id !== ohne) wahl.append(el('option', { value: l.id }, l.name));
     if (ohneLoesen) wahl.setAttribute('aria-label', 'Neuer Bewirtschafter');
     const name = namenFelder({}, 'Nachname oder Betrieb'), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
     const neu = el('div', { class: 'setzblock' },

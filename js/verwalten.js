@@ -8,7 +8,7 @@ import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
 import { polygon, ecken, hektar } from './zeichnen.js';
-import { frage, hinweis, namenFelder } from './dialog.js';
+import { frage, hinweis, namenFelder, nachNachname } from './dialog.js';
 
 // Gesamte Fläche aller äußeren Ringe einer Grenze in Hektar
 const grenzeHa = geo => (geo?.features || []).reduce((s, f) => s + (f.geometry.type === 'Polygon' ? hektar(f.geometry.coordinates[0].map(([lng, lat]) => [lat, lng])) : 0), 0);
@@ -26,7 +26,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, wechsleRevier, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, landwirt: null, suche: '' };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, landwirt: null, suche: '' };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -74,12 +74,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   const geprueft = async versprechen => { if (!(await versprechen).length) throw new Error('Nicht gespeichert. Ist „Revieradmin“ eingeschaltet?'); };
 
   // Auswahl der Rechte in einem Bogen; vorbelegt(bogenId) liefert den jetzigen Stand
-  function rechteFelder(vorbelegt = () => ({}), start = jetzigerBogen()) {
+  function rechteFelder(vorbelegt = () => ({}), start = jetzigerBogen(), { pilot } = {}) {
     const boegen = meineBoegen();
     const bogen = wahl(boegen.map(b => [b.id, b.name]), (boegen.find(b => b.id === start) || boegen[0] || {}).id);
     const chef = el('input', { type: 'checkbox' });
     const rest = el('div', { class: 'setzblock' });
-    let kitz, jagd;
+    let kitz, jagd, anfang;
     const chefZeile = el('label', { class: 'haken' }, chef, ' Bogen-Admin (alle Rechte im Bogen)');
     chef.addEventListener('change', () => { if (chef.checked) hinweis(ROLLENTEXT.bogenadmin); });
     // Immer sichtbar; ohne das Recht ausgegraut und mit Hinweis, warum
@@ -95,25 +95,24 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       }
       rest.replaceChildren(feld('Kitzsuche', kitz), feld('Jagd', jagd));
       rest.hidden = chef.checked;
+      anfang = JSON.stringify(werte());
     }
     bogen.addEventListener('change', fuellen);
     chef.addEventListener('change', () => { rest.hidden = chef.checked; });
     fuellen();
-    const node = el('div', { class: 'setzblock' }, feld('Revierbogen', bogen));
+    const node = el('div', { class: 'setzblock' }, feld(S.boegen.length === 1 ? 'Revier' : 'Revierbogen', bogen));
+    if (pilot) node.append(pilot);
     node.append(chefZeile);
     if (!admin()) node.append(el('p', { class: 'leer' }, revierAdmin()
       ? 'Für Bogen-Admin zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
       : 'Bogen-Admins ernennt nur der Revieradmin.'));
     node.append(rest);
-    return {
-      node,
-      werte() {
-        const team = null;
-        return { p_bogen: Number(bogen.value),
-          p_kitz: chef.checked ? 'bogenadmin' : kitz.value || null, p_team: team,
-          p_jagd: chef.checked ? 'bogenadmin' : jagd.value || null };
-      },
-    };
+    function werte() {
+      return { p_bogen: Number(bogen.value), p_team: null,
+        p_kitz: chef.checked ? 'bogenadmin' : kitz.value || null,
+        p_jagd: chef.checked ? 'bogenadmin' : jagd.value || null };
+    }
+    return { node, werte, geaendert: () => JSON.stringify(werte()) !== anfang };
   }
 
   /* ---------- Mitglieder ---------- */
@@ -128,6 +127,13 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       }
       personen.set(z.benutzer_id, p);
     }
+    if (V.link && !V.link.landwirt) ziel.append(linkKasten(el, V.link));
+    if (V.neu && meineBoegen().length) ziel.append(einladenKarte());
+    else ziel.append(meineBoegen().length
+      ? knopf('＋ Neues Mitglied einladen', () => { V.neu = true; V.offen = null; V.link = null; V.meldung = ''; zeichne(); }, 'pri')
+      : el('p', { class: 'leer' }, revierAdmin() && !admin()
+        ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
+        : 'Lege zuerst unter „Revier“ einen Revierbogen an.'));
     if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
     for (const p of personen.values()) {
       // Kopfzeile je Mitglied: Name links, beim Ändern rechts das ✕
@@ -140,26 +146,27 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       // Den Admin eines Bogens ändert nur der Admin Gesamt
       const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
       if (!gesperrt && meineBoegen().length) {
-        const acts = el('div', { class: 'acts' });
-        if (V.offen === p.id) {
-          const zu = knopf('✕', () => { V.offen = null; zeichne(); }, 'zux'); zu.setAttribute('aria-label', 'Schließen'); kopf.append(zu);
-        } else acts.append(knopf('Rechte ändern', () => { V.offen = p.id; zeichne(); }, 'klein aendern'));
         // Sich selbst und Revieradmins kann man nicht archivieren
-        if (p.id !== api.meineId() && !p.revierAdmin) acts.append(knopf('Archivieren und Rechte entziehen', async () => {
+        if (p.id !== api.meineId() && !p.revierAdmin) karte.append(el('div', { class: 'acts' }, knopf('Archivieren und Rechte entziehen', async () => {
           const nur = admin() ? '' : ' in deinem Revierbogen';
           if (!await frage(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`, 'Archivieren')) return;
           aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
-        }, 'klein archivknopf'));
-        if (acts.children.length) karte.append(acts);
-      }
-      if (V.offen === p.id) {
-        const pilot = el('input', { type: 'checkbox' });
-        pilot.checked = S.piloten.has(p.id);
-        pilot.addEventListener('change', () => aktion(() => api.aufrufen('drohnenpilot_setzen', { p_revier: S.revierId, p_benutzer: p.id, p_an: pilot.checked }), 'Gespeichert.'));
-        karte.append(el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)'));
-        const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd, team: w.team }; }, [...p.boegen.keys()][0]);
-        karte.append(felder.node, el('p', { class: 'leer' }, '„keine“ bei beiden entfernt die Person aus diesem Bogen.'),
-          knopf('Rechte speichern', () => aktion(() => api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() }), 'Rechte gespeichert.'), 'pri speichern'));
+        }, 'klein archivknopf')));
+        if (V.offen !== p.id) kopf.append(symbolKnopf('✎', 'Rechte ändern', () => { V.offen = p.id; V.neu = false; zeichne(); }, 'stift'));
+        else {
+          const pilot = el('input', { type: 'checkbox' });
+          pilot.checked = S.piloten.has(p.id);
+          const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd }; }, [...p.boegen.keys()][0],
+            { pilot: el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)') });
+          const speichern = () => aktion(async () => {
+            if (pilot.checked !== S.piloten.has(p.id)) await api.aufrufen('drohnenpilot_setzen', { p_revier: S.revierId, p_benutzer: p.id, p_an: pilot.checked });
+            if (felder.geaendert()) await api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() });
+            V.offen = null;
+          }, 'Gespeichert.');
+          kopf.append(symbolKnopf('Speichern', 'Speichern', speichern, 'speichern'), symbolKnopf('✕', 'Schließen', () => { V.offen = null; zeichne(); }, 'zux'));
+          karte.append(felder.node);
+          if (!p.revierAdmin) karte.append(el('p', { class: 'leer' }, '„keine“ bei beiden entfernt die Person aus diesem Bogen.'));
+        }
       }
       const jagdBoegen = meineBoegen().filter(b => (p.boegen.get(b.id) || {}).jagd).map(b => b.id);
       if (jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
@@ -167,6 +174,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         async () => { V.meldung = `Nachweise für ${p.name} gespeichert.`; await neuLaden(); zeichne(); }));
       ziel.append(karte);
     }
+    offeneEinladungen(ziel, V.einladungen.filter(e => !e.landwirt_id));
     archiv(ziel);
   }
 
@@ -238,51 +246,57 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     });
   }
 
-  function einladen(ziel) {
-    if (!meineBoegen().length) return ziel.append(el('p', { class: 'leer' }, revierAdmin() && !admin()
-      ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
-      : 'Lege zuerst unter „Revier“ einen Revierbogen an.'));
-    if (V.link) ziel.append(linkKasten(el, V.link));
+  function offeneEinladungen(ziel, liste) {
+    if (liste.length) ziel.append(el('h3', {}, 'Offene Einladungen'));
+    for (const e of liste) {
+      const team = (S.teams.find(t => t.id === e.team_id) || {}).name;
+      const bis = new Date(e.gueltig_bis);
+      ziel.append(el('div', { class: 'msg' }, el('b', {}, e.name + (e.drohnenpilot ? ' (P)' : '')),
+        el('div', {}, e.landwirt_id ? 'Zugang für Landwirt' : `${e.bogen_id ? bogenName(e.bogen_id) + ': ' : ''}${rolleText({ ...e, team })}`),
+        el('p', { class: 'leer' }, bis < new Date() ? 'abgelaufen' : `gültig bis ${bis.toLocaleDateString('de-DE')}`),
+        el('div', { class: 'acts' }, knopf('Zurückziehen', () => aktion(() => geprueft(api.loeschen('einladungen', `id=eq.${e.id}`)), 'Einladung zurückgezogen.'), 'klein'))));
+    }
+  }
+
+  function einladenKarte() {
     const namen = namenFelder(), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
-    const felder = rechteFelder();
     const pilot = el('input', { type: 'checkbox' });
-    const form = el('form', { class: 'tool' }, ...namen.knoten, feld('Handynummer (freiwillig, für WhatsApp)', handy), felder.node,
-      el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)'),
+    const felder = rechteFelder();
+    const zu = symbolKnopf('✕', 'Schließen', () => { V.neu = false; zeichne(); }, 'zux');
+    const form = el('form', { class: 'msg mitglied offen' },
+      el('div', { class: 'mkopf' }, el('b', {}, 'Neues Mitglied'), el('button', { class: 'btn speichern', type: 'submit', title: 'Einladungslink erstellen', 'aria-label': 'Einladungslink erstellen' }, 'Speichern'), zu),
+      ...namen.knoten, feld('Handynummer (freiwillig, für WhatsApp)', handy),
+      el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)'), felder.node,
       el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen'));
     form.addEventListener('submit', async ev => {
       ev.preventDefault();
+      // Fehlendes vorher melden, damit die Eingaben stehen bleiben
+      if (!felder.werte().p_kitz && !felder.werte().p_jagd) return hinweis('Bitte eine Rolle für Kitzsuche oder Jagd wählen.');
+      try { handyNummer(handy.value); } catch (e) { return hinweis(e.message); }
       // Ein Jagd-Nutzer mehr: Fehlt das Paket oder ist es voll, erst bestätigen lassen, welches jetzt aktiv wird
       if (felder.werte().p_jagd && !await paketGesichert()) return;
       aktion(async () => {
         const nr = handyNummer(handy.value), w = felder.werte(), wer = namen.name();
-        if (!w.p_kitz && !w.p_jagd) throw new Error('Bitte eine Rolle für Kitzsuche oder Jagd wählen.');
         const code = await api.aufrufen('einladung_anlegen', { p_revier: S.revierId, p_name: wer, ...w });
         await api.aufrufen('einladung_namen', { p_code: code, p_vorname: namen.werte().vorname, p_nachname: namen.werte().nachname }).catch(() => {});
         // Fehlt das Kennzeichen, bleibt die Einladung gültig; es lässt sich unter „Mitglieder“ nachholen
         if (pilot.checked) await api.aufrufen('einladung_drohnenpilot', { p_code: code }).catch(() => {});
         V.link = { code, name: wer, revier: revierName(), handy: nr, kitz: w.p_kitz, jagd: w.p_jagd };
+        V.neu = false;
       });
     });
     if (V.stand && !V.stand.kostenlos) {
       const offeneLinks = offeneJagdLinks;
       const p = abr.paket(V.stand.paket);
-      ziel.append(el('p', { class: 'leer' }, !p ? revierAdmin() ? 'Beim ersten Jagd-Nutzer bestätigst du dein Paket. Berechnet wird erst nach den 6 kostenlosen Monaten.' : 'Für Jagd-Nutzer muss der Revieradmin zuerst ein Paket bestellen.'
+      form.append(el('p', { class: 'leer' }, !p ? revierAdmin() ? 'Beim ersten Jagd-Nutzer bestätigst du dein Paket. Berechnet wird erst nach den 6 kostenlosen Monaten.' : 'Für Jagd-Nutzer muss der Revieradmin zuerst ein Paket bestellen.'
         : p.nutzer === Infinity ? 'Paket: Unlimited.' : `Paket ${p.name}: ${V.stand.jagd_anzahl} von ${p.nutzer} Plätzen vergeben${offeneLinks() ? `, davon ${offeneLinks() === 1 ? 'ein versendeter Einladungslink' : `${offeneLinks()} versendete Einladungslinks`}` : ''}. Ein Link hält seinen Platz 7 Tage frei.`));
       // Paket voll: der Revieradmin kommt von hier direkt zum größeren Paket
-      if (p && V.stand.jagd_anzahl >= p.nutzer) ziel.append(revierAdmin()
+      if (p && V.stand.jagd_anzahl >= p.nutzer) form.append(revierAdmin()
         ? knopf('Größeres Paket buchen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri')
         : el('p', {}, 'Höchstzahl der Nutzer erreicht. Der Revieradmin kann ein größeres Paket buchen.'));
     }
-    ziel.append(form, el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));
-    if (V.einladungen.length) ziel.append(el('h3', {}, 'Offene Einladungen'));
-    for (const e of V.einladungen) {
-      const team = (S.teams.find(t => t.id === e.team_id) || {}).name;
-      const bis = new Date(e.gueltig_bis);
-      ziel.append(el('div', { class: 'msg' }, el('b', {}, e.name + (e.drohnenpilot ? ' (P)' : '')),
-        el('div', {}, `${e.bogen_id ? bogenName(e.bogen_id) + ': ' : ''}${rolleText({ ...e, team })}`),
-        el('p', { class: 'leer' }, bis < new Date() ? 'abgelaufen' : `gültig bis ${bis.toLocaleDateString('de-DE')}`),
-        el('div', { class: 'acts' }, knopf('Zurückziehen', () => aktion(() => geprueft(api.loeschen('einladungen', `id=eq.${e.id}`)), 'Einladung zurückgezogen.'), 'klein'))));
-    }
+    form.append(el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));
+    return form;
   }
 
   /* ---------- Landwirte: Flächen übertragen oder lösen, Ansicht freigeben ---------- */
@@ -293,18 +307,45 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const meine = seine.filter(darfFlaeche);
     const offen = V.landwirt === (l ? l.id : 0);
     const konten = l ? V.konten.filter(k => k.landwirt_id === l.id) : [];
-    const titel = knopf(`${offen ? '▾' : '▸'} ${l ? l.name : 'Ohne Landwirt'} · ${seine.length} Fläche${seine.length === 1 ? '' : 'n'}${konten.length ? ' · hat Zugang' : ''}`,
-      () => { V.landwirt = offen ? null : l ? l.id : 0; V.meldung = ''; V.link = null; zeichne(); }, 'breit');
+    const eingeladen = l && V.einladungen.some(e => e.landwirt_id === l.id && new Date(e.gueltig_bis) > new Date());
+    const titel = knopf(`${offen ? '▾' : '▸'} ${l ? l.name : 'Ohne Landwirt'}`,
+      () => { V.landwirt = offen ? null : l ? l.id : 0; V.meldung = ''; V.link = null; zeichne(); }, 'lwtitel');
+    titel.append(el('small', {}, `${seine.length} Fläche${seine.length === 1 ? '' : 'n'}${offen ? '' : konten.length ? ' · Zugang ✓' : eingeladen ? ' · eingeladen' : ''}`));
     titel.setAttribute('aria-expanded', String(offen));
-    const karte = el('div', { class: 'msg' }, titel);
+    // Kopfzeile bleibt beim Scrollen oben: Name, Zugang und Speichern
+    const kopf = el('div', { class: 'mkopf' }, titel);
+    const karte = el('div', { class: offen ? 'msg mitglied lw offen' : 'msg mitglied lw' }, kopf);
     if (!offen) return karte;
+
+    if (l) {
+      const namen = namenFelder(l.nachname ? l : { nachname: l.name }, 'Nachname oder Betrieb');
+      const handy = el('input', { type: 'tel', value: l.handy || '', placeholder: 'z. B. 0151 2345678' });
+      for (const k of konten) {
+        const haken = el('span', { class: 'zugang', title: `Zugang für ${k.name}` }, '✓ Zugang');
+        kopf.append(haken, symbolKnopf('Löschen', `Zugang von ${k.name} entfernen`, async () => {
+          if (await frage(`Zugang von ${k.name} entfernen?`, 'Entfernen')) aktion(() => geprueft(api.loeschen('landwirt_zugaenge', `benutzer_id=eq.${k.benutzer_id}&landwirt_id=eq.${l.id}`)), 'Zugang entfernt.');
+        }, 'loeschen'));
+      }
+      kopf.append(symbolKnopf('Speichern', 'Speichern', () => {
+        if (namen.fehlt()) return hinweis('Bitte den Nachnamen oder Betrieb eingeben.');
+        aktion(async () => {
+          await geprueft(api.aendern('landwirte', `id=eq.${l.id}`, { ...namen.werte(), name: namen.name(), handy: handyNummer(handy.value) }));
+        }, 'Gespeichert.');
+      }, 'speichern'));
+      karte.append(...namen.knoten, feld('Handynummer', handy));
+      if (V.link && V.link.landwirt === l.id) karte.append(linkKasten(el, V.link));
+      karte.append(knopf('Einladungslink erstellen', () => aktion(async () => {
+        const code = await api.aufrufen('einladung_landwirt', { p_revier: S.revierId, p_landwirt: l.id });
+        V.link = { code, name: l.name, revier: revierName(), handy: l.handy, landwirt: l.id };
+      }), 'klein'));
+    }
 
     if (meine.length) {
       const haken = meine.map(f => ({ f, box: el('input', { type: 'checkbox' }) }));
       const alle = el('input', { type: 'checkbox' });
       alle.addEventListener('change', () => haken.forEach(h => { h.box.checked = alle.checked; }));
       const wechsel = flaechen.landwirtWahl(l ? l.id : null);
-      karte.append(el('label', { class: 'haken' }, alle, el('b', {}, ' alle auswählen')),
+      karte.append(el('b', {}, 'Flächen'), el('label', { class: 'haken' }, alle, el('b', {}, ' alle auswählen')),
         ...haken.map(h => el('label', { class: 'haken' }, h.box, ` Fs. ${h.f.nummer} ${h.f.name} · ${Number(h.f.ha).toLocaleString('de-DE')} ha`)),
         wechsel.node,
         knopf('Ausgewählte übertragen', () => aktion(async () => {
@@ -316,25 +357,6 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (seine.length > meine.length) karte.append(el('p', { class: 'leer' }, `${seine.length - meine.length} weitere Fläche(n) liegen in einem anderen Bogen.`));
     if (!l) return karte;
 
-    const namen = namenFelder(l.nachname ? l : { nachname: l.name }, 'Nachname oder Betrieb');
-    const handy = el('input', { type: 'tel', value: l.handy || '', placeholder: 'z. B. 0151 2345678' });
-    karte.append(el('b', {}, 'Daten'), ...namen.knoten, feld('Handynummer', handy),
-      knopf('Speichern', () => aktion(async () => {
-        if (namen.fehlt()) throw new Error('Bitte den Nachnamen oder Betrieb eingeben.');
-        await geprueft(api.aendern('landwirte', `id=eq.${l.id}`, { ...namen.werte(), name: namen.name(), handy: handyNummer(handy.value) }));
-      }, 'Gespeichert.'), 'klein speichern'));
-
-    karte.append(el('b', {}, 'Ansicht für den Landwirt'));
-    for (const k of konten) {
-      karte.append(el('div', { class: 'vzeile' }, el('span', {}, `Zugang: ${k.name}`),
-        knopf('Entfernen', async () => { if (await frage(`Zugang von ${k.name} entfernen?`, 'Entfernen')) aktion(() => geprueft(api.loeschen('landwirt_zugaenge', `benutzer_id=eq.${k.benutzer_id}&landwirt_id=eq.${l.id}`)), 'Zugang entfernt.'); }, 'klein loeschen')));
-    }
-    if (V.link && V.link.landwirt === l.id) karte.append(linkKasten(el, V.link));
-    karte.append(knopf('Einladungslink erstellen', () => aktion(async () => {
-      const code = await api.aufrufen('einladung_landwirt', { p_revier: S.revierId, p_landwirt: l.id });
-      V.link = { code, name: l.name, revier: revierName(), handy: l.handy, landwirt: l.id };
-    }), 'klein'));
-
     if (!seine.length) karte.append(knopf('Landwirt löschen', async () => {
       if (!await frage(`${l.name} löschen? Zugang und offene Einladungen verfallen.`, 'Löschen')) return;
       aktion(async () => {
@@ -345,18 +367,19 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         });
         V.landwirt = null;
       }, 'Landwirt gelöscht.');
-    }, 'klein loeschen'));
+    }, 'klein'));
     return karte;
   }
 
   function landwirte(ziel) {
     const suche = el('input', { type: 'search', placeholder: 'Landwirt suchen', 'aria-label': 'Landwirt suchen', value: V.suche });
-    const karten = [...S.landwirte].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(l => ({ text: l.name.toLowerCase(), node: landwirtKarte(l) }));
+    const karten = [...S.landwirte].sort(nachNachname).map(l => ({ text: l.name.toLowerCase(), node: landwirtKarte(l) }));
     const filtern = () => { V.suche = suche.value; const q = suche.value.trim().toLowerCase(); karten.forEach(k => { k.node.hidden = !k.text.includes(q); }); };
     suche.addEventListener('input', filtern); filtern();
     ziel.append(el('div', { class: 'tool' }, suche), ...karten.map(k => k.node));
     if (S.feldstuecke.some(f => !f.landwirt_id)) ziel.append(landwirtKarte(null));
     if (!S.landwirte.length) ziel.append(el('p', { class: 'leer' }, 'Noch keine Landwirte. Sie entstehen beim Import oder beim Einzeichnen.'));
+    offeneEinladungen(ziel, V.einladungen.filter(e => e.landwirt_id));
   }
 
   /* ---------- Bögen und Teams ---------- */
@@ -422,7 +445,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   async function aufteilen() {
-    if (!await frage('Dein Revier in Revierbögen aufteilen?\nAlles Bisherige bleibt im ersten Bogen. Zeichne danach die Grenze jedes Bogens.', 'Aufteilen')) return;
+    if (!await frage('Dein Revier in Revierbögen aufteilen?\nZeichne danach die Grenzen: Flächen, Jagdeinrichtungen und Abschüsse gehen nach ihrer Lage in den richtigen Bogen. Mitglieder, Teams und Kasse bleiben im ersten Bogen.', 'Aufteilen')) return;
     aktion(async () => {
       const erster = S.boegen[0];
       if (erster.name === 'Gesamtrevier') await geprueft(api.aendern('boegen', `id=eq.${erster.id}`, { name: 'Bogen 1' }));
@@ -533,7 +556,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
     if (!admin()) return ziel.append(el('p', { class: 'leer' }, 'Zum Übertragen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'));
     const personen = [...new Map(V.mitglieder.filter(z => z.benutzer_id !== api.meineId()).map(z => [z.benutzer_id, z.name])).entries()];
-    if (!personen.length) return ziel.append(el('p', { class: 'leer' }, 'Lade zuerst unter „Einladen“ die Person ein, die den Vertrag übernehmen soll.'));
+    if (!personen.length) return ziel.append(el('p', { class: 'leer' }, 'Lade zuerst unter „Mitglieder“ die Person ein, die den Vertrag übernehmen soll.'));
     const wahl = el('select', {}, el('option', { value: '' }, 'Bitte wählen'), ...personen.map(([id, name]) => el('option', { value: id }, name)));
     const abgeben = el('input', { type: 'checkbox' });
     ziel.append(el('div', { class: 'tool' }, feld('An', wahl), el('label', { class: 'haken' }, abgeben, ' Danach meine Revieradmin-Rechte abgeben'),
@@ -647,11 +670,11 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   function zeichne() {
     const offen = V.reiter === 'boegen' && admin() && S.boegen.find(b => b.id === V.bogen);
     if (offen) { dialog.replaceChildren(...bogenDetail(offen)); return; }
-    const reiter = [['mitglieder', 'Mitglieder'], ['einladen', 'Einladen'], ['landwirte', 'Landwirte'], ['fotos', 'Foto-Pflicht'], ...(admin() ? [['boegen', 'Revier']] : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
+    const reiter = [['mitglieder', 'Mitglieder'], ['landwirte', 'Landwirte'], ['fotos', 'Foto-Pflicht'], ...(admin() ? [['boegen', 'Revier']] : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
     if (!reiter.some(r => r[0] === V.reiter)) V.reiter = 'mitglieder';
     const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => { V.reiter = id; V.meldung = ''; zeichne(); }, V.reiter === id ? 'pri klein' : 'klein')));
     const inhalt = el('div', { class: 'vinhalt' });
-    ({ mitglieder, einladen, landwirte, fotos, boegen, abrechnung })[V.reiter](inhalt);
+    ({ mitglieder, landwirte, fotos, boegen, abrechnung })[V.reiter](inhalt);
     const oben = dialog.scrollTop;
     const zux = knopf('✕', () => dialog.close(), 'zux'); zux.setAttribute('aria-label', 'Schließen');
     dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), zux), leiste);
@@ -668,7 +691,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   async function oeffnen(start) {
     if (!dialog) { dialog = el('dialog', { class: 'feedback verwaltung' }); document.body.append(dialog); }
     V.meldung = ''; V.link = null; V.offen = null; V.bogen = null;
-    if (typeof start === 'string') V.reiter = start;
+    V.neu = start === 'einladen';
+    if (typeof start === 'string') V.reiter = V.neu ? 'mitglieder' : start;
     if (!S.boegen.length) V.reiter = 'boegen';
     dialog.replaceChildren(el('p', { class: 'leer' }, 'Lädt …'));
     dialog.showModal();

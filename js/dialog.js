@@ -95,6 +95,9 @@ export function kartenhinweis(text) {
 export const bogenTitel = (boegen, name) => (boegen.length === 1 ? 'Gesamtrevier' : `Revierbogen ${name}`);
 
 // Vor- und Nachname als zwei Felder; bei Betrieben reicht der Nachname
+// Landwirte nach Nachnamen ordnen (bei Betrieben steht alles im Nachnamen), dann nach Vornamen
+export const nachNachname = (a, b) => (a.nachname || a.name).localeCompare(b.nachname || b.name, 'de') || (a.vorname || '').localeCompare(b.vorname || '', 'de');
+
 export function namenFelder(start = {}, nachText = 'Nachname') {
   const paar = (text, wert, pflicht) => {
     const i = Object.assign(document.createElement('input'), { type: 'text', maxLength: 39, value: wert || '', required: pflicht, autocomplete: 'off' });
