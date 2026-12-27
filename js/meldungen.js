@@ -39,6 +39,7 @@ export function erzeugeMeldungen(c) {
   }
   function eintrag(m) {
     const fuss = el('div', { class: 'meldfuss' });
+    if (m.benutzer_id === api.meineId()) fuss.append(el('span', { class: 'gesendet' }, '✓ gesendet'));
     if (m.lat != null) {
       const zeige = el('button', { type: 'button', class: 'btn klein' }, '📍 Auf der Karte');
       zeige.addEventListener('click', () => zeigeOrt(m));
@@ -88,11 +89,16 @@ export function erzeugeMeldungen(c) {
     return el('div', { class: 'meldform' }, an, text, el('div', { class: 'acts' }, ort, senden));
   }
 
+  // ✕ heißt abbrechen: Entwurf und Ort sind dann weg
+  const verwerfen = () => { M.text = ''; M.ort = null; };
+
   function oeffnen() {
+    if (wahlEnde) wahlEnde();
     if (M.dlg || !S.revierId) return;
     const dlg = el('dialog', { class: 'feedback meldfenster', 'aria-label': 'Meldungen' });
     const zu = el('button', { type: 'button', class: 'btn zux', 'aria-label': 'Schließen' }, '✕');
-    zu.addEventListener('click', () => dlg.close());
+    zu.addEventListener('click', () => { verwerfen(); dlg.close(); });
+    dlg.addEventListener('cancel', verwerfen);
     dlg.addEventListener('close', () => { if (M.dlg === dlg) M.dlg = null; dlg.remove(); });
     dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Meldungen'), zu), formular(), el('div', { class: 'meldliste' }));
     document.body.append(dlg);
@@ -102,24 +108,37 @@ export function erzeugeMeldungen(c) {
     laden().then(merkeGelesen);
   }
 
-  // Fadenkreuz in der Kartenmitte: Karte darunter verschieben, dann übernehmen
+  // Ein Tipp auf die Karte setzt den Ort (wie beim Treffpunkt). Ein Tipp außerhalb der Karte bricht die Wahl ab.
+  let wahlEnde = null;
   function waehleOrt() {
     const karte = c.karte();
     if (!karte) return;
-    M.dlg.close(); c.fensterZu();
-    const kreuz = el('div', { class: 'zielkreuz', 'aria-hidden': 'true' });
-    const nehmen = el('button', { type: 'button', class: 'btn pri' }, 'Ort übernehmen');
+    M.dlg.close(); M.dlg = null; c.fensterZu();
+    const box = karte.getContainer().parentElement;
     const abbrechen = el('button', { type: 'button', class: 'btn zux', 'aria-label': 'Ohne Ort zurück' }, '✕');
-    const leiste = el('div', { class: 'zielleiste' }, abbrechen, nehmen);
-    const fertig = uebernehmen => {
-      if (uebernehmen) { const m = karte.getCenter(); M.ort = { lat: m.lat, lng: m.lng }; }
-      kreuz.remove(); leiste.remove(); document.body.classList.remove('zielwahl'); oeffnen();
+    const hinweisBox = el('div', { class: 'zielhinweis' }, el('span', {}, 'Auf die Stelle tippen'), abbrechen);
+    let start = null;
+    const runter = ev => { start = [ev.clientX, ev.clientY]; };
+    const tipp = ev => {
+      // Knöpfe und Regler auf der Karte (Zoom, Luftbild, Legende) bleiben bedienbar
+      if (ev.target.closest('.leaflet-control, .zielhinweis, button, input, summary, label')) return;
+      ev.stopPropagation(); ev.preventDefault();   // die Fläche darunter soll nicht aufgehen
+      if (start && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) > 10) return;   // nur verschoben
+      const o = karte.mouseEventToLatLng(ev);
+      M.ort = { lat: o.lat, lng: o.lng };
+      wahlEnde(); oeffnen();
     };
-    nehmen.addEventListener('click', () => fertig(true));
-    abbrechen.addEventListener('click', () => fertig(false));
-    karte.getContainer().append(kreuz);
-    karte.getContainer().parentElement.append(leiste);
-    document.body.classList.add('zielwahl');
+    const daneben = ev => { if (!box.contains(ev.target)) wahlEnde(); };
+    wahlEnde = () => {
+      box.removeEventListener('pointerdown', runter, true); box.removeEventListener('click', tipp, true);
+      document.removeEventListener('click', daneben, true);
+      hinweisBox.remove(); box.classList.remove('setzen'); document.body.classList.remove('zielwahl');
+      wahlEnde = null;
+    };
+    abbrechen.addEventListener('click', ev => { ev.stopPropagation(); wahlEnde(); oeffnen(); });
+    box.append(hinweisBox); box.classList.add('setzen'); document.body.classList.add('zielwahl');
+    box.addEventListener('pointerdown', runter, true); box.addEventListener('click', tipp, true);
+    setTimeout(() => { if (wahlEnde) document.addEventListener('click', daneben, true); });
   }
 
   function zeigeOrt(m) {
