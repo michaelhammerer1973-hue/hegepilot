@@ -1,7 +1,7 @@
 // HegePilot – Start ohne Netz: die App-Dateien und bereits gesehene Karten-Ausschnitte werden auf dem Gerät gemerkt.
 // Daten aus Supabase merkt sich die Datenschicht (js/api.js), nicht diese Datei.
 // Bei jeder Veröffentlichung VERSION zusammen mit den ?v= in den HTML-Dateien hochzählen.
-const VERSION = '150';
+const VERSION = '151';
 const APP = 'hegepilot-app-' + VERSION;
 const LUFTBILD = 'hegepilot-luftbild';
 const KACHELN_HOECHSTENS = 800;
@@ -34,15 +34,19 @@ async function ausSpeicherSonstNetz(anfrage, name) {
   return neu;
 }
 
-// Seiten zuerst aus dem Netz (damit Updates ankommen), ohne Netz aus dem Speicher
+// Seiten zuerst aus dem Netz (damit Updates ankommen), ohne Netz aus dem Speicher. Bei schwachem Netz wird
+// auf die Startseite nicht länger als 2 Sekunden gewartet; was dann noch ankommt, gilt beim nächsten Öffnen.
 async function netzSonstSpeicher(anfrage) {
   const speicher = await caches.open(APP);
+  const seite = anfrage.mode === 'navigate';
+  const netz = fetch(anfrage).then(neu => { if (neu.ok) speicher.put(anfrage, neu.clone()); return neu; });
+  const gemerkt = () => speicher.match(anfrage, { ignoreSearch: seite });
   try {
-    const neu = await fetch(anfrage);
-    if (neu.ok) speicher.put(anfrage, neu.clone());
-    return neu;
+    if (!seite) return await netz;
+    const zuLange = new Promise(ok => setTimeout(ok, 2000)).then(gemerkt);
+    return await Promise.race([netz, zuLange.then(da => da || netz)]);
   } catch (e) {
-    const da = await speicher.match(anfrage, { ignoreSearch: anfrage.mode === 'navigate' });
+    const da = await gemerkt();
     if (da) return da;
     throw e;
   }

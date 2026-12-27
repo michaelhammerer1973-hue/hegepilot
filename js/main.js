@@ -53,6 +53,15 @@ const S = {
   rollen: [], aktiv: [], admins: [], boegen: [], teams: [], feldstuecke: [], landwirte: [],
 };
 let karte = null, kartenEbenen = null, passeKarteAn = true;
+// Beim Öffnen der App steht die Karte wieder dort, wo sie zuletzt war (je Benutzer und Revier)
+let kartenStand = false;
+const KARTE_KEY = () => `hegepilot.karte.${api.meineId()}.${S.revierId}`;
+const letzteKarte = () => { try { return JSON.parse(localStorage.getItem(KARTE_KEY())); } catch { return null; } };
+function merkeKarte() {
+  if (passeKarteAn || !api.eingeloggt() || !S.revierId || !karte.getSize().x) return;
+  const m = karte.getCenter();
+  try { localStorage.setItem(KARTE_KEY(), JSON.stringify([m.lat, m.lng, karte.getZoom()])); } catch { /* egal */ }
+}
 
 /* ---------- Anmeldung ---------- */
 function zeigeAnmeldung() {
@@ -329,6 +338,7 @@ function exportieren() {
 function zeichneKarte() {
   if (!karte) {
     karte = L.map('karte', { zoomControl: true, maxZoom: 20 }).setView([48.1, 10.16], 13);
+    karte.on('moveend', merkeKarte);
     kartenwahl(karte);
     karte.on('click', ev => {
       if (zeichner.aktiv()) return zeichner.punkt(ev.latlng);
@@ -348,7 +358,12 @@ function zeichneKarte() {
   }
   if (passeKarteAn) {
     const grenzen = kartenEbenen.getBounds();
-    if (grenzen.isValid()) karte.fitBounds(grenzen, { padding: [20, 20] });
+    if (grenzen.isValid()) {
+      const da = kartenStand && letzteKarte();
+      if (da) karte.setView([da[0], da[1]], da[2], { animate: false });
+      else karte.fitBounds(grenzen, { padding: [20, 20] });
+      kartenStand = false;
+    }
     passeKarteAn = false;
   }
   setTimeout(() => karte.invalidateSize(), 0);
@@ -769,6 +784,7 @@ async function ladeStand(erster) {
     passeKarteAn = true;
     // Einladung zum Mähtag aus WhatsApp: Tag, Bogen und Kitzsuche einstellen
     const einsatz = einsatzAusLink();
+    kartenStand = !einsatz;
     if (einsatz) {
       history.replaceState(null, '', location.pathname + location.search);
       S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne(einsatz.boxen ? 'mahd' : 'teams');

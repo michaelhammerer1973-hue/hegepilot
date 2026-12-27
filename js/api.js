@@ -203,7 +203,7 @@ export async function passwortSetzen(link, passwort) {
 export function abmelden() {
   const tok = session && session.access_token;
   saveSession(null);
-  vergissDaten();
+  // Der gemerkte Stand bleibt beim Abmelden liegen (je Benutzer abgelegt): die nächste Anmeldung zeigt ihn sofort
   if (tok) fetch(SUPABASE_URL + '/auth/v1/logout', {
     method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: 'Bearer ' + tok },
   }).catch(() => {});
