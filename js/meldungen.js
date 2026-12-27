@@ -67,7 +67,7 @@ export function erzeugeMeldungen(c) {
     // Gibt es nur einen Bogen (oder keinen eigenen), ist nichts zu wählen
     const nurRevier = S.boegen.length < 2 || !boegen.length;
     const senden = el('button', { type: 'button', class: 'btn pri' });
-    const schalter = el('input', { type: 'checkbox', role: 'switch' });
+    const schalter = el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Ganzes Revier', title: 'Ganzes Revier' });
     schalter.checked = M.weit;
     const beschriften = () => { senden.textContent = S.boegen.length < 2 ? 'Senden' : `An ${nurRevier || M.weit ? 'ganzes Revier' : c.bogenName(M.an)} senden`; };
     schalter.addEventListener('change', () => { M.weit = schalter.checked; beschriften(); });
@@ -77,7 +77,8 @@ export function erzeugeMeldungen(c) {
       wahl.value = String(M.an);
       wahl.addEventListener('change', () => { M.an = Number(wahl.value); beschriften(); });
     }
-    const an = nurRevier ? null : el('div', { class: 'meldziel' }, el('label', { class: 'schieber' }, schalter, el('span', {}, 'Ganzes Revier')), ...(wahl ? [wahl] : []));
+    // Schalter und Senden-Knopf in einer Zeile; der Knopf nennt das Ziel
+    const zeile = el('div', { class: 'meldziel' }, ...(nurRevier ? [] : [el('label', { class: 'schieber' }, schalter)]), ...(wahl ? [wahl] : []), senden);
     beschriften();
     M.zurueck = () => { M.weit = false; schalter.checked = false; beschriften(); };
     const text = el('textarea', { rows: 3, maxlength: 1000, placeholder: 'z. B. Zaun an der Wiese beim Hochsitz', 'aria-label': 'Meldung' });
@@ -96,7 +97,7 @@ export function erzeugeMeldungen(c) {
       } catch (e) { await hinweis(e.message); }
       senden.disabled = false;
     });
-    return el('div', { class: 'meldform' }, text, ...(an ? [an] : []), el('div', { class: 'acts' }, ort, senden));
+    return el('div', { class: 'meldform' }, text, el('div', { class: 'acts' }, ort), zeile);
   }
 
   // ✕ heißt abbrechen: Entwurf und Ort sind dann weg
