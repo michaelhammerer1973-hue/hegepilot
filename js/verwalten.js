@@ -1,6 +1,7 @@
 import { LAENDER, setzeLand } from './karten.js';
-// „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Foto-Pflicht, Revierbögen und Teams.
+// „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Pflichtfelder, Revierbögen und Teams.
 // Die Datenbank prüft jede Änderung; der Admin Revierbogen sieht nur seinen Bogen.
+import { gewichtPflicht } from './pflicht.js';
 import * as api from './api.js';
 import * as abr from './abrechnung.js';
 import { link } from './recht.js';
@@ -55,13 +56,15 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (V.speicher && admin()) await abr.fotoLoeschen(S.revierId, null).catch(() => {});
     V.jahre = V.speicher && admin() ? await api.aufrufen('fotos_jahre', { p_revier: S.revierId }).catch(() => []) : [];
     V.uebergabe = revierAdmin() ? (await api.aufrufen('uebergaben_offen').catch(() => [])).find(u => u.revier_id === S.revierId && !u.an_mich) || null : null;
-    [V.mitglieder, V.einladungen, V.konten, V.archiv, V.regeln] = await Promise.all([
+    [V.mitglieder, V.einladungen, V.konten, V.archiv, V.regeln, V.gewicht] = await Promise.all([
       api.aufrufen('mitglieder', { p_revier: S.revierId }),
       api.abfragen('einladungen', `revier_id=eq.${S.revierId}&eingeloest_am=is.null&revier_admin=is.false&order=erstellt_am.desc`
         + '&select=id,name,bogen_id,kitz_rolle,team_id,jagd_rolle,revier_admin,gueltig_bis,landwirt_id,drohnenpilot'),
       api.aufrufen('landwirt_konten', { p_revier: S.revierId }),
       api.aufrufen('archiv_liste', { p_revier: S.revierId }).catch(() => []),
       api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('foto_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart} ${r.geschlecht}`).catch(() => []),
+      // null: das SQL-Skript 67 fehlt noch
+      api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('gewicht_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart}`).catch(() => null),
     ]);
     V.arten = admin() ? await api.abfragen('einrichtungsarten', `revier_id=eq.${S.revierId}&select=*&order=kategorie,name`).catch(() => []) : [];
   }
@@ -575,12 +578,24 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     return d;
   }
 
-  /* ---------- Foto-Pflicht beim Abschuss ---------- */
+  /* ---------- Pflichtfelder beim Abschuss: Gewicht und Foto ---------- */
   function fotos(ziel) {
-    ziel.append(el('p', { class: 'leer' }, 'Angehakt = Abschuss lässt sich nur mit Foto speichern. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
+    ziel.append(el('p', { class: 'leer' }, 'Angehakt = Pflicht beim Melden eines Abschusses. Gewicht ist das Gewicht aufgebrochen. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
     const boegen = meineBoegen();
     for (const b of boegen) {
-      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), ...['männlich', 'weiblich'].map(g => {
+      const gewicht = w => {
+        const h = el('input', { type: 'checkbox', 'aria-label': `${w} Gewicht` });
+        h.checked = gewichtPflicht(V.gewicht || [], b.id, w);
+        h.disabled = !V.gewicht;
+        h.addEventListener('change', () => aktion(() => api.mitBogen(b.id, async () => {
+          const filter = `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}`;
+          const vorhanden = V.gewicht.some(r => r.bogen_id === b.id && r.wildart === w);
+          if (vorhanden) await geprueft(api.aendern('gewicht_regeln', filter, { pflicht: h.checked }));
+          else await api.einfuegen('gewicht_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, pflicht: h.checked });
+        }), 'Gespeichert.'));
+        return el('label', {}, h);
+      };
+      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), gewicht(w), ...['männlich', 'weiblich'].map(g => {
         const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${g}` });
         h.checked = V.regeln.some(r => r.bogen_id === b.id && r.wildart === w && r.geschlecht === g);
         h.addEventListener('change', () => aktion(async () => {
@@ -589,7 +604,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         }, 'Gespeichert.'));
         return el('label', {}, h);
       })));
-      ziel.append(el('div', { class: 'msg fotoliste' }, el('div', { class: 'fotozeile' }, el('b', {}, boegen.length > 1 ? b.name : 'Wildart'), el('b', {}, 'männl.'), el('b', {}, 'weibl.')), ...zeilen));
+      ziel.append(el('div', { class: 'msg fotoliste' }, el('div', { class: 'fotozeile' }, el('b', {}, boegen.length > 1 ? b.name : 'Wildart'), el('b', {}, 'Gewicht'), el('b', {}, 'Foto männl.'), el('b', {}, 'Foto weibl.')), ...zeilen));
     }
   }
 
@@ -718,7 +733,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   function zeichne() {
     const offen = V.reiter === 'boegen' && admin() && S.boegen.find(b => b.id === V.bogen);
     if (offen) { dialog.replaceChildren(...bogenDetail(offen)); return; }
-    const reiter = [['mitglieder', 'Mitglieder'], ['landwirte', 'Landwirte'], ['fotos', 'Foto-Pflicht'], ...(admin() ? [['boegen', 'Revier']] : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
+    const reiter = [['mitglieder', 'Mitglieder'], ['landwirte', 'Landwirte'], ['fotos', 'Pflichtfelder'], ...(admin() ? [['boegen', 'Revier']] : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
     if (!reiter.some(r => r[0] === V.reiter)) V.reiter = 'mitglieder';
     const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => { V.reiter = id; V.meldung = ''; zeichne(); }, V.reiter === id ? 'pri klein' : 'klein')));
     const inhalt = el('div', { class: 'vinhalt' });

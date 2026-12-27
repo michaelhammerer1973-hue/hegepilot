@@ -520,7 +520,7 @@ body.jzansicht .inhalt{display:none}
 .kartenbox .legende[open] summary{width:100%}
 .kartenbox:not(:has(.kexport)) .legende{top:10px}
 .kopfknoepfe{display:grid;gap:8px;justify-items:end}.kopfknoepfe .btn{box-sizing:border-box;width:46px;height:46px;min-width:46px;padding:0;justify-content:center}
-.fotozeile{display:grid;grid-template-columns:1fr 64px 64px;align-items:center;min-height:44px;gap:4px}.fotozeile label{display:flex;justify-content:center;align-items:center;min-height:44px}.fotozeile input{width:22px;height:22px;min-height:0}.fotozeile b:nth-child(n+2){text-align:center}.msg.fotoliste{gap:0}
+.fotozeile{display:grid;grid-template-columns:1fr 60px 52px 52px;align-items:center;min-height:44px;gap:4px}.fotozeile label{display:flex;justify-content:center;align-items:center;min-height:44px}.fotozeile input{width:22px;height:22px;min-height:0}.fotozeile b:nth-child(n+2){text-align:center}.msg.fotoliste{gap:0}
 #panel .datumzeile>a.btn{box-sizing:border-box;width:46px;height:46px;min-width:46px;padding:0;justify-content:center;margin-left:auto}
 /* Ein Schließen-Knopf für die ganze App: ✕ mit orangem Rahmen */
 .btn.zux,.installzu.zux{box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;min-width:46px;min-height:46px;padding:0;border:3px solid var(--gelb);border-radius:10px;font-size:20px;line-height:1}
@@ -940,3 +940,8 @@ dialog.verwaltung>.vkopf:not(.bogenkopf){position:sticky;top:-16px;z-index:3;mar
 /* Strecke: feste Fensterhöhe und Luft am Ende, damit beim Filtern weder Fenster noch Liste springen */
 dialog.aufgabe.voll{height:calc(100dvh - 24px)}
 dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
+
+/* Strecke: zwei mal zwei Kästchen, die antippbaren mit Pfeil */
+.kpis.strecke{grid-template-columns:1fr 1fr}
+.kpi.auf{position:relative;text-align:left;font:inherit;color:inherit;background:var(--card);cursor:pointer;align-content:start}
+.kpi.auf::after{content:'›';position:absolute;right:10px;top:8px;font-size:22px;color:var(--muted)}

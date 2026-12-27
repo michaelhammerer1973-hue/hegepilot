@@ -11,7 +11,7 @@ const BEREICHE = [
     ['5. Flächen', 'Kitzsuche → unteres Fenster → Reiter „Flächen“: in Bayern die iBALIS-Datei je Landwirt importieren oder Fläche einzeichnen.'],
     ['6. Mitglieder', '„Revier verwalten“ → „Mitglieder“ → „＋ Neues Mitglied einladen“: Name, Revier und Rolle wählen (Jäger, Planer, Team-Mitglied), Link per WhatsApp schicken.'],
     ['7. Landwirte', '„Revier verwalten“ → „Landwirte“: Handynummer eintragen, auf Wunsch eigenen Zugang einladen.'],
-    ['8. Foto-Pflicht', 'Unter „Revier verwalten → Foto-Pflicht“ festlegen, für welches Wild beim Abschuss ein Foto nötig ist (Admin Revierbogen).'],
+    ['8. Pflichtfelder', 'Unter „Revier verwalten → Pflichtfelder“ festlegen, für welches Wild beim Abschuss Gewicht oder Foto nötig sind (Admin Revierbogen).'],
   ]],
   ['kitz', 'Kitzsuche', [
     ['(P)', 'Hinter dem Namen: Drohnenpilot.'],

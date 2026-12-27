@@ -1,13 +1,14 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
+import { gewichtPflicht } from './pflicht.js';
 import { nadel } from './hochsitz.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
-import { frage, kartenhinweis, bogenTitel } from './dialog.js';
+import { frage, hinweis, kartenhinweis, bogenTitel } from './dialog.js';
 import { ARBEIT } from './zeichen.js';
 
 export const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe', 'Biber'];
@@ -70,7 +71,7 @@ export function bogenAn(boegen, lng, lat) {
 export function erzeugeJagd(c) {
   const { S, el } = c;
   const J = {
-    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], beob: [], sel: null, formular: null,
+    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], gewicht: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
     filter: filterLaden(), zeitraum: new Map(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
   };
@@ -130,7 +131,7 @@ export function erzeugeJagd(c) {
     const rev = c.S.revierId;
     if (!rev) return;
     try {
-      const [einr, bel, abs, antr, arten, regeln, beob] = await Promise.all([
+      const [einr, bel, abs, antr, arten, regeln, beob, gewicht] = await Promise.all([
         api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('einrichtungen', `revier_id=eq.${rev}&select=*&order=name`), e => e.id),
         // Den Namen liefert die Datenbank nur im Bogen der Anfrage: die Zeile mit Namen zählt
         api.jeBogen(c.bogenIds('jagd'), () => api.aufrufen('belegung_status', { p_datum: S.datum, p_revier: rev }),
@@ -142,9 +143,10 @@ export function erzeugeJagd(c) {
           r => `${r.bogen_id} ${r.wildart} ${r.geschlecht}`).catch(() => []),
         // Eigene Beobachtungen: die Datenbank liefert nur die des angemeldeten Benutzers
         api.abfragen('beobachtungen', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc&limit=200`).catch(() => []),
+        api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('gewicht_regeln', `revier_id=eq.${rev}&select=*`), r => `${r.bogen_id} ${r.wildart}`).catch(() => []),
       ]);
       einr.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
-      [J.einr, J.bel, J.abs, J.antr, J.regeln, J.beob] = [einr, bel, abs, antr, regeln, beob];
+      [J.einr, J.bel, J.abs, J.antr, J.regeln, J.beob, J.gewicht] = [einr, bel, abs, antr, regeln, beob, gewicht];
       J.arten = arten.length ? arten : STANDARD_ARTEN;
       if (J.sel && !sichtbar().some(e => e.id === J.sel)) J.sel = null;
     } catch (e) { c.hinweis(e.message); }
@@ -406,6 +408,18 @@ export function erzeugeJagd(c) {
     form.append(el('div', { class: 'zeile' },
       abbruch(() => { J.formular = null; c.neuZeichnen(); }),
       el('button', { class: 'btn pri' + (f.art === 'antrag' ? '' : ' speichern'), type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern')));
+    // Ob das Gewicht Pflicht ist, legt der Admin des Bogens fest; nicht, wenn die Meldung gestrichen werden soll. Der Browser hält das
+    // Speichern auf, die Eingaben bleiben stehen.
+    const kg = form.querySelector('#f-kg'), wild = form.querySelector('#f-wild'), weg = form.querySelector('#f-loeschen');
+    const ort = form.querySelector('#f-einr');
+    const pruefeGewicht = () => {
+      const bogen = bogenDerEinr(ort.value) || (f.abschuss && f.abschuss.bogen_id);
+      const pflicht = gewichtPflicht(J.gewicht, bogen, wild.value) && !(weg && weg.checked);
+      kg.required = pflicht; kg.min = pflicht ? '0.5' : '0';
+      kg.parentElement.firstChild.textContent = `Gewicht aufgebrochen in kg${pflicht ? ' (Pflicht)' : ''}`;
+    };
+    for (const x of [ort, wild, weg]) if (x) x.addEventListener('change', pruefeGewicht);
+    pruefeGewicht();
     form.addEventListener('submit', ev => { ev.preventDefault(); sendeFormular(); });
     p.append(form);
   }
@@ -887,6 +901,22 @@ export function erzeugeJagd(c) {
     return el('div', { class: 'streckenfilter' }, el('label', {}, 'Von', von), el('label', {}, 'Bis', bis), el('div', { class: 'schnell' }, ...tasten));
   }
 
+  // Bis zu vier Kästchen, nur was vorkommt; Haarwild und Federwild zeigen beim Antippen die einzelnen Wildarten
+  const FEDERWILD = ['Stockente', 'Rabenkrähe'];
+  const gruppe = w => (w === 'Rotwild' || w === 'Rehwild' ? w : FEDERWILD.includes(w) ? 'Federwild' : 'Sonstiges Haarwild');
+  const geschlechter = l => { const m = l.filter(a => a.geschlecht === 'männlich').length; return `${m} m, ${l.length - m} w`; };
+  const kaestchen = l => el('div', { class: 'kpis strecke' }, ...['Rotwild', 'Rehwild', 'Sonstiges Haarwild', 'Federwild'].filter(name => l.some(a => gruppe(a.wildart) === name)).map(name => {
+    const seine = l.filter(a => gruppe(a.wildart) === name);
+    const inhalt = [el('b', {}, String(seine.length)), el('span', {}, `${name} (${geschlechter(seine)})`)];
+    if (name === 'Rotwild' || name === 'Rehwild') return el('div', { class: 'kpi' }, ...inhalt);
+    const b = el('button', { class: 'kpi auf', type: 'button', 'aria-label': `${name}: Wildarten anzeigen` }, ...inhalt);
+    b.addEventListener('click', () => {
+      const arten = WILDARTEN.filter(w => seine.some(a => a.wildart === w));
+      hinweis([name, ...arten.map(w => { const x = seine.filter(a => a.wildart === w); return `${w}: ${x.length} (${geschlechter(x)})`; })].join('\n'));
+    });
+    return b;
+  }));
+
   // Je Bogen: Summen, darunter der Zeitraum, dann die einzelnen Abschüsse
   function zeichneStrecke(plan) {
     const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : c.adminBogenIds();
@@ -894,13 +924,10 @@ export function erzeugeJagd(c) {
       const summen = el('div', {}), eintraege = el('div', {}), trophaeen = el('div', {});
       const fuellen = () => {
         const l = J.abs.filter(a => a.bogen_id === id && imZeitraum(a, id));
-        const nach = {};
-        for (const a of l) { const x = nach[a.wildart] || (nach[a.wildart] = { n: 0, m: 0, w: 0 }); x.n++; a.geschlecht === 'männlich' ? x.m++ : x.w++; }
         const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
         // Weniger Kästchen lassen den Platz stehen, damit der Zeitraum darunter nicht wandert
         if (summen.offsetHeight) summen.style.minHeight = `${summen.offsetHeight}px`;
-        summen.replaceChildren(el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
-          el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));
+        summen.replaceChildren(kaestchen(l));
         eintraege.replaceChildren(l.length ? kleineTabelle(l, true) : el('p', { class: 'leer' }, 'Keine Abschüsse in diesem Zeitraum.'));
         trophaeen.replaceChildren(tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
           zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a), wer(a))))
