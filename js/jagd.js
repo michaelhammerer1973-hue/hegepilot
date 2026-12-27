@@ -324,8 +324,11 @@ export function erzeugeJagd(c) {
     const hs = (links, rechts, mehr) => nadel(links, rechts, { breite: 16, ...mehr });
     const kreis = farbe => `<b class="kreis" style="background:${farbe}"></b>`;
     const boegen = c.S.boegen.map(b => zeile(`<b class="linie" style="border-color:${esc(b.farbe)}"></b>`, c.S.boegen.length === 1 ? 'Reviergrenze' : b.name));
+    const symbol = el('summary', { 'aria-label': 'Legende', title: 'Legende' });
+    symbol.innerHTML = document.querySelector('#legende summary').innerHTML;
     const d = el('details', { class: 'jlegende' },
-      el('summary', { 'aria-label': 'Legende', title: 'Legende' }, el('span', { 'aria-hidden': 'true' }, '☰'), ' Legende'),
+      // Dasselbe Listensymbol wie bei der Kitzsuche (index.html)
+      symbol,
       el('div', { class: 'jlinhalt' }, ...boegen,
         zeile(hs(FARBE.frei), 'Ansitz frei'), zeile(hs(FARBE.belegt), 'belegt'), zeile(hs(FARBE.ich), 'von dir belegt'),
         zeile(hs(FARBE.frei, FARBE.belegt), 'links morgens, rechts abends'), zeile(hs('#495057'), 'gesperrt (UVV)'),

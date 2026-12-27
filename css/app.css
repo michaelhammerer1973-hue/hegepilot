@@ -914,7 +914,7 @@ dialog.verwaltung>.vkopf:not(.bogenkopf){position:sticky;top:-16px;z-index:3;mar
 .lwsuche>:is(#_,.btn).symbol{font-size:28px}
 .eckpunkt.mitte i{width:18px;height:18px;border-width:2px;opacity:.85;color:#a0007d;font:700 14px/14px system-ui,sans-serif;text-align:center}
 .jlegende{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 5px #0006;font-size:14px}
-.jlegende summary{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;cursor:pointer;list-style:none;font-weight:600}
+.jlegende summary{box-sizing:border-box;min-width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;list-style:none}.jlegende[open] summary{justify-content:flex-end;padding-right:10px}
 .jlegende summary::-webkit-details-marker{display:none}
 .jlinhalt{display:grid;gap:4px;padding:0 12px 10px;max-height:46vh;overflow:auto;text-align:left}
 .jlinhalt>span{display:flex;align-items:center;gap:8px}
