@@ -70,11 +70,20 @@ export function erzeugeTeams(c) {
     const boegen = admin() ? S.boegen.map(b => b.id) : c.bogenIds('kitz');
     const kuenftig = S.datum >= c.heute();
     const fuesse = [];
+    // Ein Konto zählt nur einmal: wer in einem Bogen dabei ist oder schon unter „ohne Antwort“ steht, kommt nicht noch einmal vor
+    const gezaehlt = new Set((T.daten ? T.daten.leute : []).filter(l => l.team_id).map(l => l.benutzer_id));
     for (const bogen of boegen) {
       const teams = c.teamsVon(bogen);
       if (!teams.length) continue;
       const mitglieder = leute(bogen), ichHier = ich(bogen), planer = darfPlanen(bogen) && kuenftig;
-      const anmelden = (team, wer) => aktion(() => api.mitBogen(bogen, () => api.aufrufen('zusage_setzen', { p_revier: S.revierId, p_datum: S.datum, p_bogen: bogen, p_team: team, p_benutzer: wer || null })));
+      const setze = (b, team, wer) => api.mitBogen(b, () => api.aufrufen('zusage_setzen', { p_revier: S.revierId, p_datum: S.datum, p_bogen: b, p_team: team, p_benutzer: wer || null }));
+      const anmelden = (team, wer) => aktion(async () => {
+        // Man kann nur in einem Team sein: die Zusage in einem anderen Bogen fällt dabei weg
+        const id = wer || api.meineId(), selbst = id === api.meineId();
+        const sonst = team ? T.daten.leute.filter(l => l.benutzer_id === id && l.bogen_id !== bogen && l.team_id && (selbst || darfPlanen(l.bogen_id))) : [];
+        for (const l of sonst) await setze(l.bogen_id, null, wer);
+        await setze(bogen, team, wer);
+      });
       const box = el('div', { class: 'teamliste' });
       if (boegen.length > 1) box.append(el('b', {}, c.bogenName(bogen)));
       for (const t of teams) {
@@ -104,7 +113,8 @@ export function erzeugeTeams(c) {
       p.append(box);
 
       // „Ohne Antwort“ zählt alle mit Kitzsuche im Bogen ohne Haken, auch Planer und Admins (Auftraggeber)
-      const offen = mitglieder.filter(l => !l.team_id);
+      const offen = mitglieder.filter(l => !gezaehlt.has(l.benutzer_id));
+      for (const l of offen) gezaehlt.add(l.benutzer_id);
       const fuss = el('div', { class: 'teamfuss' });
       if (planer) fuss.append(einladenZeile(el, boegen.length > 1 ? `Einladen ${c.bogenName(bogen)}` : 'Einladen',
         `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`,

@@ -924,3 +924,8 @@ dialog.verwaltung>.vkopf:not(.bogenkopf){position:sticky;top:-16px;z-index:3;mar
 .jzeichen .kreis{width:14px;height:14px;border-radius:50%}
 /* Sitze des Nachbarbogens: nur blass, sie lassen sich nicht belegen */
 .jn.nachbar svg,.jzeichen .nachbar{opacity:.4}
+
+/* Revierauswahl im Benutzermenü: weißes Feld, auch im Dunkelmodus schwarze Schrift, mittig wie die Knöpfe */
+.usrbox #revierwahl{text-align:center}
+.usrbox #revier{background:#fff;color:#14201a;text-align:center;text-align-last:center;width:100%}
+.usrbox #revier option{background:#fff;color:#14201a}

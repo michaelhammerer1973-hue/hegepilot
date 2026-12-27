@@ -179,11 +179,12 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     });
     if (e.treffpunkt || e.lat != null) kasten.append(el('p', {}, `Treffpunkt: ${e.treffpunkt || 'siehe Karte'} `,
       ...(e.lat != null ? [navKnopf(e)] : [])));
-    if (dabei.length) kasten.append(el('div', { class: 'namen' }, el('b', {}, 'Dabei:'), ...dabei.map(l => {
-      if (!planen) return el('span', {}, l.name);
+    if (dabei.length) kasten.append(el('div', { class: 'namen' }, el('b', {}, 'Dabei:'), ...dabei.map((l, i) => {
+      const komma = i < dabei.length - 1 ? ',' : '';
+      if (!planen) return el('span', {}, l.name + komma);
       const b = knopf(`${l.name} ✕`, async () => { if (await frage(`${l.name} wieder austragen?`, 'Austragen')) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: false, p_benutzer: l.benutzer_id }))); }, 'klein');
       b.setAttribute('aria-label', `${l.name} austragen`);
-      return b;
+      return el('span', {}, b, komma);
     })));
     if (ohne.length) kasten.append(el('p', { class: 'leer' }, `${ohne.length} ohne Antwort: ${ohne.map(l => l.name).join(', ')}`));
     if (ich) {
