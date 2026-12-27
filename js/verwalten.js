@@ -25,7 +25,7 @@ export function leseKml(text) {
   return { type: 'FeatureCollection', features };
 }
 
-export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, karteZeigen, neuLaden }) {
+export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, waehleBogen, karteZeigen, neuLaden }) {
   const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '' };
   let dialog = null;
 
@@ -61,7 +61,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         + '&select=id,name,bogen_id,kitz_rolle,team_id,jagd_rolle,revier_admin,gueltig_bis,landwirt_id,drohnenpilot'),
       api.aufrufen('landwirt_konten', { p_revier: S.revierId }),
       api.aufrufen('archiv_liste', { p_revier: S.revierId }).catch(() => []),
-      api.abfragen('foto_regeln', `revier_id=eq.${S.revierId}&select=*`).catch(() => []),
+      api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('foto_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart} ${r.geschlecht}`).catch(() => []),
     ]);
     V.arten = admin() ? await api.abfragen('einrichtungsarten', `revier_id=eq.${S.revierId}&select=*&order=kategorie,name`).catch(() => []) : [];
   }
@@ -585,7 +585,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         h.checked = V.regeln.some(r => r.bogen_id === b.id && r.wildart === w && r.geschlecht === g);
         h.addEventListener('change', () => aktion(async () => {
           if (h.checked) await api.einfuegen('foto_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, geschlecht: g });
-          else await api.loeschen('foto_regeln', `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}&geschlecht=eq.${encodeURIComponent(g)}`);
+          else await api.mitBogen(b.id, () => api.loeschen('foto_regeln', `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}&geschlecht=eq.${encodeURIComponent(g)}`));
         }, 'Gespeichert.'));
         return el('label', {}, h);
       })));
@@ -726,6 +726,16 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const oben = dialog.scrollTop;
     const zux = knopf('✕', () => dialog.close(), 'zux'); zux.setAttribute('aria-label', 'Schließen');
     dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), zux), leiste);
+    // Admin Revierbogen in mehreren Bögen: hier wählt man, welchen man verwaltet
+    if (!admin() && meineBoegen().length > 1) {
+      const bogen = wahl(meineBoegen().map(b => [b.id, b.name]), jetzigerBogen());
+      bogen.addEventListener('change', async () => {
+        await waehleBogen(Number(bogen.value));
+        try { await laden(); } catch (e) { V.meldung = e.message; }
+        zeichne();
+      });
+      dialog.append(feld('Bogen', bogen));
+    }
     if (V.meldung) dialog.append(el('p', { class: 'meldung', role: 'status' }, V.meldung));
     dialog.append(inhalt);
     dialog.scrollTop = oben;

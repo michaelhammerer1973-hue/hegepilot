@@ -9,15 +9,15 @@ const datumKurz = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { d
 const heuteStr = () => new Date().toLocaleDateString('sv-SE');   // JJJJ-MM-TT
 
 async function alle(tabelle, query) {
-  const aus = [];
+  const aus = [], bogen = api.genannterBogen();
   for (let seite = 0; ; seite++) {
-    const z = await api.abfragen(tabelle, `${query}&limit=1000&offset=${seite * 1000}`);
+    const z = await api.mitBogen(bogen, () => api.abfragen(tabelle, `${query}&limit=1000&offset=${seite * 1000}`));
     aus.push(...z);
     if (z.length < 1000) return aus;
   }
 }
 
-export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
+export function erzeugeKasse({ S, el, adminModus, adminBogenIds, bogenName }) {
   const Q = { buchungen: [], antraege: [], bogen: null, jahr: new Date().getFullYear(), meldung: '', laeuft: false };
   const dialog = el('dialog', { class: 'feedback kassenform', 'aria-labelledby': 'kftitel' });
   document.body.append(dialog);
@@ -30,15 +30,18 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
     const ids = new Set(S.rollen.filter(r => r.revier_id === S.revierId).map(r => r.bogen_id));
     return S.boegen.filter(b => ids.has(b.id));
   };
-  const istBogenAdmin = bogen => adminModus() || bogenAdminVon() === bogen;
+  const istBogenAdmin = bogen => adminModus() || adminBogenIds().includes(bogen);
 
   async function laden() {
     if (!S.revierId) return;
     try {
+      const ids = meineBoegen().map(x => x.id);
       const [b, a] = await Promise.all([
-        alle('buchungen', `revier_id=eq.${S.revierId}&select=*&order=datum.desc,id.desc`),
-        api.abfragen('buchung_antraege', `revier_id=eq.${S.revierId}&select=*&order=beantragt_am.desc`).catch(() => []),
+        api.jeBogen(ids, () => alle('buchungen', `revier_id=eq.${S.revierId}&select=*&order=datum.desc,id.desc`), x => x.id),
+        api.jeBogen(ids, () => api.abfragen('buchung_antraege', `revier_id=eq.${S.revierId}&select=*&order=beantragt_am.desc`), x => x.id).catch(() => []),
       ]);
+      b.sort((x, y) => y.datum.localeCompare(x.datum) || y.id - x.id);
+      a.sort((x, y) => String(y.beantragt_am).localeCompare(String(x.beantragt_am)));
       Q.buchungen = b; Q.antraege = a;
     } catch (e) { Q.meldung = e.message; }
   }
@@ -81,10 +84,10 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
       if (!wert.wofuer) { info.textContent = 'Bitte angeben, wofür die Buchung ist.'; return; }
       dialog.close();
       if (art === 'neu') aktion(() => api.einfuegen('buchungen', { ...wert, bogen_id: bogen }), 'Buchung gespeichert.');
-      else if (art === 'antrag') aktion(() => api.aufrufen('buchung_antrag_stellen', {
+      else if (art === 'antrag') aktion(() => api.mitBogen(b.bogen_id, () => api.aufrufen('buchung_antrag_stellen', {
         p_buchung: b.id, p_art: wert.art, p_betrag: wert.betrag, p_wofuer: wert.wofuer, p_gegenueber: wert.gegenueber, p_datum: wert.datum,
-        p_loeschen: streichen.checked, p_bemerkung: bem.value.trim() || null }), 'Antrag gesendet. Der Admin des Revierbogens entscheidet darüber.');
-      else aktion(async () => { const r = await api.aendern('buchungen', `id=eq.${b.id}`, wert); if (!r.length) throw new Error('Änderung nicht erlaubt.'); }, 'Buchung geändert.');
+        p_loeschen: streichen.checked, p_bemerkung: bem.value.trim() || null })), 'Antrag gesendet. Der Admin des Revierbogens entscheidet darüber.');
+      else aktion(async () => { const r = await api.mitBogen(b.bogen_id, () => api.aendern('buchungen', `id=eq.${b.id}`, wert)); if (!r.length) throw new Error('Änderung nicht erlaubt.'); }, 'Buchung geändert.');
     });
     dialog.append(form); dialog.showModal();
   }
@@ -130,8 +133,8 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
           el('p', { class: 'leer' }, 'Bisher: ' + (alt ? text(alt) : '–')),
           ...(a.loeschen ? [] : [el('p', { class: 'text' }, 'Neu: ' + text(a))]),
           ...(a.bemerkung ? [el('p', { class: 'leer' }, 'Bemerkung: ' + a.bemerkung)] : []),
-          el('div', { class: 'acts' }, knopf('Annehmen', () => aktion(() => api.aufrufen('buchung_antrag_entscheiden', { p_antrag: a.id, p_annehmen: true }), 'Antrag angenommen.'), 'pri'),
-            knopf('Ablehnen', () => aktion(() => api.aufrufen('buchung_antrag_entscheiden', { p_antrag: a.id, p_annehmen: false }), 'Antrag abgelehnt.'))));
+          el('div', { class: 'acts' }, knopf('Annehmen', () => aktion(() => api.mitBogen(a.bogen_id, () => api.aufrufen('buchung_antrag_entscheiden', { p_antrag: a.id, p_annehmen: true })), 'Antrag angenommen.'), 'pri'),
+            knopf('Ablehnen', () => aktion(() => api.mitBogen(a.bogen_id, () => api.aufrufen('buchung_antrag_entscheiden', { p_antrag: a.id, p_annehmen: false })), 'Antrag abgelehnt.'))));
       })));
     }
 
@@ -144,7 +147,7 @@ export function erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName }) {
         const aktionen = el('td', {});
         if (antrag) aktionen.append(el('span', { class: 'leer' }, 'Änderung beantragt'));
         else if (admin) aktionen.append(knopf('Ändern', () => formular('aendern', b, bogen), 'klein aendern'),
-          knopf('Löschen', async () => { if (await frage('Diese Buchung wirklich löschen?', 'Löschen')) aktion(() => api.loeschen('buchungen', `id=eq.${b.id}`), 'Buchung gelöscht.'); }, 'klein loeschen'));
+          knopf('Löschen', async () => { if (await frage('Diese Buchung wirklich löschen?', 'Löschen')) aktion(() => api.mitBogen(b.bogen_id, () => api.loeschen('buchungen', `id=eq.${b.id}`)), 'Buchung gelöscht.'); }, 'klein loeschen'));
         else if (b.erfasser_id === ich()) aktionen.append(knopf('Änderung beantragen', () => formular('antrag', b, bogen), 'klein'));
         const tr = el('tr', { class: b.art }, el('td', {}, datumKurz(b.datum)),
           el('td', { class: 'betrag' }, (b.art === 'einnahme' ? '+ ' : '− ') + euro(b.betrag)),

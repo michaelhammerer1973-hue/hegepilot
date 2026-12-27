@@ -67,8 +67,7 @@ export function erzeugeTeams(c) {
 
   // Je Team eine Zeile zum Aufklappen. Zurück kommt der Fuß (Einladung, ohne Antwort), er steht direkt unter den Teams.
   function zeichne(p, { knopf, aktion, sichern, geplant, plan, treffpunktWaehlen, setzTeam }) {
-    const meinBogen = rolle() && rolle().bogen_id;
-    const boegen = admin() ? S.boegen.map(b => b.id) : [meinBogen];
+    const boegen = admin() ? S.boegen.map(b => b.id) : c.bogenIds('kitz');
     const kuenftig = S.datum >= c.heute();
     const fuesse = [];
     for (const bogen of boegen) {

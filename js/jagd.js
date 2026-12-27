@@ -86,11 +86,15 @@ export function erzeugeJagd(c) {
   const darfPflegen = bogen => !!rolleIn(bogen) && rolleIn(bogen).rolle === 'planer';
   const istAdmin = () => c.adminModus();
   // Abschüsse ändern und Anträge entscheiden: nur Admin Revierbogen (eigener Bogen) und Revieradmin
-  const darfEntscheiden = bogenId => istAdmin() || c.listenBogenAdmin() === bogenId;
-  const darfStrecke = () => istAdmin() || !!c.listenBogenAdmin();
+  const darfEntscheiden = bogenId => istAdmin() || c.adminBogenIds().includes(bogenId);
+  const darfStrecke = () => istAdmin() || c.adminBogenIds().length > 0;
+  const jeDatum = (a, b) => String(b.datum).localeCompare(String(a.datum)) || b.id - a.id;
+  const jeAntrag = (a, b) => String(b.beantragt_am).localeCompare(String(a.beantragt_am));
+  const holeAbschuesse = rev => api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('abschuesse', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc`), a => a.id).then(l => l.sort(jeDatum));
+  const holeAntraege = rev => api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('abschuss_antraege', `revier_id=eq.${rev}&select=*&order=beantragt_am.desc`), a => a.id).then(l => l.sort(jeAntrag));
   const offeneAntraege = () => J.antr.filter(x => x.status === 'offen' && darfEntscheiden(x.bogen_id));
   async function ladeAntraege() {
-    try { J.antr = await api.abfragen('abschuss_antraege', `revier_id=eq.${c.S.revierId}&select=*`); } catch { /* ohne Netz: Zähler bleibt */ }
+    try { J.antr = await holeAntraege(c.S.revierId); } catch { /* ohne Netz: Zähler bleibt */ }
   }
   const zugeklappt = new Set();   // Abschnitte der Strecke, die zu bleiben sollen
   const abschnitt = (titel, ...inhalt) => {
@@ -130,14 +134,15 @@ export function erzeugeJagd(c) {
         // Den Namen liefert die Datenbank nur im Bogen der Anfrage: die Zeile mit Namen zählt
         api.jeBogen(c.bogenIds('jagd'), () => api.aufrufen('belegung_status', { p_datum: S.datum, p_revier: rev }),
           b => `${b.einrichtung_id} ${b.ansitz}`, (alt, neu) => (alt.name ? alt : neu)),
-        api.abfragen('abschuesse', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc`),
-        api.abfragen('abschuss_antraege', `revier_id=eq.${rev}&select=*&order=beantragt_am.desc`),
+        holeAbschuesse(rev),
+        holeAntraege(rev),
         api.abfragen('einrichtungsarten', `revier_id=eq.${rev}&select=*&order=id`).catch(() => []),
         api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('foto_regeln', `revier_id=eq.${rev}&select=*`),
           r => `${r.bogen_id} ${r.wildart} ${r.geschlecht}`).catch(() => []),
         // Eigene Beobachtungen: die Datenbank liefert nur die des angemeldeten Benutzers
         api.abfragen('beobachtungen', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc&limit=200`).catch(() => []),
       ]);
+      einr.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
       [J.einr, J.bel, J.abs, J.antr, J.regeln, J.beob] = [einr, bel, abs, antr, regeln, beob];
       J.arten = arten.length ? arten : STANDARD_ARTEN;
       if (J.sel && !sichtbar().some(e => e.id === J.sel)) J.sel = null;
@@ -162,7 +167,7 @@ export function erzeugeJagd(c) {
     const beweglich = J.pflege && pflegen(e);
     // Ansitz: Nadel mit Hochsitz (Spitze = Standort), Sonstiges: kleiner brauner Kreis
     const zeichen = t.belegbar
-      ? `<div class="jn${beweglich ? ' beweglich' : ''}">${nadel(e.gesperrt ? '#495057' : fm, e.gesperrt ? '#495057' : fa, { rand, stark: J.sel === e.id, gestrichelt: !eigen(e) })}</div>`
+      ? `<div class="jn${beweglich ? ' beweglich' : ''}${eigen(e) ? '' : ' nachbar'}">${nadel(e.gesperrt ? '#495057' : fm, e.gesperrt ? '#495057' : fa, { rand, stark: J.sel === e.id })}</div>`
       : `<div class="jm rund${beweglich ? ' beweglich' : ''}" style="${stil}"></div>`;
     const icon = L.divIcon({
       className: 'jicon', iconSize: [44, 44], iconAnchor: t.belegbar ? [22, 36] : [22, 22],
@@ -321,7 +326,7 @@ export function erzeugeJagd(c) {
       el('div', { class: 'jlinhalt' }, ...boegen,
         zeile(hs(FARBE.frei), 'Ansitz frei'), zeile(hs(FARBE.belegt), 'belegt'), zeile(hs(FARBE.ich), 'von dir belegt'),
         zeile(hs(FARBE.frei, FARBE.belegt), 'links morgens, rechts abends'), zeile(hs('#495057'), 'gesperrt (UVV)'),
-        zeile(hs(FARBE.frei, FARBE.frei, { rand: '#14201a', gestrichelt: true }), 'vom Nachbarbogen freigegeben'),
+        zeile(`<b class="nachbar">${hs(FARBE.frei)}</b>`, 'Nachbarsitz'),
         zeile(kreis(FARBE.futter), 'Sonstiges (Fütterung, Kirrung …)'), zeile(kreis(ARBEIT), 'Arbeitseinsatz')));
     d.open = !!J.legendeOffen;
     d.addEventListener('toggle', () => { if (d.isConnected) J.legendeOffen = d.open; });
@@ -430,17 +435,17 @@ export function erzeugeJagd(c) {
     } else if (f.art === 'aendern') {
       aktion(async () => {
         if (foto) wert.foto_pfad = await fotoSpeichern(foto);
-        const r = await api.aendern('abschuesse', `id=eq.${f.abschuss.id}`, wert);
+        const r = await api.mitBogen(f.abschuss.bogen_id, () => api.aendern('abschuesse', `id=eq.${f.abschuss.id}`, wert));
         if (!r.length) throw new Error('Änderung nicht erlaubt.');
         fertig();
       }, 'Abschuss geändert.');
     } else {
       aktion(async () => {
-        await api.aufrufen('antrag_stellen', {
+        await api.mitBogen(f.abschuss.bogen_id, () => api.aufrufen('antrag_stellen', {
           p_abschuss: f.abschuss.id, p_einrichtung: wert.einrichtung_id, p_datum: wert.datum, p_ansitz: wert.ansitz,
           p_wildart: wert.wildart, p_geschlecht: wert.geschlecht, p_alter: wert.alter_jahre, p_gewicht: wert.gewicht_kg,
           p_loeschen: document.querySelector('#f-loeschen').checked, p_bemerkung: v('#f-bem') || null,
-        });
+        }));
         fertig();
       }, 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
     }
@@ -701,14 +706,14 @@ export function erzeugeJagd(c) {
     tr.addEventListener('touchcancel', zurueck);
   }
   const abschussLoeschen = async a => {
-    if (await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) aktion(() => api.loeschen('abschuesse', `id=eq.${a.id}`), 'Abschuss gelöscht.');
+    if (await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) aktion(() => api.mitBogen(a.bogen_id, () => api.loeschen('abschuesse', `id=eq.${a.id}`)), 'Abschuss gelöscht.');
   };
   const streichungBeantragen = async a => {
     if (!await frage(`Streichung beantragen: ${a.wildart}, ${a.geschlecht} vom ${datumKurz(a.datum)}? Der Admin Revierbogen entscheidet.`, 'Beantragen')) return;
-    aktion(() => api.aufrufen('antrag_stellen', {
+    aktion(() => api.mitBogen(a.bogen_id, () => api.aufrufen('antrag_stellen', {
       p_abschuss: a.id, p_einrichtung: a.einrichtung_id, p_datum: a.datum, p_ansitz: a.ansitz, p_wildart: a.wildart,
       p_geschlecht: a.geschlecht, p_alter: a.alter_jahre, p_gewicht: a.gewicht_kg, p_loeschen: true, p_bemerkung: null,
-    }), 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
+    })), 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
   };
   const datumZwei = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
@@ -835,11 +840,11 @@ export function erzeugeJagd(c) {
         el('p', { class: 'leer' }, 'Bisher: ' + (a ? `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]}, ${einrName(a)}, ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'}` : '–')),
         el('p', {}, 'Vorschlag: ' + neu), x.bemerkung ? el('p', { class: 'leer' }, 'Bemerkung: ' + x.bemerkung) : '',
         el('div', { class: 'zeile' },
-          knopf('Annehmen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: true }), 'Antrag angenommen.'), 'pri'),
-          knopf('Ablehnen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: false }), 'Antrag abgelehnt.'))));
+          knopf('Annehmen', () => aktion(() => api.mitBogen(x.bogen_id, () => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: true })), 'Antrag angenommen.'), 'pri'),
+          knopf('Ablehnen', () => aktion(() => api.mitBogen(x.bogen_id, () => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: false })), 'Antrag abgelehnt.'))));
     })) : el('p', { class: 'leer' }, 'Keine offenen Anträge.')));
 
-    const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : [c.listenBogenAdmin()];
+    const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : c.adminBogenIds();
     for (const id of bogenIds) {
       const l = J.abs.filter(a => a.bogen_id === id);
       const nach = {};

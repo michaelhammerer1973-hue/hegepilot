@@ -922,3 +922,5 @@ dialog.verwaltung>.vkopf:not(.bogenkopf){position:sticky;top:-16px;z-index:3;mar
 .jzeichen b{display:block}
 .jzeichen .linie{width:20px;border-top:4px solid}
 .jzeichen .kreis{width:14px;height:14px;border-radius:50%}
+/* Sitze des Nachbarbogens: nur blass, sie lassen sich nicht belegen */
+.jn.nachbar svg,.jzeichen .nachbar{opacity:.4}

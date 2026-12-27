@@ -42,17 +42,17 @@ export function erzeugeBericht(c) {
     const plan = kitz.plan();
     const geplant = S.feldstuecke.filter(f => plan.has(f.id))
       .sort((a, b) => a.nummer.localeCompare(b.nummer, 'de', { numeric: true }));
-    const meinBogen = rolle() && rolle().bogen_id;
-    const meine = geplant.filter(f => admin() || f.bogen_id === meinBogen);
+    const eigener = id => !!c.rolleIn('kitz', id);
+    const meine = geplant.filter(f => admin() || eigener(f.bogen_id));
     const landwirt = f => S.landwirte.find(l => l.id === f.landwirt_id);
     const status = f => plan.get(f.id).gemaeht_am ? 'gemäht' : kitz.kitzeAuf(f) ? `Kitz gefunden (${kitz.kitzeAuf(f)})` : plan.get(f.id).abgesucht_am ? 'abgesucht, mähbar' : 'offen';
     const summe = l => zahl(l.reduce((s, f) => s + Number(f.ha), 0));
-    return { plan, geplant, meinBogen, meine, status, summe, landwirt };
+    return { plan, geplant, eigener, meine, status, summe, landwirt };
   }
 
   // Tagesübersicht für das untere Menü; ohne geplante Fläche entfällt sie
   function uebersicht() {
-    const { plan, meinBogen, meine, status, summe, landwirt } = tagesstand();
+    const { plan, eigener, meine, status, summe, landwirt } = tagesstand();
     if (!meine.length) return null;
     const ziel = el('div', { class: 'uebersicht' });
     {
@@ -64,7 +64,7 @@ export function erzeugeBericht(c) {
         kpi(meine.filter(f => !plan.get(f.id).team_id).length, 'ohne Team'),
         kpi(meine.reduce((s, f) => s + kitz.kitzeAuf(f), 0), 'Kitze gefunden')));
       // Je Team: zugeteilte Flächen und Hektar
-      const teams = S.teams.filter(t => admin() || t.bogen_id === meinBogen);
+      const teams = S.teams.filter(t => admin() || eigener(t.bogen_id));
       if (teams.length) {
         const je = teams.map(t => {
           const seine = meine.filter(f => plan.get(f.id).team_id === t.id);
@@ -92,7 +92,7 @@ export function erzeugeBericht(c) {
     const zurueck = el('button', { class: 'btn pri nurhandy zurkarte', type: 'button' }, '‹ Zur Karte');
     zurueck.addEventListener('click', () => document.body.classList.remove('bericht'));
     ziel.append(zurueck);
-    const { plan, geplant, meinBogen, meine } = tagesstand();
+    const { plan, geplant, eigener, meine } = tagesstand();
 
     const karten = [];
     // An die Landwirte: Stand dieses Tages
@@ -103,7 +103,7 @@ export function erzeugeBericht(c) {
       const kitzFlaechen = seine.filter(f => kitz.kitzeAuf(f));
       const fertig = seine.filter(f => plan.get(f.id).abgesucht_am && !kitz.kitzeAuf(f));
       const offen = seine.filter(f => !plan.get(f.id).abgesucht_am);
-      const zeilen = [`Hallo ${l.name}, Stand Kitzsuche ${datumText(S.datum)}${admin() ? '' : ' (Revierbogen ' + c.bogenName(meinBogen) + ')'}:`];
+      const zeilen = [`Hallo ${l.name}, Stand Kitzsuche ${datumText(S.datum)}${admin() ? '' : ' (' + [...new Set(seine.map(f => c.bogenName(f.bogen_id)))].join(', ') + ')'}:`];
       // Reihenfolge: erst die Kitz-Flächen (Vorrang beim Mähen), dann mähbar, zuletzt noch nicht abgesucht
       if (kitzFlaechen.length) zeilen.push([`🦌 Kitz gefunden – bitte zuerst mähen und kurz melden, damit wir das Kitz wieder freilassen können:`,
         ...kitzFlaechen.map(bez)].join('\n'));
@@ -122,7 +122,7 @@ export function erzeugeBericht(c) {
     }
     // An den Planer des anderen Bogens: dort sind Flächen eingeplant
     if (planer()) {
-      for (const b of S.boegen.filter(b => b.id !== meinBogen)) {
+      for (const b of S.boegen.filter(b => !eigener(b.id))) {
         const dort = geplant.filter(f => f.bogen_id === b.id);
         if (!dort.length) continue;
         const k = kontakte.find(k => k.bogen === b.name);

@@ -245,14 +245,19 @@ async function gemerkt(schluessel, holen) {
 
 // Wer in mehreren Revierbögen Rechte hat: je Anfrage kann der Bogen genannt werden, für den sie gilt (SQL 66).
 // Geschrieben wird für den Bogen des angetippten Objekts, gelesen nur dann, wenn es ausdrücklich verlangt ist.
-let handlung = () => null, ausdruecklich = null;
-export const setzeHandlungsBogen = quelle => { handlung = quelle; };
+let handlung = () => null, ansicht = () => null, ausdruecklich = null;
+// schreib: Bogen des angetippten Objekts, sonst der für Listen; lese: der für Listen und Fenster
+export const setzeHandlungsBogen = (schreib, lese) => { handlung = schreib; ansicht = lese; };
 export function mitBogen(bogen, fn) {
   const vorher = ausdruecklich; ausdruecklich = bogen || null;
   try { return fn(); } finally { ausdruecklich = vorher; }   // gilt nur für das, was fn sofort anstößt
 }
 const kopf = bogen => (bogen ? { 'x-bogen': String(bogen) } : {});
-const schreibKopf = () => kopf(ausdruecklich || handlung());
+// Nennt das Geschriebene selbst einen Bogen (p_bogen, bogen_id), gilt dieser
+const schreibKopf = ziel => kopf(ausdruecklich || ziel || handlung());
+
+// Für Abfragen in mehreren Seiten: der Bogen der ersten Seite gilt auch für die weiteren
+export const genannterBogen = () => ausdruecklich;
 
 // Aus jedem Bogen lesen und zusammenlegen. Bei nur einem Bogen bleibt alles wie gewohnt.
 export async function jeBogen(boegen, lesen, schluessel, besser = alt => alt) {
@@ -266,14 +271,14 @@ export async function jeBogen(boegen, lesen, schluessel, besser = alt => alt) {
 // Lesen: abfragen('feldstuecke', 'revier_id=eq.1&select=*&order=nummer')
 export const abfragen = (tabelle, query = '') => {
   const pfad = `/rest/v1/${tabelle}${query ? '?' + query : ''}`;
-  const b = ausdruecklich;
+  const b = ausdruecklich || ansicht();
   return gemerkt(b ? `${pfad}#${b}` : pfad, zeit => authed('GET', pfad, undefined, kopf(b), zeit));
 };
 
 // Datenbankfunktion aufrufen (Planen, Absuchen, Belegen ...)
 export const aufrufen = (funktion, parameter = {}, { zeit: hoechstens = 0 } = {}) => {
-  const lesend = NUR_LESEN.includes(funktion), b = ausdruecklich;
-  const zusatz = lesend ? kopf(b) : schreibKopf();
+  const lesend = NUR_LESEN.includes(funktion), b = ausdruecklich || (lesend ? ansicht() : null);
+  const zusatz = lesend ? kopf(b) : schreibKopf(parameter.p_bogen);
   const holen = (zeit = hoechstens) => authed('POST', `/rest/v1/rpc/${funktion}`, parameter, zusatz, zeit);
   return lesend ? gemerkt(funktion + JSON.stringify(parameter) + (b ? `#${b}` : ''), holen) : holen();
 };
@@ -283,7 +288,7 @@ export const funktion = (name, parameter = {}) => authed('POST', `/functions/v1/
 
 // Schreiben. Antwort ist die Liste der betroffenen Zeilen (leer = nichts geändert, z. B. nicht erlaubt).
 const ZEILEN = { Prefer: 'return=representation' };
-export const einfuegen = (tabelle, zeile) => authed('POST', `/rest/v1/${tabelle}`, zeile, { ...ZEILEN, ...schreibKopf() });
+export const einfuegen = (tabelle, zeile) => authed('POST', `/rest/v1/${tabelle}`, zeile, { ...ZEILEN, ...schreibKopf(zeile.bogen_id) });
 // Anlegen oder, wenn die Zeile schon da ist (gleiche Werte in "schluessel"), überschreiben
 export const ersetzen = (tabelle, schluessel, zeilen) => authed('POST', `/rest/v1/${tabelle}?on_conflict=${schluessel}`, zeilen,
   { Prefer: 'resolution=merge-duplicates,return=representation', ...schreibKopf() });

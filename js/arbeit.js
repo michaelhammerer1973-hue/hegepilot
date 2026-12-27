@@ -49,8 +49,18 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
   const feld = (text, kind) => el('label', { class: 'feld' }, text, kind);
   const link = () => location.origin + location.pathname.replace(/[^/]*$/, '') + '#arbeit';
 
+  // Stand aus allen eigenen Bögen
+  async function stand() {
+    const boegen = bogenIds('jagd');
+    const alle = await Promise.all((boegen.length > 1 ? boegen : [null]).map(b => api.mitBogen(b, () => api.aufrufen('arbeit_stand', { p_revier: S.revierId }))));
+    if (!alle.every(d => d && d.einsaetze)) throw new Error('Noch nicht eingerichtet.');
+    const einsaetze = [...new Map(alle.flatMap(d => d.einsaetze).map(e => [e.id, e])).values()];
+    einsaetze.sort((a, b) => a.datum.localeCompare(b.datum) || String(a.uhrzeit || '~').localeCompare(String(b.uhrzeit || '~')) || a.id - b.id);
+    return { planen: [...new Set(alle.flatMap(d => d.planen))], einsaetze };
+  }
+
   async function laden() {
-    try { daten = await api.aufrufen('arbeit_stand', { p_revier: S.revierId }); if (!daten || !daten.einsaetze) throw new Error('Noch nicht eingerichtet.'); }
+    try { daten = await stand(); }
     catch (e) { daten = { planen: [], einsaetze: [] }; meldung = e.message; }
     daten.einsaetze.reverse();   // spätestes Datum zuoberst (Auftraggeber)
     punkte = daten.einsaetze;
@@ -125,7 +135,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     return a;
   };
 
-  const loeschen = async e => { if (await frage('Diesen Arbeitseinsatz löschen?', 'Löschen')) aktion(() => api.aufrufen('arbeit_loeschen', { p_id: e.id })); };
+  const loeschen = async e => { if (await frage('Diesen Arbeitseinsatz löschen?', 'Löschen')) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_loeschen', { p_id: e.id }))); };
 
   // Nach links wischen löscht (nach Rückfrage); dazu die Mülltonne neben dem Stift
   function wischen(kasten, weg) {
@@ -171,7 +181,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
       ...(e.lat != null ? [navKnopf(e)] : [])));
     if (dabei.length) kasten.append(el('div', { class: 'namen' }, el('b', {}, 'Dabei:'), ...dabei.map(l => {
       if (!planen) return el('span', {}, l.name);
-      const b = knopf(`${l.name} ✕`, async () => { if (await frage(`${l.name} wieder austragen?`, 'Austragen')) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: false, p_benutzer: l.benutzer_id })); }, 'klein');
+      const b = knopf(`${l.name} ✕`, async () => { if (await frage(`${l.name} wieder austragen?`, 'Austragen')) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: false, p_benutzer: l.benutzer_id }))); }, 'klein');
       b.setAttribute('aria-label', `${l.name} austragen`);
       return b;
     })));
@@ -179,13 +189,13 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     if (ich) {
       const haken = el('input', { type: 'checkbox' });
       haken.checked = ich.dabei;
-      haken.addEventListener('change', () => aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: haken.checked })));
+      haken.addEventListener('change', () => aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: haken.checked }))));
       kasten.append(el('label', { class: 'haken zusage' }, haken, ' Bin am Start! 🦌'));
     }
     if (planen) {
       const wahl = el('select', { 'aria-label': 'Person eintragen' }, el('option', { value: '' }, 'Person eintragen …'),
         ...ohne.map(l => el('option', { value: l.benutzer_id }, l.name)));
-      wahl.addEventListener('change', () => { if (wahl.value) aktion(() => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: true, p_benutzer: wahl.value })); });
+      wahl.addEventListener('change', () => { if (wahl.value) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: true, p_benutzer: wahl.value }))); });
       kasten.append(einladenZeile(el, 'Einladen',
         `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}`,
         'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id }, e.datum), ...(ohne.length ? [wahl] : []));
@@ -215,12 +225,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
   }
 
   async function ladeKarte() {
-    // Auf der Karte die Einsätze aller eigenen Bögen
-    const boegen = bogenIds('jagd');
-    try {
-      const staende = await Promise.all((boegen.length > 1 ? boegen : [null]).map(b => api.mitBogen(b, () => api.aufrufen('arbeit_stand', { p_revier: S.revierId }))));
-      punkte = [...new Map(staende.flatMap(d => d.einsaetze || []).map(e => [e.id, e])).values()];
-    } catch { /* ohne Netz oder noch nicht eingerichtet: nichts Neues */ }
+    try { punkte = (await stand()).einsaetze; } catch { /* ohne Netz oder noch nicht eingerichtet: nichts Neues */ }
   }
   function zeigeKarte(landkarte, an) {
     const L = window.L;

@@ -88,7 +88,13 @@ const revier = () => S.reviere.find(r => r.id === S.revierId);
 // Bei Rollen in zwei Bögen gilt der gewählte Bogen (wie in der Datenbank: sonst der erste)
 const aktiverBogen = () => (S.aktiv.find(a => a.revier_id === S.revierId) || {}).bogen_id;
 const meineBogenIds = () => [...new Set(S.rollen.filter(r => r.revier_id === S.revierId).map(r => r.bogen_id))].sort((a, b) => a - b);
-const jetzigerBogen = () => (meineBogenIds().includes(aktiverBogen()) ? aktiverBogen() : meineBogenIds()[0]);
+// Ohne Auswahl im Kopf: Listen und Fenster zeigen alle eigenen Bögen; wo einer gelten muss, der zuletzt in
+// „Revier verwalten“ gewählte, sonst der eigene als Admin Revierbogen
+const BOGEN_KEY = () => `hegepilot.bogen.${S.revierId}`;
+const jetzigerBogen = () => {
+  const ids = meineBogenIds(), gemerkt = Number(localStorage.getItem(BOGEN_KEY()));
+  return ids.includes(gemerkt) ? gemerkt : adminBogenIds()[0] || (ids.includes(aktiverBogen()) ? aktiverBogen() : ids[0]);
+};
 // Ist eine Fläche oder Einrichtung angetippt, gelten die Rechte ihres Bogens, sonst die des oben gewählten
 let angetippt = () => null;
 const geltenderBogen = () => { const b = angetippt(); return b && meineBogenIds().includes(b) ? b : jetzigerBogen(); };
@@ -107,7 +113,12 @@ const rolleIn = (bereich, bogen) => alsRolle(S.rollen.find(x => x.revier_id === 
 const bogenIds = bereich => [...new Set(S.rollen.filter(x => x.revier_id === S.revierId && x.bereich === bereich).map(x => x.bogen_id))].sort((a, b) => a - b);
 const istBogenAdmin = bogen => (S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin' && r.bogen_id === bogen) ? bogen : null);
 const bogenAdminVon = () => istBogenAdmin(geltenderBogen());
-const listenBogenAdmin = () => istBogenAdmin(jetzigerBogen());
+const adminBogenIds = () => meineBogenIds().filter(istBogenAdmin);
+async function waehleBogen(id) {
+  localStorage.setItem(BOGEN_KEY(), id);
+  await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: id }).catch(e => zeigeHinweis(e.message));
+  await ansichtLaden(); zeichneAlles();
+}
 const adminZeile = () => S.admins.find(a => a.revier_id === S.revierId);
 const adminModus = () => !!(adminZeile() && adminZeile().admin_modus);
 const bogenName = id => (S.boegen.find(b => b.id === id) || {}).name || '?';
@@ -185,9 +196,8 @@ function rollenText() {
   const t = [];
   if (adminModus()) t.push('Revieradmin (alle Rechte im Revier)');
   else if (adminZeile()) t.push('Revieradmin (ausgeschaltet)');
-  const k = meineRolle('kitz'), j = meineRolle('jagd');
-  if (k) t.push('Kitzsuche: ' + (k.helfer ? (k.team_id ? teamName(k.team_id) : 'Team-Mitglied ' + bogenName(k.bogen_id)) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
-  if (j) t.push('Jagd: ' + (j.bogenadmin ? 'Admin ' : j.rolle === 'planer' ? 'Planer ' : 'Jäger ') + bogenName(j.bogen_id));
+  for (const k of bogenIds('kitz').map(b => rolleIn('kitz', b))) t.push('Kitzsuche: ' + (k.helfer ? (k.team_id ? teamName(k.team_id) : 'Team-Mitglied ' + bogenName(k.bogen_id)) : (k.bogenadmin ? 'Admin ' : 'Planer ') + bogenName(k.bogen_id)));
+  for (const j of bogenIds('jagd').map(b => rolleIn('jagd', b))) t.push('Jagd: ' + (j.bogenadmin ? 'Admin ' : j.rolle === 'planer' ? 'Planer ' : 'Jäger ') + bogenName(j.bogen_id));
   return t;
 }
 
@@ -206,17 +216,11 @@ function zeichneKopf() {
     for (const x of S.reviere) sel.append(el('option', { value: x.id }, x.name));
     sel.value = S.revierId;
   }
-  const meine = meineBogenIds();
-  $('#bogenwahl').hidden = meine.length < 2;
-  if (meine.length > 1) {
-    const sel = $('#bogen'); sel.replaceChildren(...meine.map(id => el('option', { value: id }, bogenName(id))));
-    sel.value = jetzigerBogen();
-  }
-  $('#verwaltenknopf').hidden = !(adminModus() || bogenAdminVon());
+  $('#verwaltenknopf').hidden = !(adminModus() || adminBogenIds().length);
   scheine.knoepfe($('#begehungsknopf'), $('#jagdscheinknopf'));
   $('#betreiberlink').hidden = !S.benutzer.ist_betreiber;
   $('#adminwrap').hidden = !adminZeile();
-  $('#statistikknopf').hidden = !(adminModus() || bogenAdminVon());
+  $('#statistikknopf').hidden = !(adminModus() || adminBogenIds().length);
   $('#adminmodus').checked = adminModus();
   $('#usrname').textContent = S.benutzer.name + (S.piloten && S.piloten.has(api.meineId()) ? ' (P)' : '');
   // Mit Auswahlfeld braucht es den Reviernamen nicht zweimal
@@ -288,7 +292,7 @@ function reviermitte() {
 // Export der Flächen für die Drohne: Symbol oben rechts (unten verdeckt es am Handy das untere Fenster), nur Admin Revierbogen und Revieradmin
 let exportKnopf = null;
 function zeichneExportKnopf() {
-  const zeigen = S.ansicht === 'kitz' && S.feldstuecke.length > 0 && !!(adminModus() || bogenAdminVon());
+  const zeigen = S.ansicht === 'kitz' && S.feldstuecke.length > 0 && !!(adminModus() || adminBogenIds().length);
   if (!zeigen) { if (exportKnopf) { exportKnopf.remove(); exportKnopf = null; } return; }
   if (exportKnopf) return;
   exportKnopf = L.control({ position: 'topright' });
@@ -304,9 +308,9 @@ function zeichneExportKnopf() {
   exportKnopf.addTo(karte);
 }
 function exportieren() {
-  // Der Admin Revierbogen bekommt nur seinen Bogen, der Revieradmin das ganze Revier
-  const bogen = adminModus() ? null : bogenAdminVon();
-  const meine = S.feldstuecke.filter(f => !bogen || f.bogen_id === bogen);
+  // Der Admin Revierbogen bekommt nur seine Bögen, der Revieradmin das ganze Revier
+  const eigene = adminModus() ? null : adminBogenIds(), bogen = eigene && eigene.length === 1 ? eigene[0] : null;
+  const meine = S.feldstuecke.filter(f => !eigene || eigene.includes(f.bogen_id));
   const wahl = meine.find(f => f.id === kitz.gewaehlt());
   const tag = new Date(S.datum + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
   oeffneExport(el, {
@@ -315,7 +319,7 @@ function exportieren() {
     gruppen: [
       ...(wahl ? [{ titel: 'Nur die angetippte Fläche', kurz: wahl.name || 'Flaeche', flaechen: [wahl] }] : []),
       { titel: `Geplante am ${tag}`, kurz: 'Plan', flaechen: meine.filter(f => kitz.plan().has(f.id)) },
-      { titel: bogen ? `Alle im Revierbogen ${bogenName(bogen)}` : 'Alle im Revier', kurz: bogen ? bogenName(bogen) : 'Revier', flaechen: meine },
+      { titel: bogen ? `Alle in ${bogenName(bogen)}` : eigene ? 'Alle in deinen Bögen' : 'Alle im Revier', kurz: bogen ? bogenName(bogen) : 'Revier', flaechen: meine },
     ],
   });
 }
@@ -511,11 +515,6 @@ async function wechsleRevier(id) {
 $('#revier').addEventListener('change', ev => wechsleRevier(Number(ev.target.value)));
 
 // Anderer Revierbogen: die Rechte wechseln mit, daher alles neu laden
-$('#bogen').addEventListener('change', async ev => {
-  try { await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: Number(ev.target.value) }); location.reload(); }
-  catch (e) { zeigeHinweis(e.message); }
-});
-
 $('#adminmodus').addEventListener('change', async ev => {
   zeichner.ende();
   try {
@@ -569,15 +568,15 @@ window.addEventListener('online', () => zeigeHinweis(''));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 const jagd = erzeugeJagd({ einrichtungWeiter: () => assistent?.weiterAus(2), menue: stand => zeigeMenue(stand),
-  S, el, karte: () => karte, meineRolle, rolleIn, bogenIds, listenBogenAdmin, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
+  S, el, karte: () => karte, meineRolle, rolleIn, bogenIds, adminBogenIds, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
   hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
 });
 
 const zeichner = erzeugeZeichner({ el, karte: () => karte, neuZeichnen: () => zeichneAlles() });
-const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
+const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, adminBogenIds, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
 const scheine = erzeugeScheine({ S, el, adminModus, bogenAdminVon, bogenName, jetzigerBogen, heute });
 const verwaltung = erzeugeVerwaltung({
-  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine,
+  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine, waehleBogen,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
   neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), arbeit.ladeKarte()]); else await ladeEinsaetze(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
@@ -591,18 +590,21 @@ const kitz = erzeugeKitz({
 assistent = erzeugeAssistent({ S, el, revier: () => S.reviere.find(r => r.id === S.revierId), verwaltung, zeichner, wechsleAnsicht, jagd, kitz, neuZeichnen: () => zeichneAlles() });
 const feedback = erzeugeFeedback({ S, el, ansichtName: () => (S.ansicht === 'jagd' ? 'Jagd' : 'Kitzsuche') });
 $('#feedbackknopf').addEventListener('click', () => { usrToggle(false); feedback.oeffnen(); });
-const kasse = erzeugeKasse({ S, el, adminModus, bogenAdminVon, bogenName });
+const kasse = erzeugeKasse({ S, el, adminModus, adminBogenIds, bogenName });
 const ansichtLaden = () => ({ jagd, jagdzeiten }[S.ansicht] || kitz).laden();
-const uvv = erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
-const statistik = erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName });
+const uvv = erzeugeUvv({ S, el, adminModus, adminBogenIds, bogenIds, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
+const statistik = erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName });
 $('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, { ...verfuegbareAnsichten(), start: !!(adminZeile() || bogenAdminVon()) }, S.ansicht); });
 $('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('begehung'); });
 $('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
-const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
+const bericht = erzeugeBericht({ S, el, kitz, meineRolle, rolleIn, adminModus, bogenName });
 const arbeit = erzeugeArbeit({ S, el, bogenName, bogenIds, heute, neuZeichnen: () => zeichneAlles(), zaehlerNeu: () => zeigeMenue(jagd.menueStand()) });
-angetippt = () => (S.ansicht === 'jagd' ? jagd.gewaehlterBogen() : S.ansicht === 'kitz' ? kitz.gewaehlterBogen() : null);
-api.setzeHandlungsBogen(() => (angetippt() ? geltenderBogen() : null));
+// Solange ein Fenster offen ist, zählt nicht, was darunter angetippt war
+angetippt = () => (document.querySelector('dialog[open]:not(#aufgabe)') ? null
+  : S.ansicht === 'jagd' ? jagd.gewaehlterBogen() : S.ansicht === 'kitz' ? kitz.gewaehlterBogen() : null);
+const mehrere = () => meineBogenIds().length > 1;
+api.setzeHandlungsBogen(() => (mehrere() ? geltenderBogen() : null), () => (mehrere() ? jetzigerBogen() : null));
 $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
 
 // Benachrichtigungen je Gerät ein- oder ausschalten
@@ -762,9 +764,6 @@ async function ladeStand(erster) {
     const einsatz = einsatzAusLink();
     if (einsatz) {
       history.replaceState(null, '', location.pathname + location.search);
-      if (einsatz.bogen && einsatz.bogen !== jetzigerBogen() && meineBogenIds().includes(einsatz.bogen)) {
-        await api.aufrufen('bogen_waehlen', { p_revier: S.revierId, p_bogen: einsatz.bogen }).then(ladeRevier).catch(e => zeigeHinweis(e.message));
-      }
       S.datum = einsatz.datum; S.ansicht = 'kitz'; kitz.oeffne(einsatz.boxen ? 'mahd' : 'teams');
     }
   }

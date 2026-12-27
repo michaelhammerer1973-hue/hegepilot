@@ -12,8 +12,8 @@ export function handyNummer(text) {
   return nr;
 }
 
-export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fertig }) {
-  const darf = f => adminModus() || (!!bogenAdminVon() && (!f || f.bogen_id === bogenAdminVon()));
+export function erzeugeFlaechen({ S, el, zeichner, adminModus, adminBogenIds, fertig }) {
+  const darf = f => adminModus() || (f ? adminBogenIds().includes(f.bogen_id) : adminBogenIds().length > 0);
 
   function bogenFuer(punkte) {
     const lat = punkte.reduce((s, p) => s + p[0], 0) / punkte.length, lng = punkte.reduce((s, p) => s + p[1], 0) / punkte.length;
@@ -61,7 +61,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
           const zeile = { nummer: nummer.value.trim(), name: name.value.trim(), landwirt_id: landwirt, bogen_id: bogen.id,
             ha: Math.round(hektar(punkte) * 100) / 100, geometrie: polygon(punkte) };
           const antwort = alt
-            ? await api.aendern('feldstuecke', `id=eq.${alt.id}`, zeile)
+            ? await api.mitBogen(alt.bogen_id, () => api.aendern('feldstuecke', `id=eq.${alt.id}`, zeile))
             : await api.einfuegen('feldstuecke', { ...zeile, revier_id: S.revierId });
           if (!antwort.length) throw new Error('Nicht gespeichert. Ist „Revieradmin“ noch eingeschaltet?');
           ende(); await fertig();
@@ -100,8 +100,13 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
 
   // Flächen einem anderen Landwirt geben (landwirt = null löst die Zuordnung)
   async function zuordnen(felder, landwirt) {
-    const antwort = await api.aendern('feldstuecke', `id=in.(${felder.map(f => f.id).join(',')})`, { landwirt_id: landwirt });
-    if (antwort.length !== felder.length) throw new Error('Nicht alle Flächen geändert. Ist „Revieradmin“ eingeschaltet?');
+    // Je Bogen ein Aufruf: die Datenbank prüft die Rechte immer für einen Bogen
+    let geaendert = 0;
+    for (const bogen of new Set(felder.map(f => f.bogen_id))) {
+      const ids = felder.filter(f => f.bogen_id === bogen).map(f => f.id).join(',');
+      geaendert += (await api.mitBogen(bogen, () => api.aendern('feldstuecke', `id=in.(${ids})`, { landwirt_id: landwirt }))).length;
+    }
+    if (geaendert !== felder.length) throw new Error('Nicht alle Flächen geändert. Ist „Revieradmin“ eingeschaltet?');
     await fertig();
   }
 
@@ -115,7 +120,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
     aendern: f => zeichner.starte({ titel: `Fs. ${f.nummer} ändern`, punkte: ecken(f.geometrie), formular: formular(f) }),
     async entfernen(f) {
       if (!await frage(`Fs. ${f.nummer} ${f.name} aus dem Revier entfernen? Frühere Einsätze bleiben in der Statistik.`, 'Entfernen')) return false;
-      const antwort = await api.aendern('feldstuecke', `id=eq.${f.id}`, { aktiv: false });
+      const antwort = await api.mitBogen(f.bogen_id, () => api.aendern('feldstuecke', `id=eq.${f.id}`, { aktiv: false }));
       if (!antwort.length) throw new Error('Nicht entfernt. Ist „Revieradmin“ noch eingeschaltet?');
       await fertig();
       return true;

@@ -7,32 +7,33 @@ const zahl = (v, n = 1) => Number(v).toLocaleString('de-DE', { maximumFractionDi
 
 // PostgREST liefert höchstens 1000 Zeilen je Anfrage: seitenweise holen
 async function alle(tabelle, query) {
-  const aus = [];
+  const aus = [], bogen = api.genannterBogen();
   for (let seite = 0; ; seite++) {
-    const z = await api.abfragen(tabelle, `${query}&limit=1000&offset=${seite * 1000}`);
+    const z = await api.mitBogen(bogen, () => api.abfragen(tabelle, `${query}&limit=1000&offset=${seite * 1000}`));
     aus.push(...z);
     if (z.length < 1000) return aus;
   }
 }
 
-export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }) {
+export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }) {
   const dialog = el('dialog', { class: 'feedback statistik', 'aria-labelledby': 'sttitel' });
   document.body.append(dialog);
   const Z = { jahr: new Date().getFullYear(), bogen: null, text: '' };
 
   // Wählbare Bögen: der Admin im Admin-Modus alle (und das Gesamtrevier), der Bogen-Admin nur seinen
-  const waehlbar = () => adminModus() ? [{ id: 0, name: 'Gesamtrevier' }, ...S.boegen] : S.boegen.filter(b => b.id === bogenAdminVon());
-  const darf = () => adminModus() || !!bogenAdminVon();
+  const waehlbar = () => adminModus() ? [{ id: 0, name: 'Gesamtrevier' }, ...S.boegen] : S.boegen.filter(b => adminBogenIds().includes(b.id));
+  const darf = () => adminModus() || adminBogenIds().length > 0;
 
   async function daten() {
     const von = `${Z.jahr}-01-01`, bis = `${Z.jahr + 1}-01-01`, rev = `revier_id=eq.${S.revierId}`;
+    const imGewaehlten = fn => api.mitBogen(Z.bogen, fn);   // Kitzfunde und Strecke liefert die Datenbank je Bogen
     const [flaechen, plan, funde] = await Promise.all([
       alle('feldstuecke', `${rev}&select=id,bogen_id,ha&order=id`),
       alle('maehplan', `${rev}&datum=gte.${von}&datum=lt.${bis}&select=id,datum,feldstueck_id,team_id,abgesucht_am&order=id`),
-      alle('kitzfunde', `${rev}&select=maehplan_id,anzahl&order=maehplan_id`),
+      imGewaehlten(() => alle('kitzfunde', `${rev}&select=maehplan_id,anzahl&order=maehplan_id`)),
     ]);
     let strecke = [];
-    try { strecke = await alle('abschuesse', `${rev}&datum=gte.${von}&datum=lt.${bis}&select=bogen_id,wildart,geschlecht&order=id`); } catch { /* ohne Jagdrolle */ }
+    try { strecke = await imGewaehlten(() => alle('abschuesse', `${rev}&datum=gte.${von}&datum=lt.${bis}&select=bogen_id,wildart,geschlecht&order=id`)); } catch { /* ohne Jagdrolle */ }
     return { flaechen: new Map(flaechen.map(f => [f.id, f])), plan, funde: new Map(funde.map(k => [k.maehplan_id, k.anzahl])), strecke };
   }
 
@@ -125,7 +126,7 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
     const opt = waehlbar();
     if (!opt.some(b => b.id === (Z.bogen || 0))) Z.bogen = opt[0] && opt[0].id || null;
     const bogenWahl = el('select', { 'aria-label': 'Revierbogen' });
-    for (const b of opt) bogenWahl.append(el('option', { value: b.id }, b.id ? 'Revierbogen ' + b.name : b.name));
+    for (const b of opt) bogenWahl.append(el('option', { value: b.id }, b.name));
     bogenWahl.value = Z.bogen || 0;
     const jahre = []; for (let j = new Date().getFullYear(); j >= new Date().getFullYear() - 4; j--) jahre.push(j);
     const jahrWahl = el('select', { 'aria-label': 'Jahr' }, ...jahre.map(j => el('option', { value: j }, String(j))));
@@ -139,7 +140,7 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
     dialog.querySelector('.meldung').remove();
 
     const kpi = (wert, text) => el('div', { class: 'kpi' }, el('b', {}, wert), el('span', {}, text));
-    const kitzeUnbekannt = !adminModus() && Z.bogen && Z.bogen !== bogenAdminVon();
+    const kitzeUnbekannt = !adminModus() && Z.bogen && !adminBogenIds().includes(Z.bogen);
     dialog.append(el('div', { class: 'kpis' },
       kpi(String(r.tage), 'Einsatztage'), kpi(String(r.flaechen), 'Flächen abgesucht'), kpi(zahl(r.ha) + ' ha', 'abgesucht'),
       kpi(kitzeUnbekannt ? '–' : String(r.kitze), 'Kitze gefunden'), kpi(String(r.geplant), 'Flächen eingeplant')));
@@ -150,7 +151,7 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
     if (r.wild.length) dialog.append(el('h3', {}, 'Strecke'), tabelle(['Wildart', 'Anzahl'], r.wild.map(([w, n]) => [w, String(n)])));
     if (!r.geplant && !r.wild.length) dialog.append(el('p', { class: 'leer' }, 'In diesem Jahr gibt es noch keine Daten.'));
 
-    const titel = (Z.bogen ? `Revierbogen ${bogenName(Z.bogen)}` : 'Gesamtrevier') + ` – Saison ${Z.jahr}`;
+    const titel = (Z.bogen ? bogenName(Z.bogen) : 'Gesamtrevier') + ` – Saison ${Z.jahr}`;
     const zeilen = [`Bilanz Kitzrettung ${titel}`, `Einsatztage: ${r.tage}`, `Abgesuchte Flächen: ${r.flaechen} (${zahl(r.ha)} ha)`,
       kitzeUnbekannt ? '' : `Gefundene Kitze: ${r.kitze} auf ${r.kitzFlaechen} Flächen`,
       ...r.teams.map(t => `  ${t.name}: ${t.n} Flächen, ${zahl(t.ha)} ha${kitzeUnbekannt ? '' : ', ' + t.kitze + ' Kitze'}`),
@@ -158,7 +159,7 @@ export function erzeugeStatistik({ S, el, adminModus, bogenAdminVon, bogenName }
     const kopieren = el('button', { class: 'btn pri', type: 'button' }, 'Bilanz kopieren');
     kopieren.addEventListener('click', async () => { try { await navigator.clipboard.writeText(zeilen.join('\n')); kopieren.textContent = 'Kopiert'; } catch { kopieren.textContent = 'Kopieren nicht möglich'; } });
     dialog.append(el('div', { class: 'acts' }, kopieren));
-    if (adminModus() || (Z.bogen && Z.bogen === bogenAdminVon())) {
+    if (adminModus() || (Z.bogen && adminBogenIds().includes(Z.bogen))) {
       const ziel = el('div', {});
       const d = el('details', { class: 'mehr' }, el('summary', {}, 'Einsatznachweis'), ziel);
       let geladen = false;

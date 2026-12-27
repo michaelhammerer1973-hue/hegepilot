@@ -16,14 +16,14 @@ const ANLEITUNG = [
   ['Ergebnis', 'In Ordnung: 👍 Geprüft. Reparieren: erst den Mangel eintragen, dann 👍. Unsicher: Sperren. Nicht mehr instand zu setzen: außer Betrieb nehmen.'],
 ];
 
-export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogenName, heute, hinweis, neuZeichnen }) {
+export function erzeugeUvv({ S, el, adminModus, adminBogenIds, bogenIds, bogenName, heute, hinweis, neuZeichnen }) {
   const U = { einr: [], arten: [], maengel: [], checks: [], wahl: 0, meldung: '' };
 
   const knopf = (text, klick, klasse = '') => { const b = el('button', { class: 'btn ' + klasse, type: 'button' }, text); b.addEventListener('click', klick); return b; };
-  const darf = bogen => adminModus() || bogenAdminVon() === bogen;
-  const meinBogen = () => bogenAdminVon() || (meineRolle('jagd') || {}).bogen_id || null;
+  const darf = bogen => adminModus() || adminBogenIds().includes(bogen);
+  const meineBoegen = () => [...new Set([...bogenIds('jagd'), ...adminBogenIds()])];
   // Der Revieradmin sieht alle Bögen, alle anderen nur den eigenen
-  const sichtbareBoegen = () => (adminModus() ? S.boegen.filter(b => !U.wahl || b.id === U.wahl) : S.boegen.filter(b => b.id === meinBogen()));
+  const sichtbareBoegen = () => (adminModus() ? S.boegen.filter(b => !U.wahl || b.id === U.wahl) : S.boegen.filter(b => meineBoegen().includes(b.id)));
   const ansitze = bogen => {
     const arten = new Set(U.arten.filter(a => a.kategorie === 'ansitz').map(a => a.name));
     return U.einr.filter(e => !e.geloescht && e.bogen_id === bogen && arten.has(e.typ))
@@ -45,11 +45,14 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
     const q = `revier_id=eq.${S.revierId}`;
     try {
       [U.einr, U.arten, U.maengel, U.checks] = await Promise.all([
-        api.abfragen('einrichtungen', `${q}&select=*`),
+        api.jeBogen(meineBoegen(), () => api.abfragen('einrichtungen', `${q}&select=*`), x => x.id),
         api.abfragen('einrichtungsarten', `${q}&select=name,kategorie`),
-        api.abfragen('uvv_maengel', `${q}&select=*&order=erfasst_am`),
-        api.abfragen('uvv_checks', `${q}&select=*&order=geprueft_am.desc,id.desc`),
+        api.jeBogen(meineBoegen(), () => api.abfragen('uvv_maengel', `${q}&select=*&order=erfasst_am`), x => x.id),
+        api.jeBogen(meineBoegen(), () => api.abfragen('uvv_checks', `${q}&select=*&order=geprueft_am.desc,id.desc`), x => x.id),
       ]);
+      // Zusammengelegt stimmt die Reihenfolge nicht mehr
+      U.maengel.sort((a, b) => String(a.erfasst_am).localeCompare(String(b.erfasst_am)));
+      U.checks.sort((a, b) => String(b.geprueft_am).localeCompare(String(a.geprueft_am)) || b.id - a.id);
     } catch (e) { hinweis(e.message); }
   }
 
@@ -106,22 +109,22 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
       // Hier steht nur, wann wieder zu prüfen ist; was festgestellt wurde, steht im Verlauf
       el('p', { class: faellig ? 'meldung' : 'leer' }, faellig ? `Prüfung fällig seit ${datum2(faelligAm(e))}` : `Nächste Prüfung bis ${datum2(faelligAm(e))}`));
     if (offen(e).length) k.append(el('ul', {}, ...offen(e).map(m => el('li', {}, `${m.text} (${datum(m.erfasst_am)}) `,
-      ...(chef ? [knopf('Behoben', () => aktion(() => api.aufrufen('uvv_behoben', { p_mangel: m.id })), 'klein')] : [])))));
+      ...(chef ? [knopf('Behoben', () => aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('uvv_behoben', { p_mangel: m.id }))), 'klein')] : [])))));
     if (chef) {
       const geprueft = knopf('👍 Geprüft', async () => {
         if (await frage(`„${e.name}“ heute als geprüft dokumentieren? (${offen(e).length || e.gesperrt ? zustand(e) : 'in Ordnung'})`, 'Geprüft')) {
-          aktion(() => api.aufrufen('uvv_pruefen', { p_einr: e.id }), `„${e.name}“: Prüfung gespeichert.`);
+          aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('uvv_pruefen', { p_einr: e.id })), `„${e.name}“: Prüfung gespeichert.`);
         }
       }, 'pri klein');
       const mangel = knopf('Mangel', async () => {
         const text = (await eingabe(`Mangel an „${e.name}“:`) || '').trim().slice(0, 500);
-        if (text) aktion(() => api.aufrufen('uvv_mangel', { p_einr: e.id, p_text: text }));
+        if (text) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('uvv_mangel', { p_einr: e.id, p_text: text })));
       }, 'klein');
       const sperre = e.gesperrt
-        ? knopf('Freigeben', async () => { if (await frage(`„${e.name}“ wieder freigeben? Sie kann dann belegt werden.`, 'Freigeben')) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: false })); }, 'klein')
+        ? knopf('Freigeben', async () => { if (await frage(`„${e.name}“ wieder freigeben? Sie kann dann belegt werden.`, 'Freigeben')) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: false }))); }, 'klein')
         : knopf('Sperren', async () => {
           const grund = await eingabe(`„${e.name}“ sperren. Künftige Belegungen werden aufgehoben.\nGrund:`, offen(e).map(m => m.text).join(', '), 'Sperren');
-          if (grund !== null) aktion(() => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: true, p_grund: grund }), `„${e.name}“ ist gesperrt.`);
+          if (grund !== null) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('uvv_sperren', { p_einr: e.id, p_gesperrt: true, p_grund: grund })), `„${e.name}“ ist gesperrt.`);
         }, 'klein warn');
       k.append(el('div', { class: 'acts' }, geprueft, mangel, sperre));
     }
@@ -162,7 +165,7 @@ export function erzeugeUvv({ S, el, adminModus, bogenAdminVon, meineRolle, bogen
   // Beim Öffnen der App: Revieradmin und Bogen-Admin an die fällige Prüfung erinnern
   async function erinnern(oeffnen) {
     if (!adminModus() && !S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin')) return;
-    const faellig = await api.aufrufen('uvv_faellig', { p_revier: S.revierId }).catch(() => []);
+    const faellig = await api.jeBogen(meineBoegen(), () => api.aufrufen('uvv_faellig', { p_revier: S.revierId }), f => f.bogen_id).catch(() => []);
     if (!faellig.length) return;
     const dlg = el('dialog', { class: 'feedback', 'aria-labelledby': 'uvvtitel' });
     const zu = () => { dlg.close(); dlg.remove(); };

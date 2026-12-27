@@ -483,8 +483,7 @@ export function erzeugeKitz(c) {
 
   // Je Team: wie viel ist für den Mähtag zugeteilt (nur Teams des eigenen Bogens, der Admin sieht alle)
   function teamUebersicht(p) {
-    const meinBogen = rolle() && rolle().bogen_id;
-    const teams = S.teams.filter(t => admin() || t.bogen_id === meinBogen);
+    const teams = S.teams.filter(t => admin() || !!rolleIn(t.bogen_id));
     if (!teams.length) return;
     const liste = el('div', { class: 'teamliste' });
     for (const t of teams) {
