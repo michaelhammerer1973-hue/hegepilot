@@ -7,7 +7,7 @@ import { link } from './recht.js';
 import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
-import { polygon, ecken, hektar } from './zeichnen.js';
+import { polygon, ueberlappt, ecken, hektar } from './zeichnen.js';
 import { frage, hinweis, namenFelder, nachNachname } from './dialog.js';
 
 // Gesamte Fläche aller äußeren Ringe einer Grenze in Hektar
@@ -422,6 +422,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   /* ---------- Bögen und Teams ---------- */
+  // Größere Überschneidungen mit einem anderen Bogen werden nicht gespeichert
+  function pruefeGrenze(b, geometrie) {
+    const anderer = S.boegen.find(x => x.id !== b.id && ueberlappt(geometrie, x.geometrie));
+    if (anderer) throw new Error(`Nicht gespeichert: Die Grenze ragt zu weit in „${anderer.name}“. Revierbögen dürfen sich nicht überlappen. Zum Aufteilen zuerst die Grenze von „${anderer.name}“ verkleinern.`);
+  }
+
   function zeichneGrenze(b) {
     dialog.close(); karteZeigen();
     zeichner.starte({
@@ -432,7 +438,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         return el('div', { class: 'tool' }, el('p', { class: 'leer' }, `${Math.round(hektar(punkte))} ha. Die bisherige Grenze wird ersetzt.`), meldung,
           el('div', { class: 'acts zwei' }, knopf('Ecken ändern', zurueck, 'aendern'), knopf('Grenze speichern', async () => {
             try {
-              await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: polygon(punkte) }] } }));
+              const geometrie = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: polygon(punkte) }] };
+              pruefeGrenze(b, geometrie);
+              await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie }));
               ende(); await neuLaden(true);
             } catch (e) { meldung.textContent = e.message; }
           }, 'pri speichern')));
@@ -484,7 +492,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   async function aufteilen() {
-    if (!await frage('Dein Revier in Revierbögen aufteilen?\nZeichne danach die Grenzen: Flächen, Jagdeinrichtungen und Abschüsse gehen nach ihrer Lage in den richtigen Bogen. Mitglieder, Teams und Kasse bleiben im ersten Bogen.', 'Aufteilen')) return;
+    if (!await frage('Dein Revier in Revierbögen aufteilen?\nVerkleinere zuerst die Grenze des ersten Bogens und zeichne dann den zweiten; überlappen dürfen sie nicht. Flächen, Jagdeinrichtungen und Abschüsse gehen nach ihrer Lage in den richtigen Bogen. Mitglieder, Teams und Kasse bleiben im ersten Bogen.', 'Aufteilen')) return;
     aktion(async () => {
       const erster = S.boegen[0];
       if (erster.name === 'Gesamtrevier') await geprueft(api.aendern('boegen', `id=eq.${erster.id}`, { name: 'Bogen 1' }));
@@ -503,6 +511,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const kml = el('input', { type: 'file', accept: '.kml', hidden: true });
     kml.addEventListener('change', () => kml.files[0] && aktion(async () => {
       const geometrie = leseKml(await kml.files[0].text());
+      pruefeGrenze(b, geometrie);
       await geprueft(api.aendern('boegen', `id=eq.${b.id}`, { geometrie }));
     }, 'Grenze aus der Datei übernommen.'));
     const hat = !!b.geometrie?.features?.length, ha = grenzeHa(b.geometrie);

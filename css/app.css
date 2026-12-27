@@ -912,3 +912,4 @@ dialog.verwaltung>.vkopf:not(.bogenkopf){position:sticky;top:-16px;z-index:3;mar
 .lwsuche{display:flex;gap:8px;align-items:center}
 .lwsuche>input{flex:1;min-width:0}
 .lwsuche>:is(#_,.btn).symbol{font-size:28px}
+.eckpunkt.mitte i{width:18px;height:18px;border-width:2px;opacity:.85;color:#a0007d;font:700 14px/14px system-ui,sans-serif;text-align:center}

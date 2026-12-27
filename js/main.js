@@ -323,8 +323,7 @@ function zeichneKarte() {
   zeichneExportKnopf();
   for (const b of boegenGeordnet()) {
     const layer = L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 4, fillOpacity: 0.03 } });
-    // In der Jagd-Ansicht stehen die Bogennamen nur in der Legende, sonst verdecken sie die Einrichtungen
-    if (S.ansicht !== 'jagd' && S.boegen.length > 1 && !isNaN(bogenMitte(b))) layer.bindTooltip('Revierbogen ' + b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
+    if (S.boegen.length > 1 && !isNaN(bogenMitte(b))) layer.bindTooltip(b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
     layer.addTo(kartenEbenen);
   }
   if (S.ansicht === 'kitz') {
