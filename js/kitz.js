@@ -284,7 +284,7 @@ export function erzeugeKitz(c) {
     // Blitz auf geplanten Flächen, mit und ohne Team, bis sie abgesucht sind (auch nicht mehr bei Kitzfund); beim Setzen eines Punkts stört er nicht
     const chance = p && !p.abgesucht_am && !kitzeAuf(f) && !p.gemaeht_am && !f.gesperrt && !K.setzOrt && !K.setzTreff && !c.zeichner.aktiv() && chanceVon(f);
     if (chance) {
-      const icon = L.divIcon({ className: 'blitz', iconSize: [62, 44], iconAnchor: [31, 22], html: `<span>⚡${chance.prozent}\u00a0%</span>` });
+      const icon = L.divIcon({ className: 'blitz', iconSize: [80, 44], iconAnchor: [40, 22], html: `<span>⚡${chance.prozent}\u00a0%</span>` });
       L.marker(flaeche.getBounds().getCenter(), { icon, title: 'Kitzfund wahrscheinlich' }).on('click', () => hinweis(chance.text)).addTo(ebene);
     }
     if (kitzeAuf(f)) {

@@ -973,5 +973,5 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 
 /* Kitz-Statistik: Blitz auf der Karte */
 .blitz{display:flex;align-items:center;justify-content:center;background:none;border:0}
-.blitz span{background:#e03131;color:#fff;border:2px solid #fff;border-radius:999px;padding:1px 7px;font-weight:700;font-size:13px;white-space:nowrap;box-shadow:0 1px 4px #0006}
-.blitzzeichen{color:#e03131}
+.blitz span{flex:none;background:#0000004d;color:#fff;border:1px solid #ffffff80;border-radius:999px;padding:2px 8px;font-weight:800;font-size:13px;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 2px #000}
+.blitzzeichen{color:#f08c00}
