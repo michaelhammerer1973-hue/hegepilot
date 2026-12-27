@@ -41,7 +41,9 @@ async function call(method, path, { body, auth = true, zusatz = {}, zeit = 0 } =
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) {
-    const msg = (data && (data.message || data.msg || data.error_description || data.error)) || 'Fehler ' + res.status;
+    let msg = (data && (data.message || data.msg || data.error_description || data.error)) || 'Fehler ' + res.status;
+    // Ablehnungen der Datenbank selbst kommen auf Englisch
+    if (/permission denied|row-level security/i.test(msg)) msg = 'Dafür hast du keine Berechtigung.';
     throw new ApiError(msg, res.status, false, (data && data.code) || '');
   }
   return data;

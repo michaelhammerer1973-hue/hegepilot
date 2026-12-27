@@ -26,7 +26,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, wechsleRevier, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, landwirt: null, suche: '' };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '' };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -79,14 +79,19 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const bogen = wahl(boegen.map(b => [b.id, b.name]), (boegen.find(b => b.id === start) || boegen[0] || {}).id);
     const chef = el('input', { type: 'checkbox' });
     const rest = el('div', { class: 'setzblock' });
-    let kitz, jagd, anfang;
+    let kitz, jagd, anfang, jetzt;
+    // Was in einem Bogen eingestellt wurde, bleibt beim Wechsel erhalten und wird mitgespeichert
+    const entwurf = new Map();
+    const merken = () => { if (jetzt && JSON.stringify(werte()) !== anfang) entwurf.set(jetzt, werte()); else entwurf.delete(jetzt); };
     const chefZeile = el('label', { class: 'haken' }, chef, ' Bogen-Admin (alle Rechte im Bogen)');
     chef.addEventListener('change', () => { if (chef.checked) hinweis(ROLLENTEXT.bogenadmin); });
     // Immer sichtbar; ohne das Recht ausgegraut und mit Hinweis, warum
     chef.disabled = !admin();
     if (chef.disabled) chefZeile.classList.add('grau');
     function fuellen() {
-      const id = Number(bogen.value), w = vorbelegt(id);
+      const id = Number(bogen.value), alt = vorbelegt(id), neu = entwurf.get(id);
+      const w = neu ? { kitz: neu.p_kitz, jagd: neu.p_jagd } : alt;
+      jetzt = id;
       chef.checked = w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin';
       kitz = wahl([['', 'keine'], ['planer', 'Planer'], ['team', 'Team-Mitglied']], w.kitz === 'team' ? 'team' : w.kitz === 'planer' ? 'planer' : '');
       jagd = wahl([['', 'keine'], ['planer', 'Planer'], ['jaeger', 'Jäger']], w.jagd === 'bogenadmin' ? '' : w.jagd || '');
@@ -95,9 +100,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       }
       rest.replaceChildren(feld('Kitzsuche', kitz), feld('Jagd', jagd));
       rest.hidden = chef.checked;
-      anfang = JSON.stringify(werte());
+      anfang = JSON.stringify(neu ? { p_bogen: id, p_team: null, p_kitz: alt.kitz || null, p_jagd: alt.jagd || null } : werte());
     }
-    bogen.addEventListener('change', fuellen);
+    bogen.addEventListener('change', () => { merken(); fuellen(); });
     chef.addEventListener('change', () => { rest.hidden = chef.checked; });
     fuellen();
     const node = el('div', { class: 'setzblock' }, feld(S.boegen.length === 1 ? 'Revier' : 'Revierbogen', bogen));
@@ -108,11 +113,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       : 'Bogen-Admins ernennt nur der Revieradmin.'));
     node.append(rest);
     function werte() {
-      return { p_bogen: Number(bogen.value), p_team: null,
+      return { p_bogen: jetzt, p_team: null,
         p_kitz: chef.checked ? 'bogenadmin' : kitz.value || null,
         p_jagd: chef.checked ? 'bogenadmin' : jagd.value || null };
     }
-    return { node, werte, geaendert: () => JSON.stringify(werte()) !== anfang };
+    // Alle geänderten Bögen, auch die vorher gewählten
+    return { node, werte, aenderungen: () => { merken(); return [...entwurf.values()]; } };
   }
 
   /* ---------- Mitglieder ---------- */
@@ -160,7 +166,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
             { pilot: el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)') });
           const speichern = () => aktion(async () => {
             if (pilot.checked !== S.piloten.has(p.id)) await api.aufrufen('drohnenpilot_setzen', { p_revier: S.revierId, p_benutzer: p.id, p_an: pilot.checked });
-            if (felder.geaendert()) await api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...felder.werte() });
+            for (const w of felder.aenderungen()) await api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...w });
             V.offen = null;
           }, 'Gespeichert.');
           kopf.append(symbolKnopf('Speichern', 'Speichern', speichern, 'speichern'), symbolKnopf('✕', 'Schließen', () => { V.offen = null; zeichne(); }, 'zux'));
@@ -254,7 +260,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       ziel.append(el('div', { class: 'msg' }, el('b', {}, e.name + (e.drohnenpilot ? ' (P)' : '')),
         el('div', {}, e.landwirt_id ? 'Zugang für Landwirt' : `${e.bogen_id ? bogenName(e.bogen_id) + ': ' : ''}${rolleText({ ...e, team })}`),
         el('p', { class: 'leer' }, bis < new Date() ? 'abgelaufen' : `gültig bis ${bis.toLocaleDateString('de-DE')}`),
-        el('div', { class: 'acts' }, knopf('Zurückziehen', () => aktion(() => geprueft(api.loeschen('einladungen', `id=eq.${e.id}`)), 'Einladung zurückgezogen.'), 'klein'))));
+        el('div', { class: 'acts' }, knopf('Einladung zurückziehen', () => aktion(() => geprueft(api.loeschen('einladungen', `id=eq.${e.id}&select=id`)), 'Einladung zurückgezogen.'), 'klein'))));
     }
   }
 
@@ -300,6 +306,42 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   /* ---------- Landwirte: Flächen übertragen oder lösen, Ansicht freigeben ---------- */
+  async function loescheLandwirt(l, seine, meine) {
+    if (seine.length > meine.length) return hinweis(`${l.name} hat noch Flächen in einem anderen Bogen. Löschen kann ihn nur der Revieradmin.`);
+    const n = seine.length;
+    const text = n
+      ? `Achtung: ${n === 1 ? 'Eine Fläche wurde' : `${n} Flächen wurden`} noch nicht auf einen neuen Landwirt übertragen. Trotzdem löschen?\n${l.name} und ${n === 1 ? 'die Fläche werden' : 'die Flächen werden'} aus dem Revier entfernt. Frühere Einsätze bleiben in der Statistik.`
+      : `${l.name} löschen? Zugang und offene Einladungen verfallen.`;
+    if (!await frage(text, 'Löschen')) return;
+    aktion(async () => {
+      if (n) await geprueft(api.aendern('feldstuecke', `id=in.(${seine.map(f => f.id).join(',')})`, { aktiv: false, landwirt_id: null }));
+      // Auch früher entfernte Flächen dürfen nicht mehr auf ihn zeigen
+      await api.aendern('feldstuecke', `landwirt_id=eq.${l.id}&aktiv=eq.false`, { landwirt_id: null });
+      await geprueft(api.loeschen('landwirte', `id=eq.${l.id}`)).catch(e => {
+        throw e.code === '23503' ? new Error('Es gibt noch Flächen dieses Landwirts in einem anderen Bogen.') : e;
+      });
+      V.landwirt = null;
+    }, 'Landwirt gelöscht.');
+  }
+
+  function neuerLandwirt() {
+    const namen = namenFelder({}, 'Nachname oder Betrieb'), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
+    const form = el('form', { class: 'msg mitglied lw offen' },
+      el('div', { class: 'mkopf' }, el('b', {}, 'Neuer Landwirt'),
+        el('button', { class: 'btn speichern', type: 'submit', title: 'Speichern', 'aria-label': 'Speichern' }, 'Speichern'),
+        symbolKnopf('✕', 'Schließen', () => { V.neuLw = false; zeichne(); }, 'zux')),
+      ...namen.knoten, feld('Handynummer (freiwillig)', handy));
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      if (namen.fehlt()) return hinweis('Bitte den Nachnamen oder Betrieb eingeben.');
+      aktion(async () => {
+        const [l] = await api.einfuegen('landwirte', { revier_id: S.revierId, ...namen.werte(), name: namen.name(), handy: handyNummer(handy.value) });
+        V.neuLw = false; V.landwirt = l.id; V.suche = '';
+      }, 'Landwirt angelegt.');
+    });
+    return form;
+  }
+
   function landwirtKarte(l) {
     const darfFlaeche = f => flaechen.darf(f);
     const seine = S.feldstuecke.filter(f => f.landwirt_id === (l ? l.id : null))
@@ -309,7 +351,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const konten = l ? V.konten.filter(k => k.landwirt_id === l.id) : [];
     const eingeladen = l && V.einladungen.some(e => e.landwirt_id === l.id && new Date(e.gueltig_bis) > new Date());
     const titel = knopf(`${offen ? '▾' : '▸'} ${l ? l.name : 'Ohne Landwirt'}`,
-      () => { V.landwirt = offen ? null : l ? l.id : 0; V.meldung = ''; V.link = null; zeichne(); }, 'lwtitel');
+      () => { V.landwirt = offen ? null : l ? l.id : 0; V.meldung = ''; V.link = null; V.weg = null; zeichne(); }, 'lwtitel');
     titel.append(el('small', {}, `${seine.length} Fläche${seine.length === 1 ? '' : 'n'}${offen ? '' : konten.length ? ' · Zugang ✓' : eingeladen ? ' · eingeladen' : ''}`));
     titel.setAttribute('aria-expanded', String(offen));
     // Kopfzeile bleibt beim Scrollen oben: Name, Zugang und Speichern
@@ -320,12 +362,17 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (l) {
       const namen = namenFelder(l.nachname ? l : { nachname: l.name }, 'Nachname oder Betrieb');
       const handy = el('input', { type: 'tel', value: l.handy || '', placeholder: 'z. B. 0151 2345678' });
+      // Runder Haken = Zugang; ein Tipp macht daraus ein ✕, der zweite entfernt ihn
       for (const k of konten) {
-        const haken = el('span', { class: 'zugang', title: `Zugang für ${k.name}` }, '✓ Zugang');
-        kopf.append(haken, symbolKnopf('Löschen', `Zugang von ${k.name} entfernen`, async () => {
-          if (await frage(`Zugang von ${k.name} entfernen?`, 'Entfernen')) aktion(() => geprueft(api.loeschen('landwirt_zugaenge', `benutzer_id=eq.${k.benutzer_id}&landwirt_id=eq.${l.id}`)), 'Zugang entfernt.');
-        }, 'loeschen'));
+        const weg = V.weg === k.benutzer_id;
+        const rund = symbolKnopf(weg ? '✕' : '✓', weg ? `Zugang von ${k.name} jetzt entfernen` : `Zugang für ${k.name}`, () => {
+          if (!weg) { V.weg = k.benutzer_id; zeichne(); return; }
+          V.weg = null;
+          aktion(() => geprueft(api.loeschen('landwirt_zugaenge', `benutzer_id=eq.${k.benutzer_id}&landwirt_id=eq.${l.id}`)), 'Zugang entfernt.');
+        }, weg ? 'zugangknopf weg' : 'zugangknopf');
+        kopf.append(el('span', { class: 'zugang' }, rund, weg ? 'entfernen?' : 'Zugang'));
       }
+      kopf.append(symbolKnopf('Löschen', `${l.name} löschen`, () => loescheLandwirt(l, seine, meine), 'loeschen'));
       kopf.append(symbolKnopf('Speichern', 'Speichern', () => {
         if (namen.fehlt()) return hinweis('Bitte den Nachnamen oder Betrieb eingeben.');
         aktion(async () => {
@@ -357,17 +404,6 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (seine.length > meine.length) karte.append(el('p', { class: 'leer' }, `${seine.length - meine.length} weitere Fläche(n) liegen in einem anderen Bogen.`));
     if (!l) return karte;
 
-    if (!seine.length) karte.append(knopf('Landwirt löschen', async () => {
-      if (!await frage(`${l.name} löschen? Zugang und offene Einladungen verfallen.`, 'Löschen')) return;
-      aktion(async () => {
-        // Auch früher entfernte Flächen dürfen nicht mehr auf ihn zeigen
-        await api.aendern('feldstuecke', `landwirt_id=eq.${l.id}&aktiv=eq.false`, { landwirt_id: null });
-        await geprueft(api.loeschen('landwirte', `id=eq.${l.id}`)).catch(e => {
-          throw e.code === '23503' ? new Error('Es gibt noch Flächen dieses Landwirts in einem anderen Bogen.') : e;
-        });
-        V.landwirt = null;
-      }, 'Landwirt gelöscht.');
-    }, 'klein'));
     return karte;
   }
 
@@ -376,9 +412,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const karten = [...S.landwirte].sort(nachNachname).map(l => ({ text: l.name.toLowerCase(), node: landwirtKarte(l) }));
     const filtern = () => { V.suche = suche.value; const q = suche.value.trim().toLowerCase(); karten.forEach(k => { k.node.hidden = !k.text.includes(q); }); };
     suche.addEventListener('input', filtern); filtern();
-    ziel.append(el('div', { class: 'tool' }, suche), ...karten.map(k => k.node));
+    ziel.append(el('div', { class: 'tool lwsuche' }, suche,
+      symbolKnopf('＋', 'Neuen Landwirt anlegen', () => { V.neuLw = true; V.landwirt = null; V.link = null; V.meldung = ''; zeichne(); })));
+    if (V.neuLw) ziel.append(neuerLandwirt());
+    ziel.append(...karten.map(k => k.node));
     if (S.feldstuecke.some(f => !f.landwirt_id)) ziel.append(landwirtKarte(null));
-    if (!S.landwirte.length) ziel.append(el('p', { class: 'leer' }, 'Noch keine Landwirte. Sie entstehen beim Import oder beim Einzeichnen.'));
+    if (!S.landwirte.length) ziel.append(el('p', { class: 'leer' }, 'Noch keine Landwirte. Mit ＋ anlegen, oder sie entstehen beim Import und beim Einzeichnen.'));
     offeneEinladungen(ziel, V.einladungen.filter(e => e.landwirt_id));
   }
 

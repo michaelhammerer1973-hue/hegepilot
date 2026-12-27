@@ -2,7 +2,7 @@
 // Die Datei verlässt das Gerät nicht; gespeichert werden nur FID, Nummer, Name, Fläche und Umriss.
 import * as api from './api.js';
 import { namenFelder } from './dialog.js';
-import { imBogen } from './jagd.js';
+import { imBogen, bogenAn } from './jagd.js';
 
 /* ---------- ZIP ---------- */
 async function entpacken(puffer) {
@@ -112,7 +112,7 @@ export async function leseIbalis(puffer, boegen) {
     if (!formen[i] || !formen[i].length) return;
     if (!z.FID || !z.FSNr) throw new Error('Die Datei enthält kein FID oder keine Feldstücksnummer.');
     const { geo, mitte } = geometrie(formen[i]);
-    const bogen = boegen.find(b => imBogen(b.geometrie, mitte[0], mitte[1]));
+    const bogen = bogenAn(boegen, mitte[0], mitte[1]);
     const f = { fid: z.FID, nummer: z.FSNr, name: z.Name || '', ha: Math.round(Number(z.LFlaeche || 0) * 100) / 100, geometrie: geo };
     if (bogen) drin.push({ ...f, bogen_id: bogen.id }); else draussen.push(f);
   });

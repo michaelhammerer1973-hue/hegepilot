@@ -1,6 +1,6 @@
 // Feldstücke selbst einzeichnen, ändern und entfernen (Admin und Admin Revierbogen).
 import * as api from './api.js';
-import { imBogen } from './jagd.js';
+import { bogenAn } from './jagd.js';
 import { hektar, polygon, ecken } from './zeichnen.js';
 import { frage, namenFelder } from './dialog.js';
 
@@ -17,7 +17,7 @@ export function erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fe
 
   function bogenFuer(punkte) {
     const lat = punkte.reduce((s, p) => s + p[0], 0) / punkte.length, lng = punkte.reduce((s, p) => s + p[1], 0) / punkte.length;
-    const b = S.boegen.find(x => imBogen(x.geometrie, lng, lat));
+    const b = bogenAn(S.boegen, lng, lat);
     if (!b) throw new Error('Die Fläche liegt außerhalb aller Revierbögen.');
     if (!darf({ bogen_id: b.id })) throw new Error(`Die Fläche liegt im Bogen ${b.name}. Du kannst nur in deinem Bogen zeichnen.`);
     return b;

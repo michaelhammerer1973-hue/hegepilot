@@ -53,6 +53,18 @@ export function imBogen(geo, lng, lat) {
   return flaechen.some(p => imPolygon(lng, lat, p[0]) && !p.slice(1).some(loch => imPolygon(lng, lat, loch)));
 }
 
+// Bogen an dieser Stelle. Liegen Grenzen übereinander, gewinnt wie in der Datenbank der kleinere.
+export function bogenAn(boegen, lng, lat) {
+  const groesse = geo => ((geo && geo.features) || []).reduce((summe, f) => {
+    const g = f.geometry, teile = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    return summe + teile.reduce((s, p) => s + Math.abs(p[0].reduce((a, [x, y], i) => {
+      const [u, v] = p[0][(i + 1) % p[0].length]; return a + x * v - u * y;
+    }, 0)) / 2, 0);
+  }, 0);
+  return boegen.filter(b => imBogen(b.geometrie, lng, lat))
+    .sort((a, b) => groesse(a.geometrie) - groesse(b.geometrie) || a.id - b.id)[0];
+}
+
 export function erzeugeJagd(c) {
   const { S, el } = c;
   const J = {
@@ -199,7 +211,7 @@ export function erzeugeJagd(c) {
 
   // In welchem Bogen liegt die Stelle, und darf ich dort etwas anlegen? (sonst Meldung und null)
   function erlaubterBogen(lat, lng) {
-    const bogen = S.boegen.find(b => imBogen(b.geometrie, lng, lat));
+    const bogen = bogenAn(S.boegen, lng, lat);
     if (!bogen) { J.meldung = 'Diese Stelle liegt außerhalb des Reviers.'; return null; }
     if (!istAdmin() && bogen.id !== meinBogen()) {
       J.meldung = `Diese Stelle liegt im Bogen ${bogen.name}, dort darfst du nichts anlegen oder verschieben.`; return null;
