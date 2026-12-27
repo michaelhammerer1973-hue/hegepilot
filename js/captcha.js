@@ -15,8 +15,24 @@ function skript() {
   return laden;
 }
 
-// Jedes Token gilt nur einmal, daher je Anfrage eine neue Prüfung. Meist unsichtbar.
+// Schon beim Zeigen der Anmeldeseite prüfen, damit „Anmelden“ nicht darauf warten muss
+let vorrat = null;
+export function vorbereiten() {
+  if (!TURNSTILE_SITE_KEY || (vorrat && Date.now() - vorrat.um < HALTBAR)) return;
+  vorrat = { um: Date.now(), token: pruefen() };
+}
+// Cloudflare-Token gelten 5 Minuten
+const HALTBAR = 4 * 60000;
+
+// Jedes Token gilt nur einmal: das vorbereitete wird einmal verbraucht, danach je Anfrage eine neue Prüfung
 export async function captchaToken() {
+  const da = vorrat; vorrat = null;
+  if (da && Date.now() - da.um < HALTBAR) { const t = await da.token; if (t) return t; }
+  return pruefen();
+}
+
+// Meist unsichtbar
+async function pruefen() {
   if (!TURNSTILE_SITE_KEY) return null;
   // Klappt das Widget nicht, geht die Anfrage ohne Token raus; ob das reicht, entscheidet Supabase
   try { await skript(); } catch { return null; }

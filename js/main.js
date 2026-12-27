@@ -1,4 +1,5 @@
 // HegePilot – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
+import { vorbereiten as captchaVorbereiten } from './captcha.js';
 import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
@@ -56,6 +57,7 @@ let karte = null, kartenEbenen = null, passeKarteAn = true;
 /* ---------- Anmeldung ---------- */
 function zeigeAnmeldung() {
   $('#app').hidden = true; $('#anmeldung').hidden = false; $('#passwort').value = '';
+  captchaVorbereiten();
   // „Neues Revier anlegen“ gibt es nur, wenn der Betreiber die Selbst-Anmeldung geöffnet hat
   api.anonym('selbstanmeldung_offen').then(an => { $('#neurevier').hidden = !an; }).catch(() => {});
 }
@@ -155,21 +157,21 @@ async function ladeRevier() {
   jagdzeiten.setzeRevier(S.revierId);
   if (!S.revierId) { S.boegen = S.teams = S.feldstuecke = S.landwirte = []; S.piloten = new Set(); return; }
   const q = `revier_id=eq.${S.revierId}`;
-  [S.boegen, S.teams, S.feldstuecke, S.landwirte] = await Promise.all([
+  // Alles gleichzeitig anfragen: jede zusätzliche Runde kostet beim Anmelden Zeit
+  const [boegen, teams, feldstuecke, landwirte, piloten, stande, zugang] = await Promise.all([
     api.abfragen('boegen', `${q}&select=*&order=name`),
     api.abfragen('teams', `${q}&select=*&order=name`),
     // Ohne das SQL-Skript 09 gibt es die Spalten für die Sperre noch nicht
     api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id,gesperrt,sperrgrund`)
       .catch(() => api.abfragen('feldstuecke', `${q}&aktiv=eq.true&select=id,bogen_id,fid,nummer,name,ha,geometrie,landwirt_id`)),
     api.abfragen('landwirte', `${q}&select=id,name,vorname,nachname,handy&order=name`),
-  ]);
-  S.landwirte.sort(nachNachname);
-  const [piloten, stande, zugang] = await Promise.all([
     api.abfragen('drohnenpiloten', `${q}&select=benutzer_id`).catch(() => []),
     api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []),
     api.aufrufen('zugang_stand', { p_revier: S.revierId }).catch(() => null),
     scheine.laden(),
   ]);
+  [S.boegen, S.teams, S.feldstuecke, S.landwirte] = [boegen, teams, feldstuecke, landwirte];
+  S.landwirte.sort(nachNachname);
   // Drohnenpiloten bekommen überall „(P)“ hinter den Namen
   S.piloten = new Set(piloten.map(z => z.benutzer_id));
   // Ohne Bestellung oder nach Kündigung sind Jagd und Kitzsuche gesperrt (die Datenbank setzt das durch)
@@ -735,6 +737,8 @@ async function betreiberErinnern() {
 // Daten holen und zeichnen. Beim ersten Durchgang kommen sie aus dem Gerät (sofort sichtbar), beim zweiten vom Server.
 // Rückgabe false: nur Landwirt, die Seite wird gewechselt.
 async function ladeStand(erster) {
+  // Gleich mitfragen, nicht erst nach den Revierdaten: das spart eine Wartezeit beim Anmelden
+  let landwirt = api.aufrufen('landwirt_reviere').catch(() => []);
   try {
     await ladeMeins(); await ladeRevier();
   } catch (e) {
@@ -747,7 +751,8 @@ async function ladeStand(erster) {
     await ladeMeins().then(ladeRevier).catch(() => {});
   }
   // Landwirt-Zugang (ohne SQL-Skript 15 gibt es ihn nicht). Wer nur Landwirt ist, bekommt seine eigene Ansicht.
-  const alsLandwirt = await api.aufrufen('landwirt_reviere').catch(() => []);
+  if (erster && !S.reviere.length) landwirt = api.aufrufen('landwirt_reviere').catch(() => []);
+  const alsLandwirt = await landwirt;
   if (alsLandwirt.length && !S.reviere.length) { location.replace('landwirt.html'); return false; }
   // Eingeladen, aber noch nicht beigetreten (etwa die Seite nach der Bestätigungsmail geschlossen): noch einmal anbieten
   if (erster && !S.reviere.length && api.meineEinladung()) {
