@@ -569,7 +569,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 const jagd = erzeugeJagd({ einrichtungWeiter: () => assistent?.weiterAus(2), menue: stand => zeigeMenue(stand),
   S, el, karte: () => karte, meineRolle, rolleIn, bogenIds, adminBogenIds, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
-  hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
+  hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert, heute,
 });
 
 const zeichner = erzeugeZeichner({ el, karte: () => karte, neuZeichnen: () => zeichneAlles() });
