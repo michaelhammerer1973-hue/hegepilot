@@ -1,12 +1,13 @@
 // Kitzsuche: Mähtag planen (Fläche antippen oder alle Flächen eines Landwirts), Teams zuteilen,
 // Absuche und Kitzfund melden.
 // Rechte prüft die Datenbank; hier wird nur angezeigt, was dort auch erlaubt ist.
+import { erzeugeChance } from './chancedaten.js';
 import { eingeplantText } from './eingeplant.js';
 import * as api from './api.js';
 import * as push from './push.js';
 import { erzeugeTeams, symbol, HIN } from './teams.js';
 import { erzeugeWarteschlange } from './offline.js';
-import { frage } from './dialog.js';
+import { frage, hinweis } from './dialog.js';
 import { tropfen, tropfenIcon, ROT, GRUEN } from './zeichen.js';
 
 const GELB = '#f4c430';
@@ -28,6 +29,7 @@ export const ortLink = o => `https://www.google.com/maps/search/?api=1&query=${o
 export function erzeugeKitz(c) {
   const { S, el } = c;
   const K = { wer: new Map(), plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null, unterwegs: new Set(), ladeNr: 0, setzTreff: null, marker: new Map() };
+  const chanceVon = erzeugeChance(c);
   const teams = erzeugeTeams(c);
   const warte = erzeugeWarteschlange({ speicher: localStorage, benutzer: () => api.meineId(), senden });
 
@@ -279,6 +281,12 @@ export function erzeugeKitz(c) {
       }
     });
     flaeche.addTo(ebene);
+    // Blitz auf geplanten Flächen, mit und ohne Team, bis sie abgesucht sind (auch nicht mehr bei Kitzfund); beim Setzen eines Punkts stört er nicht
+    const chance = p && !p.abgesucht_am && !kitzeAuf(f) && !p.gemaeht_am && !f.gesperrt && !K.setzOrt && !K.setzTreff && !c.zeichner.aktiv() && chanceVon(f);
+    if (chance) {
+      const icon = L.divIcon({ className: 'blitz', iconSize: [62, 44], iconAnchor: [31, 22], html: `<span>⚡${chance.prozent}\u00a0%</span>` });
+      L.marker(flaeche.getBounds().getCenter(), { icon, title: 'Kitzfund wahrscheinlich' }).on('click', () => hinweis(chance.text)).addTo(ebene);
+    }
     if (kitzeAuf(f)) {
       const icon = tropfenIcon(L, 'K', ROT);
       L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
@@ -313,7 +321,7 @@ export function erzeugeKitz(c) {
       punkt('repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'schraffiert = abgesucht, mähbar'),
       punkt('repeating-linear-gradient(-45deg,#14201a 0 1.5px,transparent 1.5px 5px),repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'gekreuzt = gemäht'),
       el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'roter Rand = gesperrt, wird nicht gemäht'),
-      el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen')));
+      el('span', {}, el('b', { class: 'blitzzeichen' }, '⚡'), 'Kitzfund wahrscheinlich (über 30 %)'), el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen')));
   }
 
   /* ---------- Seitenleiste ---------- */

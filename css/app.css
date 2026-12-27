@@ -970,3 +970,8 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
   background:var(--card);color:var(--ink);border:2px solid var(--gelb);border-radius:999px;padding:4px 4px 4px 16px;font-weight:600;box-shadow:0 2px 8px #0007}
 @media(max-width:880px){body.zielwahl #kleiste,body.zielwahl aside{display:none !important}}
 .meldfuss .gesendet{color:#1a8d4c;font-size:14px}
+
+/* Kitz-Statistik: Blitz auf der Karte */
+.blitz{display:flex;align-items:center;justify-content:center;background:none;border:0}
+.blitz span{background:#e03131;color:#fff;border:2px solid #fff;border-radius:999px;padding:1px 7px;font-weight:700;font-size:13px;white-space:nowrap;box-shadow:0 1px 4px #0006}
+.blitzzeichen{color:#e03131}
