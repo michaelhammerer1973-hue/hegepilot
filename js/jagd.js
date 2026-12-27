@@ -1,7 +1,7 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
-import { gewichtPflicht } from './pflicht.js';
+import { alterPflicht, gewichtPflicht } from './pflicht.js';
 import { nadel } from './hochsitz.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
@@ -387,7 +387,7 @@ export function erzeugeJagd(c) {
         ...orte.map(e => [e.id, `${e.typ} ${e.name}`])], w.einrichtung_id ?? '')),
       feld('Wildart', auswahl('f-wild', WILDARTEN.map(x => [x, x]), w.wildart)),
       feld('Geschlecht', auswahl('f-sex', [['männlich', 'männlich'], ['weiblich', 'weiblich']], w.geschlecht)),
-      feld('Alter in Jahren (0 = Kitz, Frischling, Kalb)', el('input', { id: 'f-alter', type: 'number', min: 0, max: 20, step: 1, inputmode: 'numeric', value: w.alter_jahre, required: '' })),
+      feld('Alter in Jahren (0 = Kitz, Frischling, Kalb)', el('input', { id: 'f-alter', type: 'number', min: 0, max: 20, step: 1, inputmode: 'numeric', value: w.alter_jahre ?? '' })),
       feld('Gewicht aufgebrochen in kg', el('input', { id: 'f-kg', type: 'number', min: 0, step: 0.5, inputmode: 'decimal', value: w.gewicht_kg ?? '' })),
       el('div', { class: 'zeile' },
         feld('Datum', el('input', { id: 'f-datum', type: 'date', value: w.datum, required: '' })),
@@ -411,30 +411,32 @@ export function erzeugeJagd(c) {
     form.append(el('div', { class: 'zeile' },
       abbruch(() => { J.formular = null; c.neuZeichnen(); }),
       el('button', { class: 'btn pri' + (f.art === 'antrag' ? '' : ' speichern'), type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern')));
-    // Ob das Gewicht Pflicht ist, legt der Admin des Bogens fest; nicht, wenn die Meldung gestrichen werden soll. Der Browser hält das
+    // Ob Alter und Gewicht Pflicht sind, legt der Admin des Bogens fest; nicht, wenn die Meldung gestrichen werden soll. Der Browser hält das
     // Speichern auf, die Eingaben bleiben stehen.
     const kg = form.querySelector('#f-kg'), wild = form.querySelector('#f-wild'), weg = form.querySelector('#f-loeschen');
     const ort = form.querySelector('#f-einr');
-    const pruefeGewicht = () => {
+    const jahre = form.querySelector('#f-alter');
+    const pruefePflicht = () => {
       const bogen = bogenDerEinr(ort.value) || (f.abschuss && f.abschuss.bogen_id);
       const pflicht = gewichtPflicht(J.gewicht, bogen, wild.value) && !(weg && weg.checked);
+      jahre.required = alterPflicht(J.gewicht, bogen, wild.value) && !(weg && weg.checked);
+      jahre.parentElement.firstChild.textContent = `Alter in Jahren (0 = Kitz, Frischling, Kalb)${jahre.required ? ' (Pflicht)' : ''}`;
       kg.required = pflicht; kg.min = pflicht ? '0.5' : '0';
       kg.parentElement.firstChild.textContent = `Gewicht aufgebrochen in kg${pflicht ? ' (Pflicht)' : ''}`;
     };
-    for (const x of [ort, wild, weg]) if (x) x.addEventListener('change', pruefeGewicht);
-    pruefeGewicht();
+    for (const x of [ort, wild, weg]) if (x) x.addEventListener('change', pruefePflicht);
+    pruefePflicht();
     form.addEventListener('submit', ev => { ev.preventDefault(); sendeFormular(); });
     p.append(form);
   }
 
   function sendeFormular() {
     const f = J.formular, v = id => document.querySelector(id).value;
-    const kg = parseFloat(String(v('#f-kg')).replace(',', '.'));
+    const kg = parseFloat(String(v('#f-kg')).replace(',', '.')), jahre = parseInt(v('#f-alter'), 10);
     const wert = {
       einrichtung_id: Number(v('#f-einr')) || null, datum: v('#f-datum'), ansitz: v('#f-slot'), wildart: v('#f-wild'),
-      geschlecht: v('#f-sex'), alter_jahre: parseInt(v('#f-alter'), 10), gewicht_kg: isNaN(kg) ? null : kg,
+      geschlecht: v('#f-sex'), alter_jahre: isNaN(jahre) ? null : jahre, gewicht_kg: isNaN(kg) ? null : kg,
     };
-    if (isNaN(wert.alter_jahre)) { J.meldung = 'Bitte das Alter angeben.'; return c.neuZeichnen(); }
     const fertig = () => { J.formular = null; };
     const foto = document.querySelector('#f-foto') && document.querySelector('#f-foto').files[0];
     const hatFoto = !!foto || (f.abschuss && f.abschuss.foto_pfad);
@@ -586,7 +588,7 @@ export function erzeugeJagd(c) {
         el('span', { class: 'slotstatus ' + (!b ? 'frei' : b.von_mir ? 'ich' : 'belegt') }, belegtText(e, slot)), knopfRechts));
     }
     if (belegbar(e)) p.append(el('div', { class: 'acts zwei' }, knopf('Abschuss melden', () => {
-      J.formular = { art: 'neu', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot, wildart: 'Rehwild', geschlecht: 'männlich', alter_jahre: 1, gewicht_kg: null } };
+      J.formular = { art: 'neu', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot, wildart: 'Rehwild', geschlecht: 'männlich', alter_jahre: null, gewicht_kg: null } };
       c.neuZeichnen();
     }), knopf('Beobachtung', () => {
       J.formular = { art: 'beob', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot } };
@@ -707,7 +709,7 @@ export function erzeugeJagd(c) {
   function streckeText(bogenId) {
     const l = J.abs.filter(a => a.bogen_id === bogenId && imZeitraum(a, bogenId)).sort((x, y) => (x.datum < y.datum ? -1 : 1));
     return [`Streckenliste ${bogenTitel(S.boegen, c.bogenName(bogenId))}, ${zeitraumText(bogenId)}`, ...l.map(a =>
-      `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a)} – ${wer(a)}`)].join('\n');
+      `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${alterText(a)}, ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a)} – ${wer(a)}`)].join('\n');
   }
 
 
@@ -739,6 +741,7 @@ export function erzeugeJagd(c) {
       p_geschlecht: a.geschlecht, p_alter: a.alter_jahre, p_gewicht: a.gewicht_kg, p_loeschen: true, p_bemerkung: null,
     })), 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
   };
+  const alterText = a => a.alter_jahre == null ? '–' : `${a.alter_jahre} J.`;
   const datumZwei = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
   // Beobachtungen: je eine Zeile, nach jeder Überschrift sortierbar; Antippen zeigt den ganzen Text
@@ -782,7 +785,7 @@ export function erzeugeJagd(c) {
       const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
       const offen = antrag && antrag.status === 'offen';
       const darf = darfEntscheiden(a.bogen_id), admin = strecke && darf;
-      const paare = [...(strecke ? [['Erleger', wer(a)]] : []), ['Ansitz', ANSITZ[a.ansitz]], ['Einrichtung', einrName(a)], ['Alter', `${a.alter_jahre} J.`],
+      const paare = [...(strecke ? [['Erleger', wer(a)]] : []), ['Ansitz', ANSITZ[a.ansitz]], ['Einrichtung', einrName(a)], ['Alter', alterText(a)],
         ['Gewicht', a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'], ...(antrag ? [['Antrag', offen ? 'wartet auf Entscheidung' : antrag.status]] : [])];
       const inhalt = el('td', { colspan: '4' }, ...paare.map(([k, v]) => el('div', {}, el('span', { class: 'leer' }, k + ': '), v)));
       if (a.foto_pfad && (a.erleger_id === api.meineId() || darfEntscheiden(a.bogen_id)))
@@ -859,9 +862,9 @@ export function erzeugeJagd(c) {
     plan.append(abschnitt('Offene Änderungsanträge', offen.length ? el('div', { class: 'msgs' }, ...offen.map(x => {
       const a = J.abs.find(y => y.id === x.abschuss_id);
       const neu = x.loeschen ? 'Meldung streichen' :
-        `${datumKurz(x.datum)} ${ANSITZ[x.ansitz]}, ${einrName(x)}, ${x.wildart}, ${x.geschlecht}, ${x.alter_jahre} J., ${x.gewicht_kg == null ? '–' : zahl(x.gewicht_kg, 1) + ' kg'}`;
+        `${datumKurz(x.datum)} ${ANSITZ[x.ansitz]}, ${einrName(x)}, ${x.wildart}, ${x.geschlecht}, ${alterText(x)}, ${x.gewicht_kg == null ? '–' : zahl(x.gewicht_kg, 1) + ' kg'}`;
       return el('div', { class: 'msg' }, el('h3', {}, `Antrag von ${x.antragsteller_name}`),
-        el('p', { class: 'leer' }, 'Bisher: ' + (a ? `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]}, ${einrName(a)}, ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'}` : '–')),
+        el('p', { class: 'leer' }, 'Bisher: ' + (a ? `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]}, ${einrName(a)}, ${a.wildart}, ${a.geschlecht}, ${alterText(a)}, ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'}` : '–')),
         el('p', {}, 'Vorschlag: ' + neu), x.bemerkung ? el('p', { class: 'leer' }, 'Bemerkung: ' + x.bemerkung) : '',
         el('div', { class: 'zeile' },
           knopf('Annehmen', () => aktion(() => api.mitBogen(x.bogen_id, () => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: true })), 'Antrag angenommen.'), 'pri'),
@@ -927,13 +930,13 @@ export function erzeugeJagd(c) {
       const summen = el('div', {}), eintraege = el('div', {}), trophaeen = el('div', {});
       const fuellen = () => {
         const l = J.abs.filter(a => a.bogen_id === id && imZeitraum(a, id));
-        const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
+        const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && (a.alter_jahre == null || a.alter_jahre >= 1));
         // Weniger Kästchen lassen den Platz stehen, damit der Zeitraum darunter nicht wandert
         if (summen.offsetHeight) summen.style.minHeight = `${summen.offsetHeight}px`;
         summen.replaceChildren(kaestchen(l));
         eintraege.replaceChildren(l.length ? kleineTabelle(l, true) : el('p', { class: 'leer' }, 'Keine Abschüsse in diesem Zeitraum.'));
         trophaeen.replaceChildren(tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
-          zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a), wer(a))))
+          zeile(datumKurz(a.datum), a.alter_jahre == null ? '–' : `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a), wer(a))))
           : el('p', { class: 'leer' }, 'Keine Rehböcke gemeldet.'));
       };
       fuellen();

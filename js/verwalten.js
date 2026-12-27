@@ -1,7 +1,7 @@
 import { LAENDER, setzeLand } from './karten.js';
 // „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Pflichtfelder, Revierbögen und Teams.
 // Die Datenbank prüft jede Änderung; der Admin Revierbogen sieht nur seinen Bogen.
-import { gewichtPflicht } from './pflicht.js';
+import { alterPflicht, gewichtPflicht } from './pflicht.js';
 import * as api from './api.js';
 import * as abr from './abrechnung.js';
 import { link } from './recht.js';
@@ -578,24 +578,25 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     return d;
   }
 
-  /* ---------- Pflichtfelder beim Abschuss: Gewicht und Foto ---------- */
+  /* ---------- Pflichtfelder beim Abschuss: Alter, Gewicht und Foto ---------- */
   function fotos(ziel) {
-    ziel.append(el('p', { class: 'leer' }, 'Angehakt = Pflicht beim Melden eines Abschusses. Gewicht ist das Gewicht aufgebrochen. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
+    ziel.append(el('p', { class: 'leer' }, 'Angehakt = Pflicht beim Melden eines Abschusses. Alter in Jahren, Gewicht aufgebrochen. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
     const boegen = meineBoegen();
     for (const b of boegen) {
-      const gewicht = w => {
-        const h = el('input', { type: 'checkbox', 'aria-label': `${w} Gewicht` });
-        h.checked = gewichtPflicht(V.gewicht || [], b.id, w);
+      // Alter und Gewicht stehen in derselben Regel je Wildart
+      const regel = (w, spalte, name, gilt) => {
+        const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${name}` });
+        h.checked = gilt(V.gewicht || [], b.id, w);
         h.disabled = !V.gewicht;
         h.addEventListener('change', () => aktion(() => api.mitBogen(b.id, async () => {
           const filter = `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}`;
           const vorhanden = V.gewicht.some(r => r.bogen_id === b.id && r.wildart === w);
-          if (vorhanden) await geprueft(api.aendern('gewicht_regeln', filter, { pflicht: h.checked }));
-          else await api.einfuegen('gewicht_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, pflicht: h.checked });
+          if (vorhanden) await geprueft(api.aendern('gewicht_regeln', filter, { [spalte]: h.checked }));
+          else await api.einfuegen('gewicht_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, pflicht: gewichtPflicht(V.gewicht, b.id, w), [spalte]: h.checked });
         }), 'Gespeichert.'));
         return el('label', {}, h);
       };
-      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), gewicht(w), ...['männlich', 'weiblich'].map(g => {
+      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), regel(w, 'alter_pflicht', 'Alter', alterPflicht), regel(w, 'pflicht', 'Gewicht', gewichtPflicht), ...['männlich', 'weiblich'].map(g => {
         const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${g}` });
         h.checked = V.regeln.some(r => r.bogen_id === b.id && r.wildart === w && r.geschlecht === g);
         h.addEventListener('change', () => aktion(async () => {
@@ -604,7 +605,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         }, 'Gespeichert.'));
         return el('label', {}, h);
       })));
-      ziel.append(el('div', { class: 'msg fotoliste' }, el('div', { class: 'fotozeile' }, el('b', {}, boegen.length > 1 ? b.name : 'Wildart'), el('b', {}, 'Gewicht'), el('b', {}, 'Foto männl.'), el('b', {}, 'Foto weibl.')), ...zeilen));
+      ziel.append(el('div', { class: 'msg fotoliste' }, el('div', { class: 'fotozeile' }, el('b', {}, boegen.length > 1 ? b.name : 'Wildart'), el('b', {}, 'Alter'), el('b', {}, 'Gewicht'), el('b', {}, 'Foto ♂'), el('b', {}, 'Foto ♀')), ...zeilen));
     }
   }
 
