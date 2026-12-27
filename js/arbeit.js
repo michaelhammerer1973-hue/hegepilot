@@ -12,7 +12,7 @@ export const arbeitAusLink = (hash = location.hash) => hash === '#arbeit';
 
 // Kurz, aber mit allem Wesentlichen (Wortlaut Auftraggeber)
 export function einladungsText(e, bogen, link) {
-  return ['Weidmannsheil! 🦌',
+  return ['Waidmannsheil! 🦌',
     `Am ${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr,` : ''} haben wir einen Revier-Arbeitseinsatz${bogen ? ` (${bogen})` : ''}: ${e.aufgabe}`,
     e.personen ? `Wir sollten mindestens ${e.personen} ${e.personen === 1 ? 'Person' : 'Personen'} sein.` : '',
     e.treffpunkt ? `Treffpunkt: ${e.treffpunkt}` : '',
