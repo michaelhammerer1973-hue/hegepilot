@@ -186,7 +186,7 @@ span.slot.still{font-weight:600}
 .legende.jagd .gruppe{display:inline-flex}
 .sw.rund{width:14px;border-radius:50%;background:#8d6e63}
 .sw.gestrichelt{border:2px dashed #14201a;background:none}
-@media(max-width:880px){.bogenname{display:none!important}.legende.jagd .bogenzeile{display:none}}
+@media(max-width:880px){.legende.jagd .bogenzeile{display:none}}
 
 /* Jagd-Legende: je Zeile ein Symbol, Bögen oben, darunter Ansitz, Sonstiges, Nachbareinrichtung */
 .legende.jagd{display:grid;grid-template-columns:1fr;gap:6px}
@@ -913,3 +913,12 @@ dialog.verwaltung>.vkopf:not(.bogenkopf){position:sticky;top:-16px;z-index:3;mar
 .lwsuche>input{flex:1;min-width:0}
 .lwsuche>:is(#_,.btn).symbol{font-size:28px}
 .eckpunkt.mitte i{width:18px;height:18px;border-width:2px;opacity:.85;color:#a0007d;font:700 14px/14px system-ui,sans-serif;text-align:center}
+.jlegende{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 5px #0006;font-size:14px}
+.jlegende summary{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;cursor:pointer;list-style:none;font-weight:600}
+.jlegende summary::-webkit-details-marker{display:none}
+.jlinhalt{display:grid;gap:4px;padding:0 12px 10px;max-height:46vh;overflow:auto;text-align:left}
+.jlinhalt>span{display:flex;align-items:center;gap:8px}
+.jzeichen{display:inline-flex;justify-content:center;flex:none;width:22px}
+.jzeichen b{display:block}
+.jzeichen .linie{width:20px;border-top:4px solid}
+.jzeichen .kreis{width:14px;height:14px;border-radius:50%}

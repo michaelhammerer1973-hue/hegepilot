@@ -7,6 +7,7 @@ import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
 import { frage, kartenhinweis, bogenTitel } from './dialog.js';
+import { ARBEIT } from './zeichen.js';
 
 export const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe', 'Biber'];
 // Standardarten; je Revier stehen sie in der Datenbank (Admin kann ergänzen). Kategorie „ansitz“ = belegbar.
@@ -80,11 +81,13 @@ export function erzeugeJagd(c) {
 
   /* ---------- Rechte (nur für die Anzeige, durchgesetzt wird in der Datenbank) ---------- */
   const rolle = () => c.meineRolle('jagd');
-  const meinBogen = () => (rolle() ? rolle().bogen_id : null);
+  // Rechte gelten je Bogen; wer in mehreren Bögen ist, sieht sie alle gleichzeitig
+  const rolleIn = bogen => c.rolleIn('jagd', bogen);
+  const darfPflegen = bogen => !!rolleIn(bogen) && rolleIn(bogen).rolle === 'planer';
   const istAdmin = () => c.adminModus();
   // Abschüsse ändern und Anträge entscheiden: nur Admin Revierbogen (eigener Bogen) und Revieradmin
-  const darfEntscheiden = bogenId => istAdmin() || !!(c.bogenAdminVon && c.bogenAdminVon() === bogenId);
-  const darfStrecke = () => istAdmin() || !!(c.bogenAdminVon && c.bogenAdminVon());
+  const darfEntscheiden = bogenId => istAdmin() || c.listenBogenAdmin() === bogenId;
+  const darfStrecke = () => istAdmin() || !!c.listenBogenAdmin();
   const offeneAntraege = () => J.antr.filter(x => x.status === 'offen' && darfEntscheiden(x.bogen_id));
   async function ladeAntraege() {
     try { J.antr = await api.abfragen('abschuss_antraege', `revier_id=eq.${c.S.revierId}&select=*`); } catch { /* ohne Netz: Zähler bleibt */ }
@@ -96,10 +99,10 @@ export function erzeugeJagd(c) {
     d.addEventListener('toggle', () => { if (d.isConnected) zugeklappt[d.open ? 'delete' : 'add'](titel); });
     return d;
   };
-  const istPlaner = () => istAdmin() || (rolle() && rolle().rolle === 'planer');
-  const eigen = e => istAdmin() || e.bogen_id === meinBogen();
+  const istPlaner = () => istAdmin() || c.bogenIds('jagd').some(darfPflegen);
+  const eigen = e => istAdmin() || !!rolleIn(e.bogen_id);
   const belegbar = e => art(e.typ).belegbar && !e.geloescht && !e.gesperrt && eigen(e) && (istAdmin() || !!rolle());
-  const pflegen = e => istAdmin() || (rolle() && rolle().rolle === 'planer' && e.bogen_id === meinBogen());
+  const pflegen = e => istAdmin() || darfPflegen(e.bogen_id);
   const sichtbar = () => J.einr.filter(e => !e.geloescht);
   // Auf der Karte: nach Ein-/Ausblenden gefiltert (im Pflegemodus immer alles)
   const aufKarte = () => sichtbar().filter(e => J.pflege || J.neu || (art(e.typ).belegbar ? J.filter.ansitz : J.filter.sonst));
@@ -123,12 +126,15 @@ export function erzeugeJagd(c) {
     if (!rev) return;
     try {
       const [einr, bel, abs, antr, arten, regeln, beob] = await Promise.all([
-        api.abfragen('einrichtungen', `revier_id=eq.${rev}&select=*&order=name`),
-        api.aufrufen('belegung_status', { p_datum: S.datum, p_revier: rev }),
+        api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('einrichtungen', `revier_id=eq.${rev}&select=*&order=name`), e => e.id),
+        // Den Namen liefert die Datenbank nur im Bogen der Anfrage: die Zeile mit Namen zählt
+        api.jeBogen(c.bogenIds('jagd'), () => api.aufrufen('belegung_status', { p_datum: S.datum, p_revier: rev }),
+          b => `${b.einrichtung_id} ${b.ansitz}`, (alt, neu) => (alt.name ? alt : neu)),
         api.abfragen('abschuesse', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc`),
         api.abfragen('abschuss_antraege', `revier_id=eq.${rev}&select=*&order=beantragt_am.desc`),
         api.abfragen('einrichtungsarten', `revier_id=eq.${rev}&select=*&order=id`).catch(() => []),
-        api.abfragen('foto_regeln', `revier_id=eq.${rev}&select=*`).catch(() => []),
+        api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('foto_regeln', `revier_id=eq.${rev}&select=*`),
+          r => `${r.bogen_id} ${r.wildart} ${r.geschlecht}`).catch(() => []),
         // Eigene Beobachtungen: die Datenbank liefert nur die des angemeldeten Benutzers
         api.abfragen('beobachtungen', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc&limit=200`).catch(() => []),
       ]);
@@ -165,6 +171,8 @@ export function erzeugeJagd(c) {
     const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich });
     m.on('click', () => {
       J.namensbox?.speichern();
+      // Zweiter Tipp auf dieselbe Einrichtung schließt das Fenster wieder (ein offenes Formular bleibt erhalten)
+      if (J.sel === e.id && !J.formular && !J.pflege && !J.zu) { J.sel = null; J.meldung = ''; return c.neuZeichnen(); }
       J.sel = e.id; J.neu = false; J.formular = null; J.meldung = ''; J.zu = false; c.neuZeichnen();
       // Handy: das untere Fenster verdeckt die Karte, daher den Marker in den oberen Teil schieben
       if (window.matchMedia('(max-width:880px)').matches) {
@@ -213,7 +221,7 @@ export function erzeugeJagd(c) {
   function erlaubterBogen(lat, lng) {
     const bogen = bogenAn(S.boegen, lng, lat);
     if (!bogen) { J.meldung = 'Diese Stelle liegt außerhalb des Reviers.'; return null; }
-    if (!istAdmin() && bogen.id !== meinBogen()) {
+    if (!istAdmin() && !darfPflegen(bogen.id)) {
       J.meldung = `Diese Stelle liegt im Bogen ${bogen.name}, dort darfst du nichts anlegen oder verschieben.`; return null;
     }
     return bogen;
@@ -222,8 +230,11 @@ export function erzeugeJagd(c) {
   function verschiebe(e, lat, lng) {
     const bogen = erlaubterBogen(lat, lng);
     if (!bogen) return c.neuZeichnen();      // Marker springt zurück
+    if (!istAdmin() && bogen.id !== e.bogen_id) {
+      J.meldung = 'Über die Bogengrenze verschieben kann nur der Revieradmin.'; return c.neuZeichnen();
+    }
     aktion(async () => {
-      const r = await api.aendern('einrichtungen', `id=eq.${e.id}`, { lat, lng, bogen_id: bogen.id });
+      const r = await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { lat, lng, bogen_id: bogen.id }));
       if (!r.length) throw new Error('Verschieben nicht erlaubt.');
     }, `„${e.name}“ verschoben.`);
   }
@@ -252,8 +263,8 @@ export function erzeugeJagd(c) {
       zu();
       aktion(async () => {
         const e = await angelegt;
-        await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: true });
-        await api.aufrufen('einrichtung_loeschen', { p_einr: e.id });
+        await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: true }));
+        await api.mitBogen(e.bogen_id, () => api.aufrufen('einrichtung_loeschen', { p_einr: e.id }));
         J.sel = null;
       }, '');
     }, 'loeschen');
@@ -265,7 +276,7 @@ export function erzeugeJagd(c) {
       zu();
       aktion(async () => {
         const e = await angelegt;
-        if (name) await api.aendern('einrichtungen', `id=eq.${e.id}`, { name });
+        if (name) await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { name }));
         J.sel = null;
       }, '');
     };
@@ -276,7 +287,7 @@ export function erzeugeJagd(c) {
     // Nicht unter dem Namensfeld verschwinden lassen
     const karte = c.karte(), pt = karte.latLngToContainerPoint([lat, lng]);
     if (pt.y < 130) karte.panBy([0, pt.y - 170]);
-    const angelegt = api.einfuegen('einrichtungen', { revier_id: S.revierId, bogen_id: bogen.id, typ, name: `${typ} ${J.einr.length + 1}`, lat, lng }).then(n => n[0]);
+    const angelegt = api.mitBogen(bogen.id, () => api.einfuegen('einrichtungen', { revier_id: S.revierId, bogen_id: bogen.id, typ, name: `${typ} ${J.einr.length + 1}`, lat, lng })).then(n => n[0]);
     angelegt.then(async e => { await laden(); J.sel = e.id; c.neuZeichnen(); })
       .catch(err => { zu(); J.meldung = err.message; c.neuZeichnen(); });
     c.neuZeichnen();
@@ -299,6 +310,24 @@ export function erzeugeJagd(c) {
   }
 
   /* ---------- Legende ---------- */
+  // Eingeklappt unter den Schaltern: Bogenfarben mit Namen und die Zeichen der Karte
+  function legende() {
+    const zeile = (bild, text) => { const i = el('i', { class: 'jzeichen' }); i.innerHTML = bild; return el('span', {}, i, text); };
+    const hs = (links, rechts, mehr) => nadel(links, rechts, { breite: 16, ...mehr });
+    const kreis = farbe => `<b class="kreis" style="background:${farbe}"></b>`;
+    const boegen = c.S.boegen.map(b => zeile(`<b class="linie" style="border-color:${esc(b.farbe)}"></b>`, c.S.boegen.length === 1 ? 'Reviergrenze' : b.name));
+    const d = el('details', { class: 'jlegende' },
+      el('summary', { 'aria-label': 'Legende', title: 'Legende' }, el('span', { 'aria-hidden': 'true' }, '☰'), ' Legende'),
+      el('div', { class: 'jlinhalt' }, ...boegen,
+        zeile(hs(FARBE.frei), 'Ansitz frei'), zeile(hs(FARBE.belegt), 'belegt'), zeile(hs(FARBE.ich), 'von dir belegt'),
+        zeile(hs(FARBE.frei, FARBE.belegt), 'links morgens, rechts abends'), zeile(hs('#495057'), 'gesperrt (UVV)'),
+        zeile(hs(FARBE.frei, FARBE.frei, { rand: '#14201a', gestrichelt: true }), 'vom Nachbarbogen freigegeben'),
+        zeile(kreis(FARBE.futter), 'Sonstiges (Fütterung, Kirrung …)'), zeile(kreis(ARBEIT), 'Arbeitseinsatz')));
+    d.open = !!J.legendeOffen;
+    d.addEventListener('toggle', () => { if (d.isConnected) J.legendeOffen = d.open; });
+    return d;
+  }
+
   /* ---------- Seitenleiste ---------- */
   const feld = (text, steuerung) => el('label', { class: 'feld' }, text, steuerung);
   const auswahl = (id, werte, aktuell) => {
@@ -326,7 +355,7 @@ export function erzeugeJagd(c) {
       ev.preventDefault();
       const t = text.value.trim(); if (!t) return;
       const zeile = { revier_id: c.S.revierId, einrichtung_id: w.einrichtung_id, datum: datum.value, ansitz: ansitz.value, text: t };
-      aktion(async () => { await api.einfuegen('beobachtungen', zeile); J.formular = null; }, 'Beobachtung gespeichert.');
+      aktion(async () => { await api.mitBogen(bogenDerEinr(zeile.einrichtung_id), () => api.einfuegen('beobachtungen', zeile)); J.formular = null; }, 'Beobachtung gespeichert.');
     });
     p.append(form);
   }
@@ -395,7 +424,7 @@ export function erzeugeJagd(c) {
     if (f.art === 'neu') {
       aktion(async () => {
         if (foto) wert.foto_pfad = await fotoSpeichern(foto);
-        try { await api.einfuegen('abschuesse', wert); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
+        try { await api.mitBogen(bogenDerEinr(wert.einrichtung_id), () => api.einfuegen('abschuesse', wert)); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
         fertig();
       }, 'Abschuss gespeichert. Er erscheint unter „Meine Abschüsse“.');
     } else if (f.art === 'aendern') {
@@ -419,10 +448,10 @@ export function erzeugeJagd(c) {
 
   /* ---------- Belegen / Aufheben (Karte und Tabelle nutzen dasselbe) ---------- */
   const belege = (e, slot) => aktion(async () => {
-    await api.einfuegen('belegungen', { einrichtung_id: e.id, datum: S.datum, ansitz: slot, benutzer_id: api.meineId() });
+    await api.mitBogen(e.bogen_id, () => api.einfuegen('belegungen', { einrichtung_id: e.id, datum: S.datum, ansitz: slot, benutzer_id: api.meineId() }));
   });
   const hebeAuf = (e, slot) => aktion(async () => {
-    await api.loeschen('belegungen', `einrichtung_id=eq.${e.id}&datum=eq.${S.datum}&ansitz=eq.${slot}`);
+    await api.mitBogen(e.bogen_id, () => api.loeschen('belegungen', `einrichtung_id=eq.${e.id}&datum=eq.${S.datum}&ansitz=eq.${slot}`));
   });
 
   function datumZeile() {
@@ -455,7 +484,7 @@ export function erzeugeJagd(c) {
       b.append(zeichen, text);
       b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
     };
-    d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'));
+    d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'), legende());
     // Bearbeiten und Anlegen sitzen unten rechts
     if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     if (istPlaner()) {
@@ -567,16 +596,16 @@ export function erzeugeJagd(c) {
     name.addEventListener('change', () => {
       const neu = name.value.trim();
       if (!neu || neu === e.name) { name.value = e.name; return; }
-      aktion(async () => { await api.aendern('einrichtungen', `id=eq.${e.id}`, { name: neu }); }, 'Name geändert.');
+      aktion(async () => { await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { name: neu })); }, 'Name geändert.');
     });
     const frei = el('input', { type: 'checkbox', title: 'Für den anderen Bogen sichtbar (nur „belegt“, ohne Namen)' }); frei.checked = e.freigegeben;
     frei.addEventListener('change', () => aktion(async () => {
-      await api.aendern('einrichtungen', `id=eq.${e.id}`, { freigegeben: frei.checked });
+      await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { freigegeben: frei.checked }));
     }));
     const rechts = J.loeschFrage === e.id
       ? [el('b', { class: 'frage' }, 'Löschen?'),
          knopf('Ja', () => aktion(async () => {
-           await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: true });
+           await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: true }));
            J.loeschFrage = null; if (J.sel === e.id) J.sel = null;
          }, `„${e.name}“ gelöscht.`), 'klein gefahr'),
          knopf('Nein', () => { J.loeschFrage = null; c.neuZeichnen(); }, 'klein')]
@@ -604,13 +633,13 @@ export function erzeugeJagd(c) {
     const knoepfe = J.endFrage === e.id
       ? [el('b', { class: 'frage' }, 'Für immer löschen?'),
          knopf('Ja', () => aktion(async () => {
-           await api.aufrufen('einrichtung_loeschen', { p_einr: e.id });
+           await api.mitBogen(e.bogen_id, () => api.aufrufen('einrichtung_loeschen', { p_einr: e.id }));
            J.endFrage = null; J.wegSel = null;
          }, `„${e.name}“ endgültig gelöscht.`), 'klein gefahr'),
          knopf('Nein', () => { J.endFrage = null; c.neuZeichnen(); }, 'klein')]
       : [knopf('⌖ Ansehen', ansehen, 'klein'),
          knopf('Reaktivieren', () => aktion(async () => {
-           await api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: false });
+           await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: false }));
            J.wegSel = null;
          }, `„${e.name}“ ist wieder da.`), 'klein'),
          knopf('Endgültig löschen', () => { J.endFrage = e.id; c.neuZeichnen(); }, 'klein loeschen')];
@@ -783,7 +812,7 @@ export function erzeugeJagd(c) {
       return k;
     };
     bel.append(orte.length ? el('div', { class: 'msgs' }, ...orte.map(e => el('div', { class: 'msg beleg' },
-      el('b', {}, `${e.typ} ${e.name}`, ...(istAdmin() ? [el('span', { class: 'leer' }, ` · ${c.bogenName(e.bogen_id)}`)] : [])),
+      el('b', {}, `${e.typ} ${e.name}`, ...(istAdmin() || c.bogenIds('jagd').length > 1 ? [el('span', { class: 'leer' }, ` · ${c.bogenName(e.bogen_id)}`)] : [])),
       el('div', { class: 'acts zwei' }, feldFuer(e, 'morgen'), feldFuer(e, 'abend')))))
       : el('p', { class: 'leer' }, 'Noch keine Ansitzeinrichtungen angelegt.'));
 
@@ -810,7 +839,7 @@ export function erzeugeJagd(c) {
           knopf('Ablehnen', () => aktion(() => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: false }), 'Antrag abgelehnt.'))));
     })) : el('p', { class: 'leer' }, 'Keine offenen Anträge.')));
 
-    const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : [c.bogenAdminVon()];
+    const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : [c.listenBogenAdmin()];
     for (const id of bogenIds) {
       const l = J.abs.filter(a => a.bogen_id === id);
       const nach = {};
@@ -833,5 +862,7 @@ export function erzeugeJagd(c) {
 
   // Aus dem Einrichtungsassistenten: gleich im Anlegen-Modus starten
   function anlegen() { J.reiter = 'karte'; J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }
-  return { laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle, ladeAntraege, anlegen };
+  // Bogen der angetippten Einrichtung: für ihn gelten dann die Rechte
+  const gewaehlterBogen = () => (J.sel && ['karte', 'belegung'].includes(J.reiter) ? bogenDerEinr(J.sel) : null);
+  return { gewaehlterBogen, laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle, ladeAntraege, anlegen };
 }

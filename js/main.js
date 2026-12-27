@@ -89,15 +89,25 @@ const revier = () => S.reviere.find(r => r.id === S.revierId);
 const aktiverBogen = () => (S.aktiv.find(a => a.revier_id === S.revierId) || {}).bogen_id;
 const meineBogenIds = () => [...new Set(S.rollen.filter(r => r.revier_id === S.revierId).map(r => r.bogen_id))].sort((a, b) => a - b);
 const jetzigerBogen = () => (meineBogenIds().includes(aktiverBogen()) ? aktiverBogen() : meineBogenIds()[0]);
-const meineRolle = bereich => {
-  const gewaehlt = aktiverBogen();
-  const r = S.rollen.filter(x => x.revier_id === S.revierId && x.bereich === bereich)
-    .sort((a, b) => (b.bogen_id === gewaehlt) - (a.bogen_id === gewaehlt) || a.bogen_id - b.bogen_id)[0];
+// Ist eine Fläche oder Einrichtung angetippt, gelten die Rechte ihres Bogens, sonst die des oben gewählten
+let angetippt = () => null;
+const geltenderBogen = () => { const b = angetippt(); return b && meineBogenIds().includes(b) ? b : jetzigerBogen(); };
+const alsRolle = (r, bereich) => {
   if (r && r.rolle === 'bogenadmin') return { ...r, rolle: 'planer', bogenadmin: true };
   // Helfer der Kitzsuche dürfen dort alles wie ein Planer, nur keine Flächen verwalten (Auftraggeber)
   return r && bereich === 'kitz' && r.rolle === 'team' ? { ...r, rolle: 'planer', helfer: true } : r;
 };
-const bogenAdminVon = () => (S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin' && r.bogen_id === jetzigerBogen()) ? jetzigerBogen() : null);
+const meineRolle = bereich => {
+  const gewaehlt = geltenderBogen();
+  return alsRolle(S.rollen.filter(x => x.revier_id === S.revierId && x.bereich === bereich)
+    .sort((a, b) => (b.bogen_id === gewaehlt) - (a.bogen_id === gewaehlt) || a.bogen_id - b.bogen_id)[0], bereich);
+};
+// Für Karte und Listen: die Rolle in genau diesem Bogen, und alle Bögen, in denen man im Bereich eine hat
+const rolleIn = (bereich, bogen) => alsRolle(S.rollen.find(x => x.revier_id === S.revierId && x.bereich === bereich && x.bogen_id === bogen), bereich);
+const bogenIds = bereich => [...new Set(S.rollen.filter(x => x.revier_id === S.revierId && x.bereich === bereich).map(x => x.bogen_id))].sort((a, b) => a - b);
+const istBogenAdmin = bogen => (S.rollen.some(r => r.revier_id === S.revierId && r.rolle === 'bogenadmin' && r.bogen_id === bogen) ? bogen : null);
+const bogenAdminVon = () => istBogenAdmin(geltenderBogen());
+const listenBogenAdmin = () => istBogenAdmin(jetzigerBogen());
 const adminZeile = () => S.admins.find(a => a.revier_id === S.revierId);
 const adminModus = () => !!(adminZeile() && adminZeile().admin_modus);
 const bogenName = id => (S.boegen.find(b => b.id === id) || {}).name || '?';
@@ -188,8 +198,8 @@ function zeichneKopf() {
   const kitzan = S.ansicht === 'kitz' && S.reviere.length > 0;
   document.body.classList.toggle('kitzansicht', kitzan);
   if (!kitzan) document.body.classList.remove('bericht');
-  // Revierwechsel steht unter „Revier verwalten“; wer das nicht darf und in zwei Revieren ist, wählt hier im Benutzermenü
-  const r = S.reviere.length > 1 && !(adminModus() || bogenAdminVon());
+  // Revierwechsel für alle im Benutzermenü, sichtbar nur mit Mitgliedschaft in mehreren Revieren
+  const r = S.reviere.length > 1;
   $('#revierwahl').hidden = !r;
   if (r) {
     const sel = $('#revier'); sel.replaceChildren();
@@ -209,7 +219,8 @@ function zeichneKopf() {
   $('#statistikknopf').hidden = !(adminModus() || bogenAdminVon());
   $('#adminmodus').checked = adminModus();
   $('#usrname').textContent = S.benutzer.name + (S.piloten && S.piloten.has(api.meineId()) ? ' (P)' : '');
-  $('#usrrevier').textContent = revier() ? revier().name : '';
+  // Mit Auswahlfeld braucht es den Reviernamen nicht zweimal
+  $('#usrrevier').textContent = S.reviere.length < 2 && revier() ? revier().name : '';
   const rt = rollenText(); const ul = $('#usrrollen'); ul.replaceChildren(); const abo = adminZeile() ? recht.aboText(S.abo, heute()) : ''; $('#usrabo').textContent = abo; $('#usrabo').hidden = !abo;
   for (const x of rt.length ? rt : ['Noch keine Rolle']) ul.append(el('li', {}, x));
 
@@ -323,7 +334,6 @@ function zeichneKarte() {
   zeichneExportKnopf();
   for (const b of boegenGeordnet()) {
     const layer = L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 4, fillOpacity: 0.03 } });
-    if (S.boegen.length > 1 && !isNaN(bogenMitte(b))) layer.bindTooltip(b.name, { permanent: true, direction: 'center', className: 'bogenlabel' });
     layer.addTo(kartenEbenen);
   }
   if (S.ansicht === 'kitz') {
@@ -343,21 +353,19 @@ function zeichneKarte() {
 
 // Die geöffnete Legende klappt bei jedem Tipp außerhalb wieder ein
 document.addEventListener('pointerdown', ev => {
-  const l = document.querySelector('#legende');
-  if (l && l.open && !l.contains(ev.target)) l.open = false;
+  for (const l of document.querySelectorAll('#legende, .jlegende')) if (l.open && !l.contains(ev.target)) l.open = false;
 }, true);
 
 function zeichneLegende() {
   const rahmen = $('#legende'), l = rahmen.querySelector('.legendeinhalt'); l.replaceChildren();
-  // In der Jagd erklären die Schalter auf der Karte schon alles, die Legende entfällt
+  // Die Jagd hat ihre eigene Legende unter den Schaltern „Ansitz“ und „Sonstiges“
   rahmen.hidden = S.ansicht === 'jagd';
   if (rahmen.hidden) return;
   const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
   // Eine Spalte je Bogen: links Westen, rechts Osten; unter dem Bogen seine Teams
   const bogenzeile = el('div', { class: 'bogenzeile' });
   for (const b of boegenGeordnet()) {
-    // Der Bogenname steht nur am Tablet/PC in der Legende, am Handy reicht die Beschriftung auf der Karte
-    const kopf = punkt(b.farbe, S.boegen.length === 1 ? 'Reviergrenze' : 'Revierbogen ' + b.name); kopf.classList.add('bogenname');
+    const kopf = punkt(b.farbe, S.boegen.length === 1 ? 'Reviergrenze' : b.name); kopf.classList.add('bogenname');
     const spalte = el('div', { class: 'gruppe bogen' }, kopf);
     if (S.ansicht === 'kitz') for (const t of teamsVon(b.id)) { const z = punkt(t.farbe, t.name); z.classList.add('teamname'); spalte.append(z); }
     (S.ansicht === 'jagd' ? bogenzeile : l).append(spalte);
@@ -561,7 +569,7 @@ window.addEventListener('online', () => zeigeHinweis(''));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 const jagd = erzeugeJagd({ einrichtungWeiter: () => assistent?.weiterAus(2), menue: stand => zeigeMenue(stand),
-  S, el, karte: () => karte, meineRolle, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
+  S, el, karte: () => karte, meineRolle, rolleIn, bogenIds, listenBogenAdmin, adminModus, bogenAdminVon, bogenName, boegenGeordnet, rollenText,
   hinweis: zeigeHinweis, neuZeichnen: zeichneAlles, datumSetzen: datumGeaendert,
 });
 
@@ -569,7 +577,7 @@ const zeichner = erzeugeZeichner({ el, karte: () => karte, neuZeichnen: () => ze
 const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, bogenAdminVon, fertig: async () => { await ladeRevier(); zeichneAlles(); } });
 const scheine = erzeugeScheine({ S, el, adminModus, bogenAdminVon, bogenName, jetzigerBogen, heute });
 const verwaltung = erzeugeVerwaltung({
-  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine, wechsleRevier,
+  S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
   neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), arbeit.ladeKarte()]); else await ladeEinsaetze(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
@@ -577,7 +585,7 @@ $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwalt
 // Führt den neuen Revieradmin durch die Einrichtung (wird nach kitz und jagd angelegt)
 let assistent = null;
 const kitz = erzeugeKitz({
-  S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
+  S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, rolleIn, bogenIds, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
   uebersicht: () => bericht.uebersicht(),
 });
 assistent = erzeugeAssistent({ S, el, revier: () => S.reviere.find(r => r.id === S.revierId), verwaltung, zeichner, wechsleAnsicht, jagd, kitz, neuZeichnen: () => zeichneAlles() });
@@ -592,7 +600,9 @@ $('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine
 $('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
 const bericht = erzeugeBericht({ S, el, kitz, meineRolle, adminModus, bogenName });
-const arbeit = erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen: () => zeichneAlles(), zaehlerNeu: () => zeigeMenue(jagd.menueStand()) });
+const arbeit = erzeugeArbeit({ S, el, bogenName, bogenIds, heute, neuZeichnen: () => zeichneAlles(), zaehlerNeu: () => zeigeMenue(jagd.menueStand()) });
+angetippt = () => (S.ansicht === 'jagd' ? jagd.gewaehlterBogen() : S.ansicht === 'kitz' ? kitz.gewaehlterBogen() : null);
+api.setzeHandlungsBogen(() => (angetippt() ? geltenderBogen() : null));
 $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
 
 // Benachrichtigungen je Gerät ein- oder ausschalten

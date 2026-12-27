@@ -20,7 +20,7 @@ export function einladungsText(e, bogen, link) {
     link].filter(Boolean).join('\n');
 }
 
-export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen, zaehlerNeu = () => {} }) {
+export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, neuZeichnen, zaehlerNeu = () => {} }) {
   let dlg = null, daten = null, form = null, meldung = '', karte = null, punkte = [], ebene = null;
   const klappe = new Map();   // auf- und zugeklappte Einsätze
 
@@ -215,7 +215,12 @@ export function erzeugeArbeit({ S, el, bogenName, heute, neuZeichnen, zaehlerNeu
   }
 
   async function ladeKarte() {
-    try { punkte = (await api.aufrufen('arbeit_stand', { p_revier: S.revierId })).einsaetze || []; } catch { /* ohne Netz oder noch nicht eingerichtet: nichts Neues */ }
+    // Auf der Karte die Einsätze aller eigenen Bögen
+    const boegen = bogenIds('jagd');
+    try {
+      const staende = await Promise.all((boegen.length > 1 ? boegen : [null]).map(b => api.mitBogen(b, () => api.aufrufen('arbeit_stand', { p_revier: S.revierId }))));
+      punkte = [...new Map(staende.flatMap(d => d.einsaetze || []).map(e => [e.id, e])).values()];
+    } catch { /* ohne Netz oder noch nicht eingerichtet: nichts Neues */ }
   }
   function zeigeKarte(landkarte, an) {
     const L = window.L;

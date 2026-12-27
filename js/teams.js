@@ -31,15 +31,22 @@ export function erzeugeTeams(c) {
   const wer = l => (S.piloten && S.piloten.has(l.benutzer_id) ? `${l.name} (P)` : l.name);
   const rolle = () => c.meineRolle('kitz');
   const admin = () => c.adminModus();
-  const darfPlanen = bogen => admin() || !!(rolle() && rolle().rolle === 'planer' && rolle().bogen_id === bogen);
+  const darfPlanen = bogen => admin() || !!(c.rolleIn('kitz', bogen) && c.rolleIn('kitz', bogen).rolle === 'planer');
+  const teamBogen = teamId => (S.teams.find(t => t.id === teamId) || {}).bogen_id;
   const termin = teamId => (T.daten && T.daten.termine.find(t => t.team_id === teamId)) || null;
   const leute = bogen => (T.daten ? T.daten.leute.filter(l => l.bogen_id === bogen) : []);
   const ich = bogen => leute(bogen).find(l => l.benutzer_id === api.meineId()) || null;
 
   // Ohne das SQL-Skript 22 bleibt die Anmeldung ausgeblendet
   async function laden() {
-    T.daten = await api.aufrufen('einsatz_stand', { p_revier: S.revierId, p_datum: S.datum })
-      .then(d => (d && d.leute ? d : null)).catch(e => { if (e.offline) return T.daten; return null; });
+    // Aus jedem eigenen Bogen, damit auch dessen Treffpunkte auf der Karte stehen
+    const boegen = c.bogenIds('kitz');
+    T.daten = await Promise.all((boegen.length > 1 ? boegen : [null]).map(b => api.mitBogen(b, () => api.aufrufen('einsatz_stand', { p_revier: S.revierId, p_datum: S.datum }))))
+      .then(staende => {
+        if (!staende.every(d => d && d.leute)) return null;
+        const einmal = (liste, k) => [...new Map(liste.map(x => [k(x), x])).values()];
+        return { termine: einmal(staende.flatMap(d => d.termine), t => t.team_id), leute: einmal(staende.flatMap(d => d.leute), l => `${l.benutzer_id} ${l.bogen_id}`) };
+      }).catch(e => { if (e.offline) return T.daten; return null; });
     return T.daten;
   }
   const vorhanden = () => !!T.daten;
@@ -49,7 +56,7 @@ export function erzeugeTeams(c) {
   const speichereTermin = (teamId, neu) => {
     const alt = termin(teamId) || {};
     const t = { uhrzeit: alt.uhrzeit || null, lat: alt.lat ?? null, lng: alt.lng ?? null, ...neu };
-    return api.aufrufen('termin_setzen', { p_team: teamId, p_datum: S.datum, p_uhrzeit: t.uhrzeit, p_lat: t.lat, p_lng: t.lng });
+    return api.mitBogen(teamBogen(teamId), () => api.aufrufen('termin_setzen', { p_team: teamId, p_datum: S.datum, p_uhrzeit: t.uhrzeit, p_lat: t.lat, p_lng: t.lng }));
   };
 
   function einladungsText(bogen, teams) {
@@ -68,7 +75,7 @@ export function erzeugeTeams(c) {
       const teams = c.teamsVon(bogen);
       if (!teams.length) continue;
       const mitglieder = leute(bogen), ichHier = ich(bogen), planer = darfPlanen(bogen) && kuenftig;
-      const anmelden = (team, wer) => aktion(() => api.aufrufen('zusage_setzen', { p_revier: S.revierId, p_datum: S.datum, p_bogen: bogen, p_team: team, p_benutzer: wer || null }));
+      const anmelden = (team, wer) => aktion(() => api.mitBogen(bogen, () => api.aufrufen('zusage_setzen', { p_revier: S.revierId, p_datum: S.datum, p_bogen: bogen, p_team: team, p_benutzer: wer || null })));
       const box = el('div', { class: 'teamliste' });
       if (boegen.length > 1) box.append(el('b', {}, c.bogenName(bogen)));
       for (const t of teams) {

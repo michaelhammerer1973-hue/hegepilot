@@ -92,7 +92,7 @@ export function kartenhinweis(text) {
 }
 
 // Solange es nur einen Bogen gibt, heißt er überall „Gesamtrevier“
-export const bogenTitel = (boegen, name) => (boegen.length === 1 ? 'Gesamtrevier' : `Revierbogen ${name}`);
+export const bogenTitel = (boegen, name) => (boegen.length === 1 ? 'Gesamtrevier' : name);
 
 // Vor- und Nachname als zwei Felder; bei Betrieben reicht der Nachname
 // Landwirte nach Nachnamen ordnen (bei Betrieben steht alles im Nachnamen), dann nach Vornamen

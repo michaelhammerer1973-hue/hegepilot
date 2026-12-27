@@ -243,16 +243,39 @@ async function gemerkt(schluessel, holen) {
   }
 }
 
+// Wer in mehreren Revierbögen Rechte hat: je Anfrage kann der Bogen genannt werden, für den sie gilt (SQL 66).
+// Geschrieben wird für den Bogen des angetippten Objekts, gelesen nur dann, wenn es ausdrücklich verlangt ist.
+let handlung = () => null, ausdruecklich = null;
+export const setzeHandlungsBogen = quelle => { handlung = quelle; };
+export function mitBogen(bogen, fn) {
+  const vorher = ausdruecklich; ausdruecklich = bogen || null;
+  try { return fn(); } finally { ausdruecklich = vorher; }   // gilt nur für das, was fn sofort anstößt
+}
+const kopf = bogen => (bogen ? { 'x-bogen': String(bogen) } : {});
+const schreibKopf = () => kopf(ausdruecklich || handlung());
+
+// Aus jedem Bogen lesen und zusammenlegen. Bei nur einem Bogen bleibt alles wie gewohnt.
+export async function jeBogen(boegen, lesen, schluessel, besser = alt => alt) {
+  if (boegen.length < 2) return lesen();
+  const listen = await Promise.all(boegen.map(b => mitBogen(b, lesen)));
+  const alle = new Map();
+  for (const z of listen.flat()) { const k = schluessel(z); alle.set(k, alle.has(k) ? besser(alle.get(k), z) : z); }
+  return [...alle.values()];
+}
+
 // Lesen: abfragen('feldstuecke', 'revier_id=eq.1&select=*&order=nummer')
 export const abfragen = (tabelle, query = '') => {
   const pfad = `/rest/v1/${tabelle}${query ? '?' + query : ''}`;
-  return gemerkt(pfad, zeit => authed('GET', pfad, undefined, undefined, zeit));
+  const b = ausdruecklich;
+  return gemerkt(b ? `${pfad}#${b}` : pfad, zeit => authed('GET', pfad, undefined, kopf(b), zeit));
 };
 
 // Datenbankfunktion aufrufen (Planen, Absuchen, Belegen ...)
 export const aufrufen = (funktion, parameter = {}, { zeit: hoechstens = 0 } = {}) => {
-  const holen = (zeit = hoechstens) => authed('POST', `/rest/v1/rpc/${funktion}`, parameter, undefined, zeit);
-  return NUR_LESEN.includes(funktion) ? gemerkt(funktion + JSON.stringify(parameter), holen) : holen();
+  const lesend = NUR_LESEN.includes(funktion), b = ausdruecklich;
+  const zusatz = lesend ? kopf(b) : schreibKopf();
+  const holen = (zeit = hoechstens) => authed('POST', `/rest/v1/rpc/${funktion}`, parameter, zusatz, zeit);
+  return lesend ? gemerkt(funktion + JSON.stringify(parameter) + (b ? `#${b}` : ''), holen) : holen();
 };
 
 // Server-Funktion aufrufen (Edge Function, z. B. die Wettervorhersage)
@@ -260,12 +283,12 @@ export const funktion = (name, parameter = {}) => authed('POST', `/functions/v1/
 
 // Schreiben. Antwort ist die Liste der betroffenen Zeilen (leer = nichts geändert, z. B. nicht erlaubt).
 const ZEILEN = { Prefer: 'return=representation' };
-export const einfuegen = (tabelle, zeile) => authed('POST', `/rest/v1/${tabelle}`, zeile, ZEILEN);
+export const einfuegen = (tabelle, zeile) => authed('POST', `/rest/v1/${tabelle}`, zeile, { ...ZEILEN, ...schreibKopf() });
 // Anlegen oder, wenn die Zeile schon da ist (gleiche Werte in "schluessel"), überschreiben
 export const ersetzen = (tabelle, schluessel, zeilen) => authed('POST', `/rest/v1/${tabelle}?on_conflict=${schluessel}`, zeilen,
-  { Prefer: 'resolution=merge-duplicates,return=representation' });
-export const aendern = (tabelle, query, felder) => authed('PATCH', `/rest/v1/${tabelle}?${query}`, felder, ZEILEN);
-export const loeschen = (tabelle, query) => authed('DELETE', `/rest/v1/${tabelle}?${query}`, undefined, ZEILEN);
+  { Prefer: 'resolution=merge-duplicates,return=representation', ...schreibKopf() });
+export const aendern = (tabelle, query, felder) => authed('PATCH', `/rest/v1/${tabelle}?${query}`, felder, { ...ZEILEN, ...schreibKopf() });
+export const loeschen = (tabelle, query) => authed('DELETE', `/rest/v1/${tabelle}?${query}`, undefined, { ...ZEILEN, ...schreibKopf() });
 
 // Scheine (privater Speicher): hochladen, kurz gültiger Link zum Ansehen, löschen
 const speicher = async (methode, pfad, kopf = {}, body) => {
