@@ -446,6 +446,8 @@ function zeichneAufgabe() {
   if (art === 'uvv') uvv.zeichne($('#uvvbereich'));
   $('#jagdbereich').hidden = !jagdda || !!S.fenster || !art;
   if (jagdda) jagd.zeichneListen();
+  // Die Strecke bleibt gleich groß, sonst wandert das Fenster beim Filtern
+  d.classList.toggle('voll', art === 'strecke');
   if (art && !d.open) { d.showModal(); d.scrollTop = 0; }
   else if (!art && d.open) d.close();
 }

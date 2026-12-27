@@ -72,7 +72,7 @@ export function erzeugeJagd(c) {
   const J = {
     einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
-    filter: filterLaden(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
+    filter: filterLaden(), zeitraum: new Map(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
   };
 
   const art = typ => {
@@ -682,14 +682,14 @@ export function erzeugeJagd(c) {
   const farbText = (text, farbe) => el('span', { style: `font-weight:600;color:${farbe}` }, text);
 
   // Zeitraum der Streckenliste: ohne Wahl das laufende Jagdjahr ab 1.4. bis heute
-  const zeitraum = () => J.zeitraum || { von: jagdjahrBeginn(c.heute()), bis: c.heute() };
-  const imZeitraum = a => { const z = zeitraum(); return a.datum >= z.von && a.datum <= z.bis; };
+  const zeitraum = bogen => J.zeitraum.get(bogen) || { von: jagdjahrBeginn(c.heute()), bis: c.heute() };
+  const imZeitraum = (a, bogen) => { const z = zeitraum(bogen); return a.datum >= z.von && a.datum <= z.bis; };
   const punktDatum = d => d.split('-').reverse().join('.');
-  const zeitraumText = () => `${punktDatum(zeitraum().von)} – ${punktDatum(zeitraum().bis)}`;
+  const zeitraumText = bogen => `${punktDatum(zeitraum(bogen).von)} – ${punktDatum(zeitraum(bogen).bis)}`;
 
   function streckeText(bogenId) {
-    const l = J.abs.filter(a => a.bogen_id === bogenId).sort((x, y) => (x.datum < y.datum ? -1 : 1));
-    return [`Streckenliste ${bogenTitel(S.boegen, c.bogenName(bogenId))}, ${zeitraumText()}`, ...l.map(a =>
+    const l = J.abs.filter(a => a.bogen_id === bogenId && imZeitraum(a, bogenId)).sort((x, y) => (x.datum < y.datum ? -1 : 1));
+    return [`Streckenliste ${bogenTitel(S.boegen, c.bogenName(bogenId))}, ${zeitraumText(bogenId)}`, ...l.map(a =>
       `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${a.alter_jahre} J., ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a)} – ${wer(a)}`)].join('\n');
   }
 
@@ -851,37 +851,35 @@ export function erzeugeJagd(c) {
           knopf('Ablehnen', () => aktion(() => api.mitBogen(x.bogen_id, () => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: false })), 'Antrag abgelehnt.'))));
     })) : el('p', { class: 'leer' }, 'Keine offenen Anträge.')));
 
-    const liste = el('div', {});
-    plan.append(streckenFilter(() => zeichneStrecke(liste)), liste);
-    zeichneStrecke(liste);
+    zeichneStrecke(plan);
   }
 
   // Von–bis und drei Schnellwahlen; ein zweiter Tipp auf die gewählte führt zum laufenden Jagdjahr zurück.
   // Neu gezeichnet wird nur die Liste darunter, damit die Datumsauswahl am Handy offen bleibt.
-  function streckenFilter(neu) {
+  function streckenFilter(bogen, neu) {
     const feld = (text, art) => {
       const i = el('input', { type: 'date', 'data-art': art });
       i.addEventListener('change', () => {
         if (!i.value) return;
-        const z = { ...zeitraum(), wahl: null, [art]: i.value };
+        const z = { ...zeitraum(bogen), wahl: null, [art]: i.value };
         if (z.von > z.bis) z[art === 'von' ? 'bis' : 'von'] = i.value;
-        J.zeitraum = z; zeigen(); neu();
+        J.zeitraum.set(bogen, z); zeigen(); neu();
       });
       return i;
     };
     const von = feld('Von', 'von'), bis = feld('Bis', 'bis');
     const tasten = [['woche', 'Letzte Woche'], ['monat', 'Letzter Monat'], ['jahr', 'Letztes Jahr']].map(([wahl, text]) => {
       const b = knopf(text, () => {
-        J.zeitraum = J.zeitraum && J.zeitraum.wahl === wahl ? null : { ...schnellwahl(wahl, c.heute()), wahl };
+        if (zeitraum(bogen).wahl === wahl) J.zeitraum.delete(bogen); else J.zeitraum.set(bogen, { ...schnellwahl(wahl, c.heute()), wahl });
         zeigen(); neu();
       }, 'klein');
       b.dataset.wahl = wahl;
       return b;
     });
     function zeigen() {
-      von.value = zeitraum().von; bis.value = zeitraum().bis;
+      von.value = zeitraum(bogen).von; bis.value = zeitraum(bogen).bis;
       for (const b of tasten) {
-        const an = !!J.zeitraum && J.zeitraum.wahl === b.dataset.wahl;
+        const an = zeitraum(bogen).wahl === b.dataset.wahl;
         b.classList.toggle('pri', an); b.setAttribute('aria-pressed', String(an));
       }
     }
@@ -889,26 +887,33 @@ export function erzeugeJagd(c) {
     return el('div', { class: 'streckenfilter' }, el('label', {}, 'Von', von), el('label', {}, 'Bis', bis), el('div', { class: 'schnell' }, ...tasten));
   }
 
-  function zeichneStrecke(liste) {
-    liste.replaceChildren();
+  // Je Bogen: Summen, darunter der Zeitraum, dann die einzelnen Abschüsse
+  function zeichneStrecke(plan) {
     const bogenIds = istAdmin() ? c.boegenGeordnet().map(b => b.id) : c.adminBogenIds();
     for (const id of bogenIds) {
-      const l = J.abs.filter(a => a.bogen_id === id && imZeitraum(a));
-      const nach = {};
-      for (const a of l) { const x = nach[a.wildart] || (nach[a.wildart] = { n: 0, m: 0, w: 0 }); x.n++; a.geschlecht === 'männlich' ? x.m++ : x.w++; }
-      const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
-      const summen = el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
-        el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`)))));
-      const block = abschnitt('Strecke ' + c.bogenName(id), summen, l.length ? kleineTabelle(l, true) : el('p', { class: 'leer' }, 'Keine Abschüsse in diesem Zeitraum.'));
-      liste.append(block);
-      liste.append(abschnitt(bogenIds.length > 1 ? `Trophäenschau ${c.bogenName(id)}` : 'Trophäenschau: Rehböcke', tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
-        zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a), wer(a))))
-        : el('p', { class: 'leer' }, 'Keine Rehböcke gemeldet.')));
+      const summen = el('div', {}), eintraege = el('div', {}), trophaeen = el('div', {});
+      const fuellen = () => {
+        const l = J.abs.filter(a => a.bogen_id === id && imZeitraum(a, id));
+        const nach = {};
+        for (const a of l) { const x = nach[a.wildart] || (nach[a.wildart] = { n: 0, m: 0, w: 0 }); x.n++; a.geschlecht === 'männlich' ? x.m++ : x.w++; }
+        const tro = l.filter(a => a.wildart === 'Rehwild' && a.geschlecht === 'männlich' && a.alter_jahre >= 1);
+        // Weniger Kästchen lassen den Platz stehen, damit der Zeitraum darunter nicht wandert
+        if (summen.offsetHeight) summen.style.minHeight = `${summen.offsetHeight}px`;
+        summen.replaceChildren(el('div', { class: 'kpis' }, ...(Object.entries(nach).map(([w, x]) =>
+          el('div', { class: 'kpi' }, el('b', {}, String(x.n)), el('span', {}, `${w} (${x.m} m, ${x.w} w)`))))));
+        eintraege.replaceChildren(l.length ? kleineTabelle(l, true) : el('p', { class: 'leer' }, 'Keine Abschüsse in diesem Zeitraum.'));
+        trophaeen.replaceChildren(tro.length ? tabelle(['Datum', 'Alter', 'kg', 'Einrichtung', 'Erleger'], tro.map(a =>
+          zeile(datumKurz(a.datum), `${a.alter_jahre} ${a.alter_jahre === 1 ? 'Jahr' : 'Jahre'}`, a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1), einrName(a), wer(a))))
+          : el('p', { class: 'leer' }, 'Keine Rehböcke gemeldet.'));
+      };
+      fuellen();
       const kop = knopf(`Streckenliste ${c.bogenName(id)} kopieren`, async () => {
         try { await navigator.clipboard.writeText(streckeText(id)); kop.textContent = 'Kopiert'; } catch { kop.textContent = 'Kopieren nicht möglich'; }
         setTimeout(() => { kop.textContent = `Streckenliste ${c.bogenName(id)} kopieren`; }, 1800);
       });
-      block.append(el('div', { class: 'zeile', style: 'margin-top:10px' }, kop));
+      plan.append(abschnitt('Strecke ' + c.bogenName(id), summen, streckenFilter(id, fuellen), eintraege,
+        el('div', { class: 'zeile', style: 'margin-top:10px' }, kop)));
+      plan.append(abschnitt(bogenIds.length > 1 ? `Trophäenschau ${c.bogenName(id)}` : 'Trophäenschau: Rehböcke', trophaeen));
     }
   }
 

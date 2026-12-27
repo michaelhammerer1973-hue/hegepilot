@@ -936,3 +936,7 @@ dialog.verwaltung>.vkopf:not(.bogenkopf){position:sticky;top:-16px;z-index:3;mar
 .streckenfilter input{width:100%;min-width:0}
 .streckenfilter .schnell{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .streckenfilter .schnell .btn{justify-content:center;padding-inline:4px}
+
+/* Strecke: feste Fensterhöhe und Luft am Ende, damit beim Filtern weder Fenster noch Liste springen */
+dialog.aufgabe.voll{height:calc(100dvh - 24px)}
+dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
