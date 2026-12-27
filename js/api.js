@@ -129,6 +129,8 @@ const mailAus = token => { try { return JSON.parse(atob(token.split('.')[1].repl
 
 // Neues Konto, nur über eine Einladung genutzt. Verlangt Supabase eine Bestätigung, kommt false zurück;
 // der Link in der E-Mail führt dann wieder zu dieser Einladung.
+const kontoVorhanden = () => Object.assign(new ApiError('Konto existiert bereits, bitte anmelden.'), { vorhanden: true });
+
 export async function registrieren(email, passwort, code, anhang) {
   const ziel = location.origin + location.pathname.replace(/[^/]*$/, '') + (code ? `?einladung=${code}` : anhang || '');
   if (!mailForm(email)) throw new ApiError(MAILTEXT);
@@ -142,12 +144,15 @@ export async function registrieren(email, passwort, code, anhang) {
     if (pruefungFehlt(e)) throw new ApiError(PRUEFTEXT, e.status);
     if (e.status === 429) throw new ApiError('Zu viele Anfragen. Bitte in einer Stunde noch einmal versuchen.', 429);
     if (falscheMail(e)) throw new ApiError(MAILTEXT, e.status);
-    if (/already|registered/i.test(e.message)) throw new ApiError('Für diese E-Mail gibt es schon ein Konto. Bitte „Schon registriert? Anmelden“ wählen.', e.status);
+    if (/already|registered/i.test(e.message)) throw kontoVorhanden();
     if (/signups? not allowed|disabled/i.test(e.message)) throw new ApiError('Neue Konten sind derzeit abgeschaltet. Bitte sag deinem Admin Bescheid.', e.status);
     if (/password/i.test(e.message)) throw new ApiError(PASSWORTREGEL, e.status);
     if (versandFehler(e)) throw new ApiError(VERSANDTEXT, e.status);
     throw new ApiError('Das hat nicht geklappt. ' + MAILTEXT + ' Stimmt sie, versuche es später noch einmal.', e.status);
   }
+  // Bei vorhandenem Konto meldet Supabase scheinbar Erfolg, schickt aber keine E-Mail: erkennbar an der leeren Liste
+  const konto = t && (t.user || t);
+  if (konto && konto.identities && !konto.identities.length) throw kontoVorhanden();
   if (!t || !t.access_token) return false;
   saveSession(fromToken(t));
   return true;

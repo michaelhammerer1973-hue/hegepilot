@@ -1,5 +1,5 @@
 // Einladungen: Link bauen, per WhatsApp verschicken und beim Öffnen einlösen.
-import { passwortFeld } from './dialog.js';
+import { passwortFeld, frage } from './dialog.js';
 import * as api from './api.js';
 import * as recht from './recht.js';
 import { eingabe } from './dialog.js';
@@ -86,6 +86,17 @@ export async function zeigeEinladung(el, code, fertig) {
     fehler.hidden = true; taste.disabled = true;
     try { await fn(); } catch (e) { zeige(e.message); taste.disabled = false; }
   };
+  // Wer in diesem Revier schon Rechte hat, soll nicht aus Versehen die Einladung für jemand anderen einlösen.
+  // Landwirt-Einladungen ändern keine Rechte.
+  const einverstanden = async () => {
+    if (info.landwirt) return true;
+    const eigene = `benutzer_id=eq.${api.meineId()}&select=revier_id`;
+    const [reviere, rollen, admins] = await Promise.all([api.abfragen('reviere', 'select=id,name'),
+      api.abfragen('rollen', eigene), api.abfragen('revier_admins', eigene)]);
+    const ids = reviere.filter(r => r.name === info.revier).map(r => r.id);
+    if (![...rollen, ...admins].some(x => ids.includes(x.revier_id))) return true;
+    return frage(`${api.meineEmail()} hat in ${info.revier} schon Rechte. Die Einladung für ${info.name} kann sie ändern.`, 'Trotzdem annehmen');
+  };
 
   const { box: ok, zeile: okZeile } = recht.haken('Ich akzeptiere die ', 'nutzung', 'Nutzungsbedingungen');
   const datenschutz = el('p', { class: 'leer' }, 'Wie wir mit deinen Daten umgehen, steht in der ', recht.link('datenschutz', 'Datenschutzerklärung'), '.');
@@ -93,7 +104,10 @@ export async function zeigeEinladung(el, code, fertig) {
 
   if (api.eingeloggt()) {
     const ja = el('button', { class: 'btn pri', type: 'button' }, 'Einladung annehmen');
-    ja.addEventListener('click', () => { if (!ohneHaken()) ausfuehren(ja, einloesen); });
+    ja.addEventListener('click', () => {
+      if (ohneHaken()) return;
+      ausfuehren(ja, async () => { if (await einverstanden()) await einloesen(); else ja.disabled = false; });
+    });
     const anders = el('button', { class: 'btn', type: 'button' }, 'Mit anderem Konto');
     anders.addEventListener('click', () => { api.abmelden(); location.reload(); });
     box.replaceChildren(...kopf, el('p', { class: 'leer' }, `Angemeldet als ${api.meineEmail()}`), okZeile, datenschutz, fehler, ja, anders, recht.linkZeile());
@@ -116,11 +130,15 @@ export async function zeigeEinladung(el, code, fertig) {
       if (pass.value !== wdh.value) return zeige('Die beiden Passwörter sind verschieden.');
       if (ohneHaken()) return;
       ausfuehren(neu, async () => {
-        if (await api.registrieren(email.value.trim(), pass.value, code)) return einloesen();
+        try { if (await api.registrieren(email.value.trim(), pass.value, code)) return einloesen(); }
+        catch (e) {
+          if (!e.vorhanden) throw e;
+          anmelden(); return zeige(e.message);   // gleich zur Anmeldung, die E-Mail bleibt eingetragen
+        }
         // Erst die E-Mail bestätigen; ein schon vorhandenes Konto verrät Supabase dabei bewusst nicht
         box.replaceChildren(...kopf, el('p', {}, el('b', {}, 'Fast geschafft: Bitte bestätige deine E-Mail-Adresse.')),
           el('p', {}, `Wir haben an ${email.value.trim()} eine E-Mail mit einem Link geschickt. Tippe darauf, dann geht es hier weiter.`),
-          el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann die Einladung noch einmal öffnen und „Schon registriert? Anmelden“ wählen.'), recht.linkZeile());
+          el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach.'), recht.linkZeile());
       });
     });
     box.replaceChildren(...kopf, form, wechsel('Schon registriert?', 'Anmelden', anmelden), recht.linkZeile());
@@ -132,7 +150,13 @@ export async function zeigeEinladung(el, code, fertig) {
     form.addEventListener('submit', ev => {
       ev.preventDefault();
       if (ohneHaken()) return;
-      ausfuehren(los, async () => { await api.anmelden(email.value.trim(), pass.value); await einloesen(); });
+      ausfuehren(los, async () => {
+        await api.anmelden(email.value.trim(), pass.value);
+        if (await einverstanden()) return einloesen();
+        // Abgelehnt: wieder abmelden, damit sich die richtige Person anmelden kann
+        api.abmelden(); pass.value = ''; los.disabled = false;
+        zeige('Nicht beigetreten. Melde dich mit dem Konto an, für das die Einladung gedacht ist.');
+      });
     });
     box.replaceChildren(...kopf, form, wechsel('Noch kein Konto?', 'Jetzt registrieren', registrieren), recht.linkZeile());
   };

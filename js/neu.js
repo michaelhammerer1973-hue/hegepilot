@@ -57,7 +57,7 @@ export async function zeigeNeuesRevier(el, fertig) {
         if (await api.registrieren(email.value.trim(), pass.value, null, '?neu=1')) return zeigeNeuesRevier(el, fertig);
         box.replaceChildren(logo(), el('p', {}, el('b', {}, 'Fast geschafft: Bitte bestätige deine E-Mail-Adresse.')),
           el('p', {}, `Wir haben an ${email.value.trim()} eine E-Mail mit einem Link geschickt. Tippe darauf, dann geht es hier weiter.`),
-          el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach. Hattest du schon ein Konto, kommt keine E-Mail: Dann einfach anmelden.'), zurueck, recht.linkZeile());
+          el('p', { class: 'leer' }, 'Nichts angekommen? Sieh im Spam-Ordner nach.'), zurueck, recht.linkZeile());
       });
     });
     // Zur eigenen Anmeldeseite; wer dort ohne Revier ankommt, landet von selbst wieder beim Anlegen
