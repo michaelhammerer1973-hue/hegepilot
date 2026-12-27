@@ -134,6 +134,11 @@ export function erzeugeTeams(c) {
 
   const navKnopf = (z, text) => el('a', { class: 'btn nav', href: hinLink(z), target: '_blank', rel: 'noopener', 'aria-label': `Zum Treffpunkt navigieren` }, symbol(HIN), el('span', {}, text));
 
+  // Kurzfristige Helfer ohne Konto: jeder kann den Treffpunkt mit Navigationslink weiterschicken
+  const helferZeile = (z, team) => el('div', { class: 'helferzeile' }, el('span', {}, 'An Helfer senden'),
+    el('a', { class: 'btn wazeichen', target: '_blank', rel: 'noopener', title: 'Treffpunkt per WhatsApp senden', 'aria-label': `Treffpunkt ${team} per WhatsApp senden`,
+      href: `https://wa.me/?text=${encodeURIComponent(helferText(S.datum, z, revierName(), S.benutzer.name))}` }, 'WhatsApp'));
+
   // Uhrzeit und Treffpunkt speichern sich selbst
   function planerFeld(ziel, t, z, andere, { knopf, sichern, anmelden, treffpunktWaehlen, setzTeam }) {
     const datum = S.datum, schluessel = `${datum}:${t.id}`;
@@ -162,10 +167,6 @@ export function erzeugeTeams(c) {
     const reihe = el('div', { class: 'planzeile' }, el('span', { class: 'planteil' }, zeit, ...(z && z.uhrzeit ? [weg('Uhrzeit löschen', { uhrzeit: null })] : [])),
       el('span', { class: 'planteil' }, nadel, ...(z && z.lat != null ? [weg('Treffpunkt löschen', { lat: null, lng: null })] : [])));
     ziel.append(reihe);
-    // Kurzfristige Helfer ohne Konto: Treffpunkt und Zeit mit Navigationslink verschicken
-    if (z && z.lat != null) ziel.append(el('div', { class: 'helferzeile' }, el('span', {}, 'Helfer ohne App'),
-      el('a', { class: 'btn wazeichen', target: '_blank', rel: 'noopener', title: 'Treffpunkt per WhatsApp senden', 'aria-label': `Treffpunkt ${t.name} per WhatsApp an Helfer ohne App`,
-        href: `https://wa.me/?text=${encodeURIComponent(helferText(S.datum, z, revierName(), S.benutzer.name))}` }, 'WhatsApp')));
     if (andere.length) {
       const wahl = el('select', { 'aria-label': `Person in ${t.name} eintragen` }, el('option', { value: '' }, 'Person eintragen …'),
         ...andere.map(l => el('option', { value: l.benutzer_id }, wer(l))));
@@ -183,7 +184,7 @@ export function erzeugeTeams(c) {
       L.marker([z.lat, z.lng], { keyboard: false, zIndexOffset: 500, title: `Treffpunkt ${team.name}`,
         icon: kapselIcon(L, 'leute', team.farbe, z.uhrzeit) })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, `Treffpunkt ${team.name}`), el('span', {}, z.uhrzeit ? `${z.uhrzeit} Uhr` : ''),
-          el('div', {}, dabei.length ? `Dabei: ${dabei.map(wer).join(', ')}` : 'noch niemand dabei'), navKnopf(z, 'Navigieren')),
+          el('div', {}, dabei.length ? `Dabei: ${dabei.map(wer).join(', ')}` : 'noch niemand dabei'), navKnopf(z, 'Navigieren'), helferZeile(z, team.name)),
           { minWidth: 200, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20] })
         .on('popupopen', () => beimOeffnen && beimOeffnen())
         .addTo(ebene);
