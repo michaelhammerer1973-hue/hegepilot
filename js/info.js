@@ -42,6 +42,10 @@ const BEREICHE = [
     ['Jagdschein', 'Benutzer-Symbol → „Jagdschein“: Deckblatt, Blatt mit Foto und (falls vorhanden) Verlängerungsblatt fotografieren, „gültig bis“ angeben. Jeder mit Jagd-Rolle; vier Wochen vor Ablauf kommt eine Erinnerung. Ohne gültigen Jagdschein kein Begehungsschein. Der Admin Revierbogen erfährt in der App von neuen Jagdscheinen (bei unentgeltlichen Begehungsscheinen).'],
     ['Begehungsschein', 'Im Original mitführen. Der Admin Revierbogen trägt unter „Revier verwalten → Mitglieder“ ein, bis wann er gilt. Vier Wochen vor Ablauf kommt eine Erinnerung.'],
   ]],
+  ['meldungen', 'Meldungen', [
+    ['Schreiben', 'Menü → „Meldungen“: an den eigenen Revierbogen oder das ganze Revier, auf Wunsch mit Ort auf der Karte.'],
+    ['Sichtbar', '30 Tage lang. Löschen kann sie der Verfasser oder der Admin Revierbogen.'],
+  ]],
   ['jagdzeiten', 'Jagdzeiten', [
     ['Farben', 'Grün frei, grau Schonzeit, gelb Sonderregel.'],
     ['Meldung', 'Beim Öffnen der App: eine Woche vor bis eine Woche nach Beginn und Ende einer Jagdzeit. „Gelesen“ blendet sie bis zum nächsten Jahr aus.'],

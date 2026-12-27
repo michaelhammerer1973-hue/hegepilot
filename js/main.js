@@ -1,4 +1,5 @@
 // HegePilot – Grundgerüst: Anmeldung, Revier laden, Karte mit Luftbild und Revierbögen.
+import { erzeugeMeldungen } from './meldungen.js';
 import { vorbereiten as captchaVorbereiten } from './captcha.js';
 import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
@@ -274,7 +275,10 @@ function zeigeMenue({ reiter, strecke, offen }) {
   $('#jagdgruppe').toggleAttribute('data-aktiv', S.ansicht === 'jagd' || !!S.fenster);
   const einsaetze = verfuegbareAnsichten().jagd ? arbeit.neu() : 0;
   zaehler($('#arbeitknopf'), einsaetze);
-  zaehler($('#jagdgruppe'), offen + einsaetze); zaehler($('#navknopf'), offen + einsaetze);
+  const post = meldungen.neu();
+  zaehler($('#meldknopf'), post);
+  zaehler($('#jagdgruppe'), offen + einsaetze); zaehler($('#navknopf'), offen + einsaetze + post);
+  $('#meldknopf').hidden = !(S.rollen.some(r => r.revier_id === S.revierId) || adminZeile());
 }
 // Arbeitseinsätze auch außerhalb der Jagd holen, damit der rote Zähler stimmt
 async function ladeEinsaetze() {
@@ -613,7 +617,7 @@ const kasse = erzeugeKasse({ S, el, adminModus, adminBogenIds, bogenName });
 const ansichtLaden = () => ({ jagd, jagdzeiten }[S.ansicht] || kitz).laden();
 const uvv = erzeugeUvv({ S, el, adminModus, adminBogenIds, bogenIds, bogenName, heute, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles });
 const statistik = erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName });
-$('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, { ...verfuegbareAnsichten(), start: !!(adminZeile() || bogenAdminVon()) }, S.ansicht); });
+$('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el, { ...verfuegbareAnsichten(), meldungen: true, start: !!(adminZeile() || bogenAdminVon()) }, S.ansicht); });
 $('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('begehung'); });
 $('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
@@ -625,6 +629,14 @@ angetippt = () => (document.querySelector('dialog[open]:not(#aufgabe)') ? null
 const mehrere = () => meineBogenIds().length > 1;
 api.setzeHandlungsBogen(() => (mehrere() ? geltenderBogen() : null), () => (mehrere() ? jetzigerBogen() : null));
 $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
+// Meldungen: für alle mit einer Rolle im Revier, auch ohne Jagd oder Kitzsuche im selben Bogen
+const meldungen = erzeugeMeldungen({ S, el, bogenName, adminModus, istBogenAdmin: id => !!istBogenAdmin(id), karte: () => karte,
+  boegen: () => (adminModus() ? S.boegen.map(b => b.id) : meineBogenIds()),
+  fensterZu: () => { const a = $('#aufgabe'); if (a.open) a.close(); },
+  zaehlerNeu: () => zeigeMenue(jagd.menueStand()) });
+$('#meldknopf').addEventListener('click', () => { navToggle(false); meldungen.oeffnen(); });
+setInterval(() => { if (!document.hidden && !$('#app').hidden && api.eingeloggt()) meldungen.laden(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('#app').hidden && api.eingeloggt()) meldungen.laden(); });
 
 // Benachrichtigungen je Gerät ein- oder ausschalten
 async function zeigePush() {
@@ -792,6 +804,7 @@ async function ladeStand(erster) {
   }
   zeichneAlles();
   if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (erster) jagd.aktivieren(); } else await Promise.all([ansichtLaden(), ladeEinsaetze()]);
+  meldungen.laden();   // nebenher, der Start wartet nicht darauf
   zeichneAlles();
   return true;
 }
@@ -827,6 +840,7 @@ async function start() {
   const nachricht = await push.holeNachricht().catch(() => null);
   // Mit einer angetippten Nachricht zuerst diese zeigen, die Einsätze öffnet dann „Ansehen“
   if (arbeitAusLink()) { history.replaceState(null, '', location.pathname); if (!nachricht && verfuegbareAnsichten().jagd) arbeit.oeffnen(); }
+  if (location.hash === '#meldungen') { history.replaceState(null, '', location.pathname); if (!nachricht) meldungen.oeffnen(); }
   if (location.hash === '#feedback') { history.replaceState(null, '', location.pathname); if (!nachricht) feedback.oeffnen(); }
   if (nachricht) push.zeigeNachricht(nachricht, nachrichtAnsehen);
   if (verfuegbareAnsichten().jagd) {
@@ -853,6 +867,7 @@ async function speicherMelden() {
 }
 function nachrichtAnsehen(ziel) {
   if (ziel === '#feedback') return feedback.oeffnen();
+  if (ziel === '#meldungen') return meldungen.oeffnen();
   if (arbeitAusLink(ziel)) { if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); } else location.hash = ziel;
 }
 // Die App war schon offen: angetippte Nachricht sofort zeigen (auch beim Zurückkehren)

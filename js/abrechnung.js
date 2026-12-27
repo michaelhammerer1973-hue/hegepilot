@@ -58,7 +58,7 @@ export function speichern(name, inhalt) {
 const TABELLEN = ['boegen', 'teams', 'feldstuecke', 'landwirte', 'maehplan', 'kitzfunde', 'kitz_standorte', 'team_termine', 'zusagen',
   'einrichtungsarten', 'einrichtungen', 'abschuesse', 'abschuss_antraege', 'uvv_checks', 'uvv_maengel', 'uvv_pruefungen',
   'buchungen', 'buchung_antraege', 'foto_regeln', 'gewicht_regeln', 'arbeitseinsaetze', 'arbeitszusagen',
-  'jagdzeiten', 'jagdzeiten_pruefungen'];
+  'jagdzeiten', 'jagdzeiten_pruefungen', 'meldungen'];
 
 async function alle(tabelle, query) {
   const aus = [];
