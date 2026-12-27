@@ -212,7 +212,7 @@ export function abmelden() {
 /* ---------- Zuletzt geladener Stand, für die Zeit ohne Netz ---------- */
 const MERKER = 'hegepilot-daten';
 // Funktionen, die nur lesen; ihre Antworten werden ebenfalls gemerkt
-const NUR_LESEN = ['einsatz_stand', 'belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'abrechnung_stand', 'mitglieder', 'scheine_liste', 'arbeit_stand', 'zugang_stand', 'einladung_marken_stand'];
+const NUR_LESEN = ['einsatz_stand', 'belegung_status', 'landwirt_reviere', 'landwirt_flaechen', 'landwirt_plan', 'planer_kontakte', 'uvv_faellig', 'abrechnung_stand', 'mitglieder', 'scheine_liste', 'arbeit_stand', 'zugang_stand', 'einladung_marken_stand', 'maehplan_wer'];
 const kann = () => typeof caches !== 'undefined';
 const vergissDaten = () => { if (kann()) caches.delete(MERKER).catch(() => {}); };
 

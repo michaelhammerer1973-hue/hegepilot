@@ -24,6 +24,12 @@ export function einsatzAusLink(hash = location.hash) {
   return m ? { datum: m[2], bogen: m[3] ? Number(m[3]) : null, ...(m[1] === 'boxen' && { boxen: true }) } : null;
 }
 
+export function helferText(datum, z, revier, von) {
+  const tag = new Date(datum + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  return `Hallo, danke für deine Hilfe bei der Kitzrettung!\n\nTreffpunkt: ${tag}${z.uhrzeit ? `, ${z.uhrzeit} Uhr` : ''}, Revier ${revier}\n`
+    + `Navigation: ${hinLink(z)}\n\nWaidmannsheil${von ? `, ${von}` : ''}`;
+}
+
 export function erzeugeTeams(c) {
   const { S, el } = c;
   const T = { daten: null, offen: new Set(), warten: new Map() };   // offen: aufgeklappte Teams; warten: Uhrzeiten vor dem Speichern
@@ -31,6 +37,7 @@ export function erzeugeTeams(c) {
   const wer = l => (S.piloten && S.piloten.has(l.benutzer_id) ? `${l.name} (P)` : l.name);
   const rolle = () => c.meineRolle('kitz');
   const admin = () => c.adminModus();
+  const revierName = () => (S.reviere.find(r => r.id === S.revierId) || {}).name || '';
   const darfPlanen = bogen => admin() || !!(c.rolleIn('kitz', bogen) && c.rolleIn('kitz', bogen).rolle === 'planer');
   const teamBogen = teamId => (S.teams.find(t => t.id === teamId) || {}).bogen_id;
   const termin = teamId => (T.daten && T.daten.termine.find(t => t.team_id === teamId)) || null;
@@ -155,6 +162,10 @@ export function erzeugeTeams(c) {
     const reihe = el('div', { class: 'planzeile' }, el('span', { class: 'planteil' }, zeit, ...(z && z.uhrzeit ? [weg('Uhrzeit löschen', { uhrzeit: null })] : [])),
       el('span', { class: 'planteil' }, nadel, ...(z && z.lat != null ? [weg('Treffpunkt löschen', { lat: null, lng: null })] : [])));
     ziel.append(reihe);
+    // Kurzfristige Helfer ohne Konto: Treffpunkt und Zeit mit Navigationslink verschicken
+    if (z && z.lat != null) ziel.append(el('div', { class: 'helferzeile' }, el('span', {}, 'Helfer ohne App'),
+      el('a', { class: 'btn wazeichen', target: '_blank', rel: 'noopener', title: 'Treffpunkt per WhatsApp senden', 'aria-label': `Treffpunkt ${t.name} per WhatsApp an Helfer ohne App`,
+        href: `https://wa.me/?text=${encodeURIComponent(helferText(S.datum, z, revierName(), S.benutzer.name))}` }, 'WhatsApp')));
     if (andere.length) {
       const wahl = el('select', { 'aria-label': `Person in ${t.name} eintragen` }, el('option', { value: '' }, 'Person eintragen …'),
         ...andere.map(l => el('option', { value: l.benutzer_id }, wer(l))));

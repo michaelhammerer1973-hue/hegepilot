@@ -1,6 +1,7 @@
 // Kitzsuche: Mähtag planen (Fläche antippen oder alle Flächen eines Landwirts), Teams zuteilen,
 // Absuche und Kitzfund melden.
 // Rechte prüft die Datenbank; hier wird nur angezeigt, was dort auch erlaubt ist.
+import { eingeplantText } from './eingeplant.js';
 import * as api from './api.js';
 import * as push from './push.js';
 import { erzeugeTeams, symbol, HIN } from './teams.js';
@@ -26,7 +27,7 @@ export const ortLink = o => `https://www.google.com/maps/search/?api=1&query=${o
 
 export function erzeugeKitz(c) {
   const { S, el } = c;
-  const K = { plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null, unterwegs: new Set(), ladeNr: 0, setzTreff: null, marker: new Map() };
+  const K = { wer: new Map(), plan: new Map(), kitze: new Map(), sel: null, modus: false, landwirt: null, orte: new Map(), setzOrt: null, meldung: '', laeuft: false, zu: true, stand: '', gemeldet: [], zeige: null, unterwegs: new Set(), ladeNr: 0, setzTreff: null, marker: new Map() };
   const teams = erzeugeTeams(c);
   const warte = erzeugeWarteschlange({ speicher: localStorage, benutzer: () => api.meineId(), senden });
 
@@ -103,12 +104,14 @@ export function erzeugeKitz(c) {
     const nr = ++K.ladeNr, beginn = Date.now(), ohneNetzVorher = api.speicherTreffer();
     try {
       // Was nicht voneinander abhängt, gleichzeitig holen
-      const [zeilen, gemeldet, einsatz] = await Promise.all([
+      const [zeilen, gemeldet, einsatz, eingeplant] = await Promise.all([
         api.abfragen('maehplan', `revier_id=eq.${S.revierId}&datum=eq.${S.datum}&select=*&order=feldstueck_id`),
         // Von Landwirten gemeldete Flächen ohne Team, an allen kommenden Tagen (ohne SQL-Skript 15 keine)
         istPlaner()
           ? api.abfragen('maehplan', `revier_id=eq.${S.revierId}&vom_landwirt=is.true&team_id=is.null&abgesucht_am=is.null&datum=gte.${c.heute()}&select=datum,feldstueck_id&order=datum`).catch(() => []) : [],
         teams.laden(),
+        // Wer wann eingeplant hat (ohne das SQL-Skript 68 keine Angabe)
+        api.aufrufen('maehplan_wer', { p_revier: S.revierId, p_datum: S.datum }).catch(() => []),
       ]);
       // Kitzfunde liefert die Datenbank nur für den eigenen Bogen
       const funde = zeilen.length
@@ -118,8 +121,9 @@ export function erzeugeKitz(c) {
         ? await api.jeBogen(c.bogenIds('kitz'), () => api.abfragen('kitz_standorte', `maehplan_id=in.(${funde.map(z => z.maehplan_id).join(',')})&select=*&order=id`), o => o.id).catch(() => []) : [];
       if (nr !== K.ladeNr) return false;   // eine neuere Abfrage läuft schon, deren Stand gilt
       if (api.speicherTreffer() === ohneNetzVorher) warte.aufraeumen(beginn);
-      const stand = JSON.stringify([zeilen, funde, orte, gemeldet, einsatz, warte.offen().length, warte.fehler().length]), neu = stand !== K.stand;
+      const stand = JSON.stringify([zeilen, eingeplant, funde, orte, gemeldet, einsatz, warte.offen().length, warte.fehler().length]), neu = stand !== K.stand;
       K.gemeldet = gemeldet;
+      K.wer = new Map((eingeplant || []).map(z => [z.maehplan_id, z]));
       K.stand = stand; K.plan = new Map(zeilen.map(z => [z.feldstueck_id, z]));
       // Gerade angetippte Flächen bleiben gelb, bis der Server geantwortet hat
       for (const f of S.feldstuecke) if (K.unterwegs.has(`${S.datum}:${f.id}`) && !K.plan.has(f.id)) K.plan.set(f.id, platzhalter(f));
@@ -514,6 +518,9 @@ export function erzeugeKitz(c) {
       el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || gemaeht || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : gemaeht ? `Gemäht ${uhr(gemaeht)} Uhr${boxOffen ? ' – Kitze freilassen' : ''}` : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu);
     // Landwirt und Größe in einer Zeile (Bogen und Team stehen schon in Karte und Knöpfen)
     const kurzinfo = el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha${plan && plan.vom_landwirt ? ' · vom Landwirt gemeldet' : ''}`);
+
+    const wer = plan && K.wer.get(plan.id);
+    if (wer) kurzinfo.append(el('span', { class: 'eingeplant' }, eingeplantText(wer, S.datum)));
 
     // Zeile 1: Planung (aus Planung nehmen, kein Team), Zeile 2: Teams, Zeile 3: Absuche (weiter unten)
     const acts = el('div', { class: 'acts zwei' });
