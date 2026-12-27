@@ -907,7 +907,7 @@ export function erzeugeJagd(c) {
   const geschlechter = l => { const m = l.filter(a => a.geschlecht === 'männlich').length; return `${m} m, ${l.length - m} w`; };
   const kaestchen = l => el('div', { class: 'kpis strecke' }, ...['Rotwild', 'Rehwild', 'Sonstiges Haarwild', 'Federwild'].filter(name => l.some(a => gruppe(a.wildart) === name)).map(name => {
     const seine = l.filter(a => gruppe(a.wildart) === name);
-    const inhalt = [el('b', {}, String(seine.length)), el('span', {}, `${name} (${geschlechter(seine)})`)];
+    const inhalt = [el('b', {}, String(seine.length)), el('span', {}, name), el('span', {}, geschlechter(seine))];
     if (name === 'Rotwild' || name === 'Rehwild') return el('div', { class: 'kpi' }, ...inhalt);
     const b = el('button', { class: 'kpi auf', type: 'button', 'aria-label': `${name}: Wildarten anzeigen` }, ...inhalt);
     b.addEventListener('click', () => {
