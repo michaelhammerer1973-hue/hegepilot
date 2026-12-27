@@ -46,7 +46,7 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
   }
 
   async function hilfe(r) {
-    const nr = await eingabe('Gemeinsam einrichten per Teams\n49 € einmalig', '', 'Anfragen',
+    const nr = await eingabe('Einrichten und Schulung per Teams\n49 € einmalig', '', 'Anfragen',
       { typ: 'tel', beschriftung: 'Telefon (freiwillig)', zusatz: 'Name und E-Mail werden mitgeschickt.' });
     if (nr === null) return false;
     try {
@@ -67,7 +67,7 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
     };
     knoten.replaceChildren(el('h2', {}, 'Wie möchtest du starten?'),
       weg('pri wegwahl', 'Selbst einrichten', [el('small', {}, '4 kurze Schritte, kostenlos')], () => { merke(r); zeichne(); }),
-      weg('wegwahl gemeinsam', 'Gemeinsam einrichten', [el('small', {}, 'Wir machen es zusammen per Teams'), el('small', {}, el('em', {}, '49 €'), ' einmalig')],
+      weg('wegwahl gemeinsam', 'Gemeinsam einrichten', [el('small', {}, 'Zusammen einrichten, danach Schulung, per Teams'), el('small', {}, el('em', {}, '49 €'), ' einmalig')],
         async () => { if (await hilfe(r)) { merke(r); zeichne(); } }));
   }
 
@@ -95,7 +95,7 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
         knopf(nr < 4 ? 'Weiter ›' : 'Fertig', () => (nr === 1 && !gezeichnet()
           ? hinweis(S.boegen.length > 1 ? 'Bitte zuerst für jeden Revierbogen die Grenze einzeichnen.' : 'Bitte zuerst die Reviergrenze einzeichnen.')
           : gehe(r, nr + 1)))),
-      knopf('Lieber gemeinsam? 49 € per Teams', () => hilfe(r), 'textknopf'));
+      knopf('Lieber gemeinsam? Mit Schulung, 49 € per Teams', () => hilfe(r), 'textknopf'));
   }
 
   // Für die Knopfzeile beim Setzen: weiter zum nächsten Schritt, wenn der Assistent gerade dort steht
