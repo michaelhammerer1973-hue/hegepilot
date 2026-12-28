@@ -92,12 +92,21 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
   function formular(frei) {
     const namen = namenFelder(), handy = el('input', { type: 'tel', required: '', placeholder: 'z. B. 0151 2345678' });
     const von = el('input', { type: 'date', min: heute(), required: '' }); von.value = heute();
-    const tage = el('input', { type: 'number', min: 1, max: frei, required: '', inputmode: 'numeric' }); tage.value = '1';
+    const bis = el('input', { type: 'date', required: '' });
+    // Höchstens 14 Tage je Einladung (bei bezahlten Revieren nur die noch freien), „Bis“ zählt mit
+    const tagNach = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    const grenzen = () => {
+      if (!von.value) return;
+      bis.min = von.value; bis.max = tagNach(von.value, Math.max(frei, 1) - 1);
+      if (!bis.value || bis.value < bis.min) bis.value = bis.min;
+      else if (bis.value > bis.max) bis.value = bis.max;
+    };
+    von.addEventListener('change', grenzen); grenzen();
     const feld = (t, n) => el('label', { class: 'feld' }, t, n);
     const zu = knopf('✕', () => { G.offen = false; zeichne(); }, 'zux'); zu.title = 'Abbrechen'; zu.setAttribute('aria-label', 'Abbrechen');
     const los = el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen');
     const form = el('form', { class: 'msg mitglied offen' }, el('div', { class: 'mkopf' }, el('b', {}, 'Neuer Jagdgast'), zu),
-      ...namen.knoten, feld('Handynummer', handy), feld('Ab', von), feld('Tage', tage),
+      ...namen.knoten, feld('Handynummer', handy), el('div', { class: 'gastzeit' }, feld('Von', von), feld('Bis', bis)),
       el('p', { class: 'leer' }, 'Der Gast sieht nur die Hochsitze dieses Bogens, kann sie belegen, Abschüsse melden und die Jagdzeiten lesen.'), los);
     form.addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -106,10 +115,9 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       if (!nr) return hinweis('Bitte die Handynummer eintragen.');
       los.disabled = true;
       try {
-        const w = namen.werte(), n = Number(tage.value);
+        const w = namen.werte(), n = Math.round((new Date(bis.value + 'T12:00:00') - new Date(von.value + 'T12:00:00')) / 864e5) + 1;
         const code = await api.aufrufen('gast_einladen', { p_revier: revierId, p_bogen: G.bogen, p_vorname: w.vorname, p_nachname: w.nachname, p_handy: handy.value, p_von: von.value, p_tage: n });
-        const bis = new Date(von.value + 'T12:00:00'); bis.setDate(bis.getDate() + n - 1);
-        linkZeigen(code, { ...w, von: von.value, bis: `${bis.getFullYear()}-${pad(bis.getMonth() + 1)}-${pad(bis.getDate())}`, wa: nr });
+        linkZeigen(code, { ...w, von: von.value, bis: bis.value, wa: nr });
         G.offen = false; zeichne();
       } catch (e) { los.disabled = false; hinweis(e.message); }
     });

@@ -1074,3 +1074,4 @@ body:has(#jform) #assistent.klein{display:none}
 .kartenbox:not(:has(.kexport)) #flugknopf{top:64px}
 body.zeichnet #flugknopf,body.setzt #flugknopf{display:none}
 #karte .gastname{visibility:hidden;background:none;border:none;box-shadow:none;padding:0 2px;font-size:12px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 7px #fff}#karte.mitnamen .gastname{visibility:visible}#karte .gastname::before{display:none}
+.gastzeit{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gastzeit .feld{min-width:0}.gastzeit input{width:100%;min-width:0;box-sizing:border-box}
