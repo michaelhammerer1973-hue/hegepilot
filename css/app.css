@@ -1009,3 +1009,5 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 .ortpopup .acts{order:-1}
 .ortpopup:has(>.acts){padding-top:20px}
 #panel .flaecheinfo.verdeckt{visibility:hidden}
+#panel .boxstand{display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap;font-size:14px;color:var(--muted)}
+#panel .boxstand .btn.zurueck{align-self:center}

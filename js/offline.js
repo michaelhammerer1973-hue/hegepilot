@@ -50,6 +50,9 @@ export function erzeugeWarteschlange({ speicher, benutzer, senden, jetzt = () =>
     return laeuft;
   }
 
+  // Einen noch nicht übertragenen Eintrag zurücknehmen
+  const verwerfen = id => { const d = lesen(); d.eintraege = d.eintraege.filter(e => e.id !== id || e.benutzer !== benutzer()); schreiben(d); };
+
   // Nach einem frischen Laden: was vor dessen Beginn gesendet war, steht jetzt im Serverstand
   function aufraeumen(ladeBeginn) {
     const d = lesen(), vorher = d.eintraege.length;
@@ -80,5 +83,5 @@ export function erzeugeWarteschlange({ speicher, benutzer, senden, jetzt = () =>
     }
   }
 
-  return { dazu, offen, fehler, fehlerGelesen, uebertragen, aufraeumen, anwenden };
+  return { dazu, offen, fehler, fehlerGelesen, uebertragen, verwerfen, aufraeumen, anwenden };
 }

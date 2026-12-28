@@ -159,12 +159,13 @@ export function erzeugeKitz(c) {
     const f = S.feldstuecke.find(x => (K.plan.get(x.id) || {}).id === o.maehplan_id);
     aktion(() => api.mitBogen(f && f.bogen_id, () => api.aufrufen('kitz_freilassen', { p_standort: o.id, p_frei: frei })));
   };
-  function speichereOrt(planId, lat, lng, zusatz = '') {
+  function speichereOrt(planId, lat, lng, genau = 0) {
     K.setzOrt = null; K.zu = false;
     const f = S.feldstuecke.find(x => (K.plan.get(x.id) || {}).id === planId);
     if (!f) return c.neuZeichnen();
     markieren(f, K.plan.get(f.id), 'ort', { lat, lng }, 'Kitzbox');
-    K.meldung = 'Standort der Kitzbox gemerkt.' + zusatz;
+    if (genau) genauigkeit.set(`${lat},${lng}`, genau);
+    K.meldung = '';
     c.neuZeichnen();
   }
   // Eigene Position vom Handy (GPS); der Browser fragt beim ersten Mal nach der Erlaubnis
@@ -175,7 +176,7 @@ export function erzeugeKitz(c) {
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
       const weg = L.geoJSON(f.geometrie).getBounds().getCenter().distanceTo([lat, lng]);
       if (weg > 500 && !await frage(`Du bist ${zahl(weg / 1000)} km von der Fläche entfernt. Trotzdem als Standort der Kitzbox speichern?`, 'Speichern')) { K.meldung = ''; return c.neuZeichnen(); }
-      speichereOrt(plan.id, lat, lng, ` Genauigkeit etwa ${Math.round(accuracy)} m.`);
+      speichereOrt(plan.id, lat, lng, Math.round(accuracy));
     }, () => {
       K.meldung = 'Standort nicht verfügbar. Bitte die Standortfreigabe erlauben oder auf die Karte setzen.'; c.neuZeichnen();
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
@@ -197,12 +198,30 @@ export function erzeugeKitz(c) {
     frei.addEventListener('click', () => freilassen(o, true));
     return noch ? [hin, teilen, ...noch] : [hin, teilen, frei];
   }
+  const genauigkeit = new Map();   // Standort → Meter, nur für gerade per GPS gesetzte
+  async function ortZurueck(f, plan, o) {
+    if (!await frage(`Standort von Box ${kitzboxNr(f, o)} zurücknehmen?`, 'Zurücknehmen')) return;
+    if (o.id < 1e12) return aktion(() => api.mitBogen(f.bogen_id, () => api.loeschen('kitz_standorte', `id=eq.${o.id}`)));
+    // Noch nicht übertragen: aus der Warteschlange nehmen
+    warte.verwerfen(o.id - 1e12);
+    K.orte.set(plan.id, (K.orte.get(plan.id) || []).filter(x => x !== o));
+    c.neuZeichnen();
+  }
+
   // Nur das Setzen: Navigieren, Teilen und Freilassen liegen an der Stecknadel; löschen heißt den Kitzfund zurücknehmen
   function ortKasten(p, f, plan) {
     const liste = K.orte.get(plan.id) || [];
     p.append(el('div', { class: 'acts zwei' },
       knopf('📍 Kitzbox: mein Standort', () => meinStandort(f, plan), liste.length ? '' : 'pri'),
       knopf('Auf Karte setzen', () => { K.setzOrt = plan.id; K.modus = false; K.zu = true; K.meldung = ''; c.neuZeichnen(); })));
+    if (K.meldung) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
+    // Je Box eine Zeile; ein schlechter Standort lässt sich zurücknehmen, ohne den Kitzfund anzutasten
+    for (const o of liste) {
+      const genau = genauigkeit.get(`${o.lat},${o.lng}`);
+      const zeile = el('div', { class: 'boxstand' }, el('span', {}, `✓ Box ${kitzboxNr(f, o)} ${o.freigelassen_am ? 'freigelassen' : o.wartet ? 'wartet auf Übertragung' : 'gemerkt'}${genau ? ` · ±${genau} m` : ''}`));
+      if (!o.freigelassen_am && (darfTeams(f) || o.gespeichert_von === api.meineId())) zeile.append(knopf('‹ zurücknehmen', () => ortZurueck(f, plan, o), 'zurueck'));
+      p.append(zeile);
+    }
   }
 
   // Speichern ohne Knopf: darf nicht verloren gehen, wenn gerade etwas anderes läuft
@@ -384,8 +403,10 @@ export function erzeugeKitz(c) {
     const abgelehnt = warte.fehler();
     if (abgelehnt.length) p.append(el('div', { class: 'meldung', role: 'alert' }, el('b', {}, 'Nicht übertragen:'), ...abgelehnt.map(x => el('div', {}, x.text)),
       knopf('Verstanden', () => { warte.fehlerGelesen(); c.neuZeichnen(); }, 'klein')));
-    if (K.meldung) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
     const f = S.feldstuecke.find(x => x.id === K.sel);
+    // Beim Kitzfund steht die Meldung unter den Kitzbox-Knöpfen
+    const beiBox = f && tab !== 'flaechen' && kitzeAuf(f) && imBogen(f) && !(K.plan.get(f.id) || {}).gemaeht_am;
+    if (K.meldung && !beiBox) p.append(el('p', { class: 'meldung', role: 'status' }, K.meldung));
     if (f) return tab === 'flaechen' ? verwalten(p, f) : detail(p, f);
 
     // Ohne gewählte Fläche: die Übersicht des Bereichs
