@@ -94,9 +94,26 @@ export async function einmalFragen(person) {
     document.removeEventListener('click', beimTipp, true);
     // Gemerkt wird erst eine Entscheidung; wer die Abfrage nur wegtippt, wird beim nächsten Öffnen wieder gefragt
     const merken = () => { if (Notification.permission !== 'default') localStorage.setItem(ablage, '1'); };
-    einschalten().then(() => { merkeWunsch(person, true); }).then(() => document.dispatchEvent(new Event('pushstand'))).catch(() => {}).finally(merken);
+    einschalten().then(() => { merkeWunsch(person, true); }).then(() => document.dispatchEvent(new Event('pushstand'))).catch(() => {}).finally(() => { merken(); hinweisWennAus(person).catch(() => {}); });
   };
   document.addEventListener('click', beimTipp, true);
+}
+
+// Hinweis „Du bekommst keine Push-Nachrichten“: einmal je Ausschalten, „Gelesen“ merkt sich das Gerät.
+// Vor der ersten Entscheidung nicht, da fragt erst das Gerät selbst
+const hinweisAblage = person => `hegepilot.pushhinweis.${person}`;
+export async function hinweisWennAus(person) {
+  if (!moeglich()) return;
+  if (await an()) return localStorage.removeItem(hinweisAblage(person));
+  const wunsch = localStorage.getItem(wunschAblage(person));
+  if (Notification.permission !== 'denied') {
+    if (wunsch === '1' && Notification.permission === 'granted') return;   // schaltet sich gleich selbst wieder ein
+    if (wunsch === null && !localStorage.getItem(`hegepilot.pushgefragt.${person}`)) return;
+  }
+  if (localStorage.getItem(hinweisAblage(person)) || document.querySelector('dialog.pushaus')) return;
+  const fenster = frage('Du bekommst keine Push-Nachrichten.\n\nTeam und Planer können dich nicht benachrichtigen.\n\nEinschalten: Glocke im Benutzermenü.', 'Gelesen', { nein: '' });
+  document.querySelector('dialog.frage:last-of-type')?.classList.add('pushaus');
+  if (await fenster) localStorage.setItem(hinweisAblage(person), '1');
 }
 
 // Angetippte Nachricht: der Service Worker hat sie auf dem Gerät hinterlegt. Einmal abholen, dann ist sie weg.
