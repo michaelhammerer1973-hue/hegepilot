@@ -528,6 +528,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     suche.addEventListener('input', filtern); filtern();
     ziel.append(el('div', { class: 'tool lwsuche' }, suche,
       symbolKnopf('＋', 'Neuen Landwirt anlegen', () => { V.neuLw = true; V.landwirt = null; V.link = null; V.meldung = ''; zeichne(); })));
+    ziel.append(el('p', {}, el('a', { class: 'btn', target: '_blank', rel: 'noopener',
+      href: 'recht/landwirte.html?revier=' + encodeURIComponent((S.reviere.find(r => r.id === S.revierId) || {}).name || '') }, 'Einverständnis zum Ausdrucken')));
     if (V.neuLw) ziel.append(neuerLandwirt());
     ziel.append(...karten.map(k => k.node));
     if (S.feldstuecke.some(f => !f.landwirt_id)) ziel.append(landwirtKarte(null));

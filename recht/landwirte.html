@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einverständnis für Landwirte – HegePilot</title>
+<link rel="stylesheet" href="recht.css">
+<style>
+  :root{color-scheme:light}
+  .feld{display:flex;gap:10px;align-items:flex-end;margin:14px 0}
+  .feld span{flex:0 0 190px;font-size:15px}
+  .feld input{flex:1;min-width:0;border:0;border-bottom:1px solid #777;border-radius:0;padding:4px 2px;background:transparent}
+  .haken{display:flex;gap:10px;margin:12px 0}
+  .haken i{flex:0 0 16px;height:16px;border:1.5px solid #333;border-radius:3px;margin-top:5px}
+  .unter{display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:44px}
+  .unter div{border-top:1px solid #333;padding-top:4px;font-size:14px}
+  @media(max-width:560px){.feld{display:block}.feld input{width:100%}.unter{grid-template-columns:1fr}}
+  @media print{body{font-size:11pt;line-height:1.4}main{max-width:none;padding:0}button{display:none}h1{font-size:17pt}h2{font-size:12pt;margin:12px 0 4px}.feld{margin:8px 0}.unter{margin-top:34px;break-inside:avoid}@page{margin:16mm}}
+</style>
+</head>
+<body>
+<main>
+<p class="zurueck"><a href="../">‹ Zu HegePilot</a></p>
+<p><button type="button" onclick="window.print()">Drucken oder als PDF speichern</button></p>
+<h1>Datenschutzhinweis und Einverständnis für Landwirte</h1>
+<p>Kitzrettung vor der Mahd mit der App HegePilot</p>
+
+<div class="feld"><span>Revier</span><input id="revier" aria-label="Revier"></div>
+<div class="feld"><span>Verantwortlich (Revierinhaber)</span><input id="inhaber" aria-label="Revierinhaber"></div>
+<div class="feld"><span>Anschrift</span><input aria-label="Anschrift des Revierinhabers"></div>
+<div class="feld"><span>Telefon oder E-Mail</span><input aria-label="Kontakt des Revierinhabers"></div>
+<div class="feld"><span>Landwirt / Betrieb</span><input aria-label="Name des Landwirts"></div>
+<div class="feld"><span>Anschrift</span><input aria-label="Anschrift des Landwirts"></div>
+<div class="feld"><span>Handynummer</span><input aria-label="Handynummer des Landwirts"></div>
+
+<h2>1. Wozu?</h2>
+<p>Um Rehkitze und andere Wildtiere vor dem Mähtod zu schützen: Mahd anmelden, Flächen mit Helfern und Drohne absuchen und dich über den Stand informieren.</p>
+<h2>2. Welche Daten?</h2>
+<p>Name, Handynummer, deine Feldstücke (Nummer, Name, Größe, Umriss; auf Wunsch aus deinem iBALIS- oder FIONA-Export), Mähtage, Ergebnis der Absuche, Kitzfunde und Standorte der Kitzboxen. Legst du einen eigenen Zugang an, zusätzlich deine E-Mail-Adresse. Eigentümerdaten werden nicht gespeichert.</p>
+<h2>3. Wer sieht sie?</h2>
+<p>Angemeldete Mitglieder des Reviers, soweit ihre Rolle es erlaubt. Im Auftrag des Revierinhabers verarbeitet Michael Hammerer, zahlen-werk, Reichau 25, 87737 Boos, die Daten. Er setzt Supabase (Datenbank, Serverstandort Frankfurt), GitHub (App und verschlüsselte Sicherung), IONOS (E-Mail) und Cloudflare (Schutz der Anmeldung) ein; Anbieter mit Sitz in den USA auf Grundlage des EU-US Data Privacy Framework bzw. der EU-Standardvertragsklauseln. Nachrichten per WhatsApp unterliegen den Bedingungen von WhatsApp.</p>
+<h2>4. Wie lange?</h2>
+<p>Solange deine Flächen im Revier betreut werden. Vergangene Mähtage und Funde bleiben für die Statistik erhalten. Auf deinen Wunsch werden deine Daten gelöscht, soweit keine gesetzliche Pflicht entgegensteht.</p>
+<h2>5. Deine Rechte</h2>
+<p>Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit beim Revierinhaber; Beschwerde bei der Datenschutzaufsicht (Bayern: BayLDA, Ansbach; Baden-Württemberg: LfDI, Stuttgart). Das Einverständnis ist freiwillig und kann jederzeit für die Zukunft widerrufen werden.</p>
+<h2>6. Hinweis zur Absuche</h2>
+<p>Die Absuche ist eine freiwillige Hilfe und findet nicht sicher jedes Tier. Die Verantwortung des Bewirtschafters für den Tierschutz bei der Mahd bleibt bestehen.</p>
+
+<h2>Ich bin einverstanden, dass</h2>
+<div class="haken"><i></i><div>meine oben genannten Daten für die Kitzrettung in HegePilot gespeichert und verwendet werden,</div></div>
+<div class="haken"><i></i><div>mir Nachrichten zur Kitzsuche per WhatsApp an meine Handynummer geschickt werden.</div></div>
+
+<div class="unter"><div>Ort, Datum, Landwirt</div><div>Ort, Datum, Revierinhaber</div></div>
+<nav><a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></nav>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  for (const id of ['revier', 'inhaber']) document.getElementById(id).value = q.get(id) || '';
+</script>
+</body>
+</html>
