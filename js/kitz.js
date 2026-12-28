@@ -8,7 +8,7 @@ import * as push from './push.js';
 import { erzeugeTeams, symbol, HIN } from './teams.js';
 import { erzeugeWarteschlange } from './offline.js';
 import { frage, hinweis } from './dialog.js';
-import { tropfen, tropfenIcon, ROT, GRUEN } from './zeichen.js';
+import { tropfen, tropfenIcon, ROT, GRUEN, siegel, siegelIcon, siegelZoom, STROH } from './zeichen.js';
 
 const GELB = '#f4c430';
 // Symbol: Kasten mit Pfeil nach oben (teilen)
@@ -83,22 +83,6 @@ export function erzeugeKitz(c) {
   // Abgesucht und Kitzfund zurücknehmen: Planer/Admin oder das Team, dem die Fläche gehört
   const darfZurueck = (f, plan) => darfTeams(f) || (meinTeam(f) !== null && meinTeam(f) === plan.team_id);
   const kitzeAuf = f => { const p = K.plan.get(f.id); return (p && K.kitze.get(p.id)) || 0; };
-
-  // Schraffur in Teamfarbe: ein unsichtbares SVG hält die Muster, die Karte verweist darauf
-  // Gemäht: zusätzlich dunkle Striche quer dazu (gekreuzt), das fällt auch in der Sonne auf
-  function schraffur(farbe, gekreuzt = false) {
-    const id = (gekreuzt ? 'kreuz-' : 'schraff-') + farbe.replace(/[^a-z0-9]/gi, '');
-    if (!document.getElementById(id)) {
-      const ns = 'http://www.w3.org/2000/svg';
-      const neu = (tag, werte) => { const e = document.createElementNS(ns, tag); for (const [a, v] of Object.entries(werte)) e.setAttribute(a, v); return e; };
-      const svg = neu('svg', { width: 0, height: 0, style: 'position:absolute', 'aria-hidden': 'true' });
-      const muster = neu('pattern', { id, patternUnits: 'userSpaceOnUse', width: 9, height: 9, patternTransform: 'rotate(45)' });
-      muster.append(neu('rect', { width: 9, height: 9, fill: farbe }), neu('rect', { width: 4, height: 9, fill: '#fff' }));
-      if (gekreuzt) muster.append(neu('rect', { width: 9, height: 2.5, fill: '#14201a' }));
-      svg.append(muster); document.body.append(svg);
-    }
-    return `url(#${id})`;
-  }
 
   /* ---------- Daten ---------- */
   async function laden() {
@@ -250,8 +234,9 @@ export function erzeugeKitz(c) {
     const p = K.plan.get(f.id), team = p && S.teams.find(t => t.id === p.team_id);
     const farbe = team ? team.farbe : p ? GELB : '#fff';
     const gewaehlt = K.sel === f.id;
-    const stil = { color: gewaehlt ? '#14201a' : p ? farbe : '#fff', weight: gewaehlt ? 4 : 1.5, fillColor: farbe, fillOpacity: p ? 0.75 : 0.3 };
-    if (p && p.abgesucht_am) Object.assign(stil, { fillColor: schraffur(farbe), fillOpacity: 0.95, weight: gewaehlt ? 4 : 2.5 });
+    const stil = { color: gewaehlt ? '#14201a' : p ? farbe : '#fff', weight: gewaehlt ? 4 : 1.5, fillColor: farbe, fillOpacity: team ? 0.35 : p ? 0.55 : 0.3 };
+    if (team) stil.weight = gewaehlt ? 4 : 2.5;
+    if (p && p.abgesucht_am) Object.assign(stil, { fillOpacity: 0.8, color: gewaehlt ? '#14201a' : '#fff', weight: gewaehlt ? 4 : 2.5 });
     if (!imBogen(f) && !istPlaner()) stil.fillOpacity *= 0.5;   // fremder Bogen blass
     else if (!imBogen(f)) stil.fillOpacity *= 0.65;
     if (f.gesperrt) Object.assign(stil, { color: '#c92a2a', weight: gewaehlt ? 4 : 2.5, fillColor: '#fff', fillOpacity: 0.12 });
@@ -259,7 +244,7 @@ export function erzeugeKitz(c) {
       Object.assign(stil, { color: gewaehlt ? '#14201a' : MARKE, weight: 5 });
       if (!p && !f.gesperrt) Object.assign(stil, { fillColor: MARKE, fillOpacity: 0.45 });
     }
-    if (p && p.gemaeht_am) Object.assign(stil, { fillColor: schraffur(farbe, true), fillOpacity: 0.95, color: gewaehlt ? '#14201a' : farbe, weight: gewaehlt ? 4 : 2.5 });
+    if (p && p.gemaeht_am) Object.assign(stil, { fillColor: STROH, fillOpacity: 0.82, color: gewaehlt ? '#14201a' : farbe, weight: gewaehlt ? 4 : 3.5 });
     if (p && p.wartet) Object.assign(stil, { color: '#14201a', weight: 3, dashArray: '4 5' });
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => {
@@ -286,6 +271,11 @@ export function erzeugeKitz(c) {
     if (chance) {
       const icon = L.divIcon({ className: 'blitz', iconSize: [80, 44], iconAnchor: [40, 22], html: `<span>⚡${chance.prozent}\u00a0%</span>` });
       L.marker(flaeche.getBounds().getCenter(), { icon, title: 'Kitzfund wahrscheinlich' }).on('click', () => hinweis(chance.text)).addTo(ebene);
+    }
+    // Siegel: gemäht oder abgesucht; beim Kitzfund steht an der Stelle das K
+    if (p && (p.gemaeht_am || p.abgesucht_am) && !kitzeAuf(f) && !f.gesperrt) {
+      siegelZoom(c.karte());
+      L.marker(flaeche.getBounds().getCenter(), { icon: siegelIcon(L, p.gemaeht_am ? 'gemaeht' : 'abgesucht', farbe), interactive: false, keyboard: false }).addTo(ebene);
     }
     if (kitzeAuf(f)) {
       const icon = tropfenIcon(L, 'K', ROT);
@@ -317,9 +307,10 @@ export function erzeugeKitz(c) {
   function legende(l) {
     const zeichen = (art, farbe) => { const i = el('i', { class: 'tlegende' }); i.innerHTML = tropfen(art, farbe, 16); return i; };
     const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
+    const stempel = (art, farbe) => { const i = el('i', { class: 'tlegende' }); i.innerHTML = siegel(art, farbe, 18); return i; };
     l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, 'Mahd geplant, noch kein Team'),
-      punkt('repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'schraffiert = abgesucht, mähbar'),
-      punkt('repeating-linear-gradient(-45deg,#14201a 0 1.5px,transparent 1.5px 5px),repeating-linear-gradient(45deg,#1f4fa3 0 3px,#fff 3px 6px)', 'gekreuzt = gemäht'),
+      el('span', {}, stempel('abgesucht', '#1f4fa3'), 'Haken = abgesucht, mähbar'),
+      el('span', {}, stempel('gemaeht', '#1f4fa3'), 'Doppelhaken, strohfarben = gemäht'),
       el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'roter Rand = gesperrt, wird nicht gemäht'),
       el('span', {}, el('b', { class: 'blitzzeichen' }, '⚡'), 'Kitzfund wahrscheinlich (über 30 %)'), el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen')));
   }

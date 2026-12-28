@@ -42,3 +42,22 @@ export function kapselIcon(L, art, farbe, zeit) {
       + `<span class="kapselpunkt" style="background:${farbe}"></span>`,
   });
 }
+
+// Siegel in der Flächenmitte: Haken = abgesucht (weißer Kreis), Doppelhaken = gemäht (Kreis in Teamfarbe).
+// Helle Teamfarben werden für den Kontrast etwas abgedunkelt.
+export const STROH = '#efe6c8';
+const satt = farbe => `color-mix(in srgb,${farbe} 78%,#000)`;
+export function siegel(art, farbe, groesse = 26) {
+  const doppelt = art === 'gemaeht';
+  return `<svg viewBox="0 0 28 28" width="${groesse}" height="${groesse}" aria-hidden="true">`
+    + `<circle cx="14" cy="14" r="12.5" style="fill:${doppelt ? satt(farbe) : '#fff'};stroke:${doppelt ? '#fff' : satt(farbe)};stroke-width:2"/>`
+    + `<path d="${doppelt ? 'M6.5 14.5l3.5 3.8 6.5-7.8M14.5 17l1.3 1.3 6.2-7.8' : 'M8.5 14.5l4 4 7-8.5'}" style="fill:none;stroke:${doppelt ? '#fff' : satt(farbe)};stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round"/></svg>`;
+}
+export const siegelIcon = (L, art, farbe) => L.divIcon({ className: 'siegel', iconSize: [26, 26], iconAnchor: [13, 13], html: siegel(art, farbe) });
+// Weit herausgezoomt würden die Siegel die Flächen verdecken
+export function siegelZoom(karte) {
+  if (karte.siegelZoom) return;
+  karte.siegelZoom = () => karte.getContainer().classList.toggle('ohne-siegel', karte.getZoom() < 15);
+  karte.on('zoomend', karte.siegelZoom);
+  karte.whenReady(karte.siegelZoom);
+}

@@ -8,7 +8,7 @@ import { frage } from './dialog.js';
 import './darstellung.js';
 import { willkommen } from './installieren.js';
 import { ortLink } from './kitz.js';
-import { tropfen, tropfenIcon, ROT, GRUEN } from './zeichen.js';
+import { tropfen, tropfenIcon, ROT, GRUEN, siegel, siegelIcon, siegelZoom, STROH } from './zeichen.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {
@@ -40,22 +40,7 @@ function stand(f) {
   return { art: 'warten', text: 'Noch nicht abgesucht – bitte noch nicht mähen' };
 }
 const GELB = '#f4c430', GRUENFELD = '#2f9e44';
-const FARBE = { frei: '#ffffff', warten: GELB, 'mähbar': GRUENFELD, kitz: '#d62828', gesperrt: '#c92a2a', gemaeht: GRUENFELD };
-
-// Schraffur wie bei den Kitzsuchern: eine Richtung = abgesucht, gekreuzt = gemäht
-function schraffur(farbe, gekreuzt = false) {
-  const id = (gekreuzt ? 'kreuz-' : 'schraff-') + farbe.replace(/[^a-z0-9]/gi, '');
-  if (!document.getElementById(id)) {
-    const ns = 'http://www.w3.org/2000/svg';
-    const neu = (tag, werte) => { const e = document.createElementNS(ns, tag); for (const [a, v] of Object.entries(werte)) e.setAttribute(a, v); return e; };
-    const svg = neu('svg', { width: 0, height: 0, style: 'position:absolute', 'aria-hidden': 'true' });
-    const muster = neu('pattern', { id, patternUnits: 'userSpaceOnUse', width: 9, height: 9, patternTransform: 'rotate(45)' });
-    muster.append(neu('rect', { width: 9, height: 9, fill: farbe }), neu('rect', { width: 4, height: 9, fill: '#fff' }));
-    if (gekreuzt) muster.append(neu('rect', { width: 9, height: 2.5, fill: '#14201a' }));
-    svg.append(muster); document.body.append(svg);
-  }
-  return `url(#${id})`;
-}
+const FARBE = { frei: '#ffffff', warten: GELB, 'mähbar': GRUENFELD, kitz: '#d62828', gesperrt: '#c92a2a', gemaeht: STROH };
 
 async function laden() {
   const [felder, plan] = await Promise.all([
@@ -130,12 +115,16 @@ function zeichneKarte() {
     const stil = { color: gewaehlt ? '#14201a' : art === 'frei' ? '#fff' : FARBE[art], weight: gewaehlt ? 4 : 2.5, fillColor: FARBE[art], fillOpacity: 0.75 };
     if (art === 'frei') stil.fillOpacity = 0.3;
     if (art === 'gesperrt') Object.assign(stil, { fillColor: '#fff', fillOpacity: 0.12 });
-    if (art === 'mähbar' || art === 'kitz') Object.assign(stil, { fillColor: schraffur(FARBE[art]), fillOpacity: 0.95 });
-    if (art === 'gemaeht') Object.assign(stil, { fillColor: schraffur(FARBE[art], true), fillOpacity: 0.95 });
+    if (art === 'mähbar' || art === 'kitz') Object.assign(stil, { color: gewaehlt ? '#14201a' : '#fff', fillOpacity: 0.8 });
+    if (art === 'gemaeht') Object.assign(stil, { color: gewaehlt ? '#14201a' : GRUENFELD, weight: gewaehlt ? 4 : 3.5, fillOpacity: 0.82 });
     const flaeche = L.geoJSON(f.geometrie, { style: stil });
     flaeche.on('click', ev => { L.DomEvent.stopPropagation(ev); waehle(f, flaeche.getBounds().getCenter()); });
     flaeche.addTo(ebene);
     const p = eintrag(f);
+    if ((art === 'mähbar' || art === 'gemaeht') && !(p && p.kitze)) {
+      siegelZoom(karte);
+      L.marker(flaeche.getBounds().getCenter(), { icon: siegelIcon(L, art === 'gemaeht' ? 'gemaeht' : 'abgesucht', GRUENFELD), interactive: false, keyboard: false }).addTo(ebene);
+    }
     if (p && p.kitze) {
       L.marker(flaeche.getBounds().getCenter(), { icon: tropfenIcon(L, 'K', ROT), interactive: false, keyboard: false }).addTo(ebene);
       for (const o of p.boxen) {
@@ -190,11 +179,11 @@ function zeichneBlatt() {
 function zeichneLegende() {
   const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
   const zeichen = (art, farbe, text) => { const i = el('i', { class: 'tlegende' }); i.innerHTML = tropfen(art, farbe, 16); return el('span', {}, i, text); };
-  const streifen = `repeating-linear-gradient(45deg,${GRUENFELD} 0 3px,#fff 3px 6px)`;
+  const stempel = (art, text) => { const i = el('i', { class: 'tlegende' }); i.innerHTML = siegel(art, GRUENFELD, 18); return el('span', {}, i, text); };
   $('#legende .legendeinhalt').replaceChildren(el('div', { class: 'gruppe' },
     punkt('#fff', 'nicht gemeldet'), punkt(GELB, 'zum Mähen gemeldet, noch nicht abgesucht'),
-    punkt(streifen, 'schraffiert = abgesucht, mähbar'),
-    punkt(`repeating-linear-gradient(-45deg,#14201a 0 1.5px,transparent 1.5px 5px),${streifen}`, 'gekreuzt = gemäht'),
+    stempel('abgesucht', 'Haken = abgesucht, mähbar'),
+    stempel('gemaeht', 'Doppelhaken, strohfarben = gemäht'),
     el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'roter Rand = gesperrt, wird nicht gemäht'),
     zeichen('K', ROT, 'Kitz gefunden, zuerst mähen'), zeichen('kitz', ROT, 'Kitzbox'), zeichen('kitz', GRUEN, 'freigelassen')));
 }

@@ -985,3 +985,5 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 .mitglied .mkopf>.pfeil{flex:none;width:34px;height:46px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;display:grid;place-items:center;color:var(--muted)}
 .mitglied .mkopf>.pfeil::before{content:"";width:11px;height:11px;border:solid currentColor;border-width:0 2.5px 2.5px 0;border-radius:1px;transform:translateY(-3px) rotate(45deg)}
 .mitglied .mkopf>.pfeil.auf::before{transform:translateY(3px) rotate(-135deg)}
+.leaflet-marker-icon.siegel{background:none;border:0;filter:drop-shadow(0 1px 2px #0007)}
+.ohne-siegel .leaflet-marker-icon.siegel{display:none}
