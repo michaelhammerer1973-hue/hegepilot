@@ -559,6 +559,18 @@ async function datumGeaendert(neu) {
 }
 $('#datum').addEventListener('change', ev => datumGeaendert(ev.target.value));
 
+// Neuer Tag bei offener App: wer auf „heute“ stand, springt mit; ein selbst gewähltes Datum bleibt
+let gemerkterTag = heute();
+function tagPruefen() {
+  const neu = heute();
+  if (neu === gemerkterTag || document.hidden) return;
+  const stand = S.datum === gemerkterTag;
+  gemerkterTag = neu;
+  if (stand && !$('#app').hidden && api.eingeloggt()) datumGeaendert(neu).catch(e => zeigeHinweis(e.message));
+}
+setInterval(tagPruefen, 60000);
+document.addEventListener('visibilitychange', tagPruefen);
+
 // Ausgegraute Punkte führen zur Erklärung statt zur Ansicht
 $('.navmenu').addEventListener('click', ev => {
   if (!ev.target.closest('.gesperrt')) return;
