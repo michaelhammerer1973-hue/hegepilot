@@ -67,9 +67,18 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
           zeichne();
         }, 'klein'), weg));
       }
+      else {
+        const weg = knopf('Löschen', async () => {
+          if (!await frage(`${g.vorname} ${g.nachname} aus der Gästeliste löschen? Name und Handynummer werden entfernt. Ein gemeldeter Abschuss behält den Namen.`, 'Löschen')) return;
+          try { await api.aufrufen('gast_loeschen', { p_id: g.id }); } catch (e) { await hinweis(e.message); }
+          zeichne();
+        }, 'klein loeschen');
+        weg.title = 'Gast löschen'; weg.setAttribute('aria-label', 'Gast löschen');
+        z.append(el('div', { class: 'acts' }, weg));
+      }
       return z;
     };
-    const meine = gaeste.filter(g => boegen.some(b => b.id === g.bogen_id));
+    const meine = gaeste.filter(g => !g.geloescht_am && boegen.some(b => b.id === g.bogen_id));
     const laufend = meine.filter(g => !g.beendet_am && g.bis >= heute()), alte = meine.filter(g => !laufend.includes(g));
     teile.push(...laufend.map(zeile));
     if (alte.length) {
