@@ -647,7 +647,8 @@ export function erzeugeJagd(c) {
     if (!darfStrecke() && J.reiter === 'strecke') J.reiter = 'karte';
     return { reiter: J.reiter, strecke: darfStrecke(), offen: offeneAntraege().length };
   }
-  function waehle(k) { J.reiter = k; J.meldung = ''; geklappt.clear(); }
+  function waehle(k) { J.reiter = k; J.meldung = ''; geklappt.clear();
+    for (const d of document.querySelectorAll('#jagdbereich [data-reiter=meine] details')) d.open = false; }
   function reiter() {
     c.menue(menueStand());
     document.body.dataset.jr = J.reiter;
