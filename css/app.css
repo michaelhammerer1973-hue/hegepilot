@@ -1036,3 +1036,22 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 .betreiber details.aufgaben > summary, .betreiber details.aufgabe > summary { cursor: pointer; min-height: 44px; }
 .betreiber details.aufgaben > summary { line-height: 44px; }
 .betreiber details.aufgabe textarea, .betreiber details.aufgaben textarea { width: 100%; font: inherit; }
+
+/* Strecke und Änderungsanträge: ruhige Überschriften, jeder Block in seinem Kasten */
+#jplaner .klapp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 12px;margin:0 0 12px}
+#jplaner .klapp[open]{padding-bottom:12px}
+#jplaner .klapp>summary h2{font-size:16px;line-height:1.3}
+#jplaner .klapp .msg{background:var(--bg)}
+#jplaner table{max-width:100%}
+/* Gewählter Fundort beim Melden von Fallwild */
+.fundpunkt i{display:block;width:24px;height:24px;box-sizing:border-box;border-radius:50%;background:#f4c430;border:4px solid #14201a;box-shadow:0 0 0 2px #fff}
+/* Einrichtungsassistent: Handgriffe als Liste */
+#assistent .apunkte{margin:0;padding-left:20px;display:grid;gap:4px;font-size:15px;line-height:1.35}
+#assistent .atipp{font-size:13px;color:var(--muted)}
+#jplaner .klapp{padding-inline:8px}
+#jplaner table.kurz{width:100%}
+#jplaner table.kurz td,#jplaner table.kurz th{padding-inline:1px;font-size:14px}
+#jplaner table.kurz td.tasten{width:1%;white-space:nowrap}
+#jplaner table.kurz td.tasten .btn{width:42px;min-width:42px;padding:0;margin-left:2px}
+/* Beim Melden verdeckt der Einrichtungs-Knopf sonst das Formular */
+body:has(#jform) #assistent.klein{display:none}

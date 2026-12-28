@@ -5,7 +5,7 @@ const BEREICHE = [
   ['start', 'Erste Schritte: Revier einrichten', [
     ['Vorab', 'Hast du dein Revier selbst angelegt, führt dich die Karte „Einrichtung 1/4“ durch die ersten Schritte. Sonst oben rechts im Benutzermenü „Revieradmin“ einschalten.'],
     ['1. Revier', '„Revier verwalten“ → „Revier“: die Grenze einzeichnen. Wer Jagd und Kasse trennt, teilt es in Revierbögen auf; alle Bögen zusammen sind das Gesamtrevier. Flächen, Jagdeinrichtungen und Abschüsse gehen nach ihrer Lage in den Bogen, sobald die Grenzen gezeichnet sind; Mitglieder dem neuen Bogen unter „Mitglieder“ zuteilen. Bogengrenzen dürfen sich nicht überlappen. Wer in mehreren Bögen ist, sieht sie alle gleichzeitig.'],
-    ['2. Grenzen', 'Beim Bogen „Grenze zeichnen“ (Ecken auf der Karte antippen) oder eine KML-Datei aus dem BayernAtlas laden.'],
+    ['2. Grenzen', 'Beim Bogen „Gemarkung“ antippen: amtliche Grenze als Vorschlag wählen, „Übernehmen“, Ecken anpassen. Oder selbst einzeichnen bzw. eine KML-Datei laden. Gespeichert wird erst am Ende.'],
     ['3. Suchteams', 'Ebenfalls unter „Revier“: den Stift antippen und die Drohnenteams mit Farbe anlegen.'],
     ['4. Ansitz und Sonstiges', 'Menü „Jagd“ → ＋ auf der Karte: Art wählen, Standort antippen, Namen vergeben. Eigene Arten unter „Arten verwalten“.'],
     ['5. Flächen', 'Kitzsuche → unteres Fenster → Reiter „Flächen“: in Bayern die iBALIS-Datei je Landwirt importieren oder Fläche einzeichnen.'],

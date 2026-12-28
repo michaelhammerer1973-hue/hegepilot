@@ -205,6 +205,12 @@ export function erzeugeJagd(c) {
     const karte = c.karte();
     if (!J.ebene) J.ebene = L.layerGroup();
     J.ebene.clearLayers(); J.ebene.addTo(karte);
+    // Gewählter Fundort, solange das Formular offen ist: so sieht man, dass der Tipp angekommen ist
+    const fw = J.formular?.werte;
+    if (fw && fw.fallwild != null && fw.lat != null) {
+      L.marker([fw.lat, fw.lng], { interactive: false, keyboard: false, zIndexOffset: 1000,
+        icon: L.divIcon({ className: 'fundpunkt', iconSize: [24, 24], iconAnchor: [12, 12], html: '<i></i>' }) }).addTo(J.ebene);
+    }
     const liste = aufKarte(), benutzt = new Set();
     const pt = e => karte.latLngToLayerPoint([e.lat, e.lng]);
     for (const e of liste) {
@@ -406,6 +412,11 @@ export function erzeugeJagd(c) {
     w.lat = lat; w.lng = lng;
     if (!w.einrichtung_id && bogen && meldeBoegen().includes(bogen.id)) w.bogen_id = bogen.id;
     J.formular.ortWahl = false; c.neuZeichnen();
+    // Handy: das Formular verdeckt die Karte, die Markierung soll darüber sichtbar bleiben
+    if (window.matchMedia('(max-width:880px)').matches) {
+      const k = c.karte(), pt = k.latLngToContainerPoint([lat, lng]), h = k.getSize().y;
+      if (pt.y > h * 0.3 || pt.y < 40) k.panBy([0, pt.y - h * 0.2]);
+    }
   }
   const bogenVon = w => bogenDerEinr(w.einrichtung_id) || (J.formular.abschuss && J.formular.abschuss.bogen_id) || w.bogen_id;
 
@@ -970,7 +981,7 @@ export function erzeugeJagd(c) {
       const a = J.abs.find(y => y.id === x.abschuss_id);
       const neu = x.loeschen ? 'Meldung streichen' :
         antragText(x);
-      return el('div', { class: 'msg' }, el('h3', {}, `Antrag von ${x.antragsteller_name}`),
+      return el('div', { class: 'msg' }, el('b', {}, `Antrag von ${x.antragsteller_name}`),
         el('p', { class: 'leer' }, 'Bisher: ' + (a ? antragText(a) : '–')),
         el('p', {}, 'Vorschlag: ' + neu), x.bemerkung ? el('p', { class: 'leer' }, 'Bemerkung: ' + x.bemerkung) : '',
         el('div', { class: 'zeile' },

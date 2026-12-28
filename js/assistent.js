@@ -21,19 +21,28 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
 
   const bw = () => revier()?.bundesland === 'BW';
 
+  // Jeder Schritt: nummerierte Handgriffe und ein Tipp zum gefahrlosen Ausprobieren
   const SCHRITTE = [
     { titel: 'Revier abstecken', fertig: gezeichnet,
-      text: 'Übernimm deine Gemarkung als Vorschlag, zeichne die Grenze selbst oder lade eine KML-Datei. Aufteilen in Revierbögen kannst du, musst du aber nicht.',
-      tun: () => [knopf('Grenze zeichnen oder laden', () => { klein = true; zeichne(); verwaltung.oeffnen('boegen'); }, 'pri')] },
+      punkte: ['„Gemarkung übernehmen“ antippen und den Hinweis bestätigen', 'Auf der Karte deine Gemarkung antippen, Nachbarn dazunehmen', '„Übernehmen“, Ecken anpassen (+ setzt eine neue)', '„Weiter“ und speichern'],
+      tipp: 'Ausprobieren kostet nichts: Erst „Speichern“ übernimmt die Grenze, ✕ bricht ab.',
+      tun: () => [knopf('Gemarkung übernehmen', () => { klein = true; zeichne(); verwaltung.gemarkung(); }, 'pri'),
+        knopf('Selbst zeichnen oder KML', () => { klein = true; zeichne(); verwaltung.oeffnen('boegen'); })] },
     { titel: 'Jagdeinrichtungen', fertig: () => false,
-      text: 'Setze Hochsitze, Kanzeln, Leitern, Fütterungen und Kirrungen: Art antippen, auf die Karte tippen, Namen eingeben.',
+      punkte: ['Art antippen (Hochsitz, Kanzel, Leiter, Fütterung …)', 'Auf die Stelle in der Karte tippen', 'Namen eingeben'],
+      tipp: 'Verschieben oder löschen geht später über ✎ auf der Karte.',
       tun: () => [knopf('Auf der Karte setzen', async () => { klein = true; await wechsleAnsicht('jagd'); jagd.anlegen(); zeichne(); }, 'pri')] },
     { titel: 'Flächen', fertig: () => S.feldstuecke.length > 0,
       // Der Flächen-Import richtet sich nach dem Bundesland des Reviers (iBALIS gibt es nur in Bayern)
-      get text() { return `Wiesen für die Kitzsuche: ${bw() ? 'die Flächen selbst einzeichnen. Den Import aus FIONA (Baden-Württemberg) gibt es noch nicht' : 'den iBALIS-Export eines Landwirts importieren oder die Flächen selbst einzeichnen'}. Der Knopf öffnet unten den Bereich „Flächen“; dort findest du das auch später.`; },
+      get punkte() {
+        return bw() ? ['Unten den Bereich „Flächen“ öffnen', 'Jede Wiese einzeichnen und dem Landwirt zuordnen']
+          : ['Unten den Bereich „Flächen“ öffnen', 'iBALIS-Datei eines Landwirts importieren', 'oder einzelne Wiesen selbst einzeichnen'];
+      },
+      get tipp() { return bw() ? 'Den Import aus FIONA gibt es noch nicht.' : 'Ein erneuter Import aktualisiert die Flächen, nichts wird doppelt.'; },
       tun: () => [knopf(bw() ? 'Flächen einzeichnen' : 'Importieren oder einzeichnen', async () => { klein = true; await wechsleAnsicht('kitz'); kitz.oeffne('flaechen'); neuZeichnen(); zeichne(); }, 'pri')] },
     { titel: 'Mitglieder einladen', fertig: () => false,
-      text: 'Lade Jäger, Planer und Kitz-Helfer mit ihrer Rolle ein. Jeder bekommt einen Link per WhatsApp.',
+      punkte: ['Name und Rolle wählen (Jäger, Planer, Kitz-Helfer)', 'Link per WhatsApp schicken'],
+      tipp: 'Offene Einladungen kannst du jederzeit zurückziehen.',
       tun: () => [knopf('Einladen', () => { klein = true; zeichne(); verwaltung.oeffnen('einladen'); }, 'pri')] },
   ];
 
@@ -89,7 +98,8 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
     zu.setAttribute('aria-label', 'Einrichtung zuklappen'); zu.title = 'Zuklappen';
     knoten.replaceChildren(
       el('div', { class: 'akopf' }, el('b', {}, `${nr}/4 ${s.titel}${s.fertig() ? ' ✓' : ''}`), zu),
-      el('p', {}, s.text),
+      el('ol', { class: 'apunkte' }, ...s.punkte.map(t => el('li', {}, t))),
+      el('p', { class: 'atipp' }, s.tipp),
       el('div', { class: 'acts' }, ...s.tun()),
       el('div', { class: 'acts' }, ...(nr > 1 ? [knopf('‹ Zurück', () => gehe(r, nr - 1))] : []),
         knopf(nr < 4 ? 'Weiter ›' : 'Fertig', () => (nr === 1 && !gezeichnet()

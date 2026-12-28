@@ -547,13 +547,13 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const ja = await frage('Die Gemarkungsgrenze ist nur eine Orientierungshilfe, um dein Revier einfacher anzulegen. Für Grenzen und Größe bist du als Revierinhaber selbst verantwortlich.', 'Verstanden');
     if (!ja) return;
     try { await api.aufrufen('zustimmen', { p_dokument: 'grenze', p_version: '2026-12-28', p_revier: S.revierId }); }
-    catch (e) { V.meldung = 'Die Bestätigung ließ sich nicht speichern: ' + e.message; return zeichne(); }
+    catch (e) { return hinweis('Die Bestätigung ließ sich nicht speichern: ' + e.message); }
     const land = (S.reviere.find(r => r.id === S.revierId) || {}).bundesland || 'BY';
     zeichneGrenze(b, land);
   }
 
   function zeichneGrenze(b, amtlich) {
-    dialog.close(); karteZeigen();
+    dialog?.close(); karteZeigen();
     zeichner.starte({
       amtlich,
       titel: S.boegen.length === 1 ? 'Reviergrenze' : `Grenze ${b.name}`,
@@ -946,5 +946,18 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     zeichne();
   }
 
-  return { oeffnen };
+  // Aus dem Einrichtungsassistenten: ohne Umweg zur Gemarkung; bei mehreren Bögen erst den Bogen wählen
+  async function gemarkung() {
+    if (!admin()) return hinweis('Bitte zuerst oben rechts im Benutzermenü „Revieradmin“ einschalten.');
+    if (S.boegen.length > 1) return oeffnen('boegen');
+    try {
+      if (!S.boegen.length) {
+        await api.einfuegen('boegen', { revier_id: S.revierId, name: 'Gesamtrevier', farbe: '#e03131' });
+        await neuLaden(false);
+      }
+    } catch (e) { return hinweis(e.message); }
+    return ausGemarkung(S.boegen[0]);
+  }
+
+  return { oeffnen, gemarkung };
 }
