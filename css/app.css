@@ -999,3 +999,15 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 #panel .zeile.anzahl{justify-content:center}
 .infozeile{display:flex;align-items:center;gap:8px}.infozeile h3{margin:0}
 .blitz span{transform:scale(var(--siegel,1))}
+/* Flächenfenster: Knöpfe oben, Angaben unten */
+#panel .kopfleiste{display:flex;align-items:center;gap:8px}
+#panel .kopfleiste>.zux{margin-left:auto}
+#panel .kopfleiste>.btn.pri{flex:1;min-height:54px}
+#panel .bewirtschafter{margin:4px 0 0;text-align:center;font-weight:700}
+#panel .flaecheinfo{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;text-align:center}
+#panel .flaecheinfo h3,#panel .flaecheinfo p{margin:0}
+/* Kitzbox: erst die Knöpfe, darunter Name und Uhrzeit */
+#panel .acts.ortzeile{justify-content:center}
+#panel .ortzeile>span{order:2;text-align:center}
+.ortpopup .acts{order:-1}
+.ortpopup:has(>.acts){padding-top:20px}

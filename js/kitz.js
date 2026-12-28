@@ -291,7 +291,7 @@ export function erzeugeKitz(c) {
       K.marker.set(o.id, L.marker([o.lat, o.lng], { icon, title: titel }))
       K.marker.get(o.id)
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, titel), el('span', {}, `${o.name}, ${uhr(o.erstellt_am)} Uhr`), el('div', { class: 'acts' }, ...ortLinks(f, o))),
-          { minWidth: 190, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, unten] })
+          { minWidth: 190, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [70, unten] })
         // Das untere Fenster einklappen, damit es das Kitzbox-Fenster nicht verdeckt (ohne neu zu zeichnen)
         .on('popupopen', () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); })
         .addTo(ebene);
@@ -520,11 +520,10 @@ export function erzeugeKitz(c) {
     const stand = f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant'
       : gemaeht ? `Gemäht ${uhr(gemaeht)} Uhr${orteAuf(f).some(o => !o.freigelassen_am) ? ' – Kitze freilassen' : ''}`
       : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? `${team.name} sucht` : mehrere ? 'Geplant, noch kein Team' : 'Geplant';
-    p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
-      el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha`), el('p', { class: 'status' }, stand)), zu));
-    if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
-
-    const zurueck = (text, fn) => p.append(knopf(`‹ ${text}`, fn, 'zurueck'));
+    // Oben das Handeln (Schritt zurück bzw. erster Schritt neben dem ✕), die Angaben zur Fläche ganz unten
+    const oben = el('div', { class: 'kopfleiste' }, zu);
+    p.append(oben);
+    const zurueck = (text, fn) => oben.prepend(knopf(`‹ ${text}`, fn, 'zurueck'));
     const haupt = (...knoepfe) => p.append(el('div', { class: 'acts schritt' }, ...knoepfe));
     const mt = meinTeam(f);
     const uebernimmt = klasse => knopf(`${c.teamName(mt)} übernimmt`, () => markieren(f, plan, 'uebernehmen', mt, 'übernehmen'), klasse);
@@ -532,7 +531,7 @@ export function erzeugeKitz(c) {
 
     if (f.gesperrt) { /* gesperrte Flächen haben keine Schritte */ }
     else if (!plan) {
-      if (darfPlanen()) haupt(knopf('Für diesen Tag einplanen', () => aktion(() => einplanen(f)), 'pri'));
+      if (darfPlanen()) oben.prepend(knopf('Für diesen Tag einplanen', () => aktion(() => einplanen(f)), 'pri'));
     } else if (gemaeht) {
       if (imBogen(f)) {
         if (S.datum <= c.heute()) zurueck('„Gemäht“ zurücknehmen', () => markieren(f, plan, 'gemaeht', false, '„gemäht“ zurücknehmen'));
@@ -544,7 +543,7 @@ export function erzeugeKitz(c) {
           if (kitze) zurueck('Kitzfund zurücknehmen', () => markieren(f, plan, 'kitz', 0, 'Kitzfund zurücknehmen'));
           else zurueck('Absuche zurücknehmen', () => markieren(f, plan, 'abgesucht', false, 'Absuche zurücknehmen'));
         }
-        if (kitze) { anzahl(p, f, plan, kitze); ortKasten(p, f, plan); }
+        if (kitze) { ortKasten(p, f, plan); anzahl(p, f, plan, kitze); }
         maeh(p, f, plan);
       }
     } else if (!team && mehrere && (darfTeams(f) || mt)) {
@@ -567,11 +566,30 @@ export function erzeugeKitz(c) {
       }
     }
 
-    // Nebensachen unten, zum Hochschieben
+    // „Alle …“ braucht es nur beim Einplanen, nicht mehr ab Absuche oder Kitzfund
+    const beimPlanen = !plan || !(plan.abgesucht_am || kitze || gemaeht);
+    const mitAlle = beimPlanen && darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1;
+    if (mitAlle) {
+      if (!plan) p.append(el('p', { class: 'bewirtschafter' }, landwirt.name));
+      p.append(alleKnoepfe(f.landwirt_id));
+    }
     const wer = plan && K.wer.get(plan.id);
-    if (wer) p.append(el('p', { class: 'kurzinfo nebenbei' }, eingeplantText(wer, S.datum) + (plan.vom_landwirt ? ' · vom Landwirt gemeldet' : '')));
-    else if (plan && plan.vom_landwirt) p.append(el('p', { class: 'kurzinfo nebenbei' }, 'Vom Landwirt gemeldet'));
-    if (darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1) p.append(alleKnoepfe(f.landwirt_id));
+    const info = el('div', { class: 'flaecheinfo' }, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
+      el('p', { class: 'kurzinfo' }, mitAlle && !plan ? `${zahl(f.ha)} ha` : `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha`), el('p', { class: 'status' }, stand));
+    if (wer) info.append(el('p', { class: 'kurzinfo' }, eingeplantText(wer, S.datum) + (plan.vom_landwirt ? ' · vom Landwirt gemeldet' : '')));
+    else if (plan && plan.vom_landwirt) info.append(el('p', { class: 'kurzinfo' }, 'Vom Landwirt gemeldet'));
+    if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
+    p.append(info);
+    queueMicrotask(() => verstecke(p, info));
+  }
+
+  // Handy: Angaben ohne Knöpfe liegen unter dem Rand und kommen erst beim Hochschieben
+  function verstecke(p, info) {
+    if (!info.isConnected || !window.matchMedia('(max-width:880px)').matches) return;
+    info.style.marginTop = getComputedStyle(p).paddingBottom;   // Platz der schwebenden Leiste
+    if (info.offsetTop) p.style.maxHeight = `min(62dvh, ${info.offsetTop}px)`;
+    // Eine neu gewählte Fläche beginnt wieder oben bei den Knöpfen
+    if (p.dataset.feld !== String(K.sel)) { p.dataset.feld = String(K.sel); p.scrollTop = 0; }
   }
 
   // Gemäht: tippt an, wer es weiß (Planer nach dem Anruf des Landwirts). Planer und Suchteam bekommen Bescheid.

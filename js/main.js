@@ -409,7 +409,7 @@ function zeichnePanel() {
   if (zeichner.aktiv()) { const z = $('#panel'); z.replaceChildren(); z.classList.remove('zu', 'setz', 'feld'); return zeichner.zeichnePanel(z); }
   if (S.ansicht === 'jagd' && S.reviere.length) return jagd.zeichnePanel();
   const p = $('#panel'), gescrollt = p.scrollTop;
-  p.replaceChildren(); p.classList.remove('zu', 'setz', 'feld');
+  p.replaceChildren(); p.classList.remove('zu', 'setz', 'feld'); p.style.maxHeight = '';
   queueMicrotask(() => { p.scrollTop = gescrollt; });
   const rollen = rollenText();
   if (!S.reviere.length) {
