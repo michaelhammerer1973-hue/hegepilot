@@ -187,8 +187,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       // Den Admin eines Bogens ändert nur der Admin Gesamt
       const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
       if (!gesperrt && meineBoegen().length) {
-        if (!auf) kopf.append(symbolKnopf('✎', 'Rechte ändern', () => verlassen(() => { V.offen = p.id; V.neu = false; zeichne(); }), 'stift'));
-        else {
+        if (auf) {
           const pilot = el('input', { type: 'checkbox' });
           pilot.checked = S.piloten.has(p.id);
           const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd }; }, [...p.boegen.keys()][0],
@@ -224,13 +223,14 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       }
       const jagdBoegen = meineBoegen().filter(b => (p.boegen.get(b.id) || {}).jagd).map(b => b.id);
       // Fremde Bogen-Admins ändert man nicht, ihre Nachweise sieht man trotzdem über den Stift
-      if (gesperrt && jagdBoegen.length && !auf) kopf.append(symbolKnopf('✎', 'Ansehen', () => verlassen(() => { V.offen = p.id; V.neu = false; zeichne(); }), 'stift'));
-      // Geöffnete Karte: ein Tipp auf den Namen schließt sie wieder
-      if (auf) {
-        const zu = () => verlassen(() => { V.offen = null; zeichne(); });
-        Object.assign(titel, { tabIndex: 0, title: 'Schließen', onclick: zu, onkeydown: ev => { if (ev.key === 'Enter') zu(); } });
-        titel.setAttribute('role', 'button');
-        titel.classList.add('zuklappen');
+      // Ein Tipp auf die Kopfzeile öffnet und schließt die Karte, der Pfeil zeigt das an
+      if ((!gesperrt && meineBoegen().length) || jagdBoegen.length) {
+        const um = () => verlassen(() => { V.offen = auf ? null : p.id; V.neu = false; zeichne(); });
+        const pfeil = el('button', { class: auf ? 'pfeil auf' : 'pfeil', type: 'button', title: auf ? 'Schließen' : 'Öffnen', 'aria-label': `${p.name} ${auf ? 'schließen' : 'öffnen'}` });
+        pfeil.setAttribute('aria-expanded', String(auf));
+        kopf.append(pfeil);
+        kopf.classList.add('klappbar');
+        kopf.addEventListener('click', ev => { const knopf = ev.target.closest('button'); if (!knopf || knopf === pfeil) um(); });
       }
       if (auf && jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
         auf => { V.schein = auf ? p.id : (V.schein === p.id ? null : V.schein); },
@@ -285,6 +285,18 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     });
   }
 
+  // Löschantrag nach DSGVO: Konto und Nachweise weg, Abschüsse und Buchungen bleiben
+  async function endgueltigLoeschen(a) {
+    if (!await frage(`${a.name} endgültig löschen? Anmeldung, Jagdschein und persönliche Angaben werden gelöscht und lassen sich nicht zurückholen. Abschüsse und Buchungen bleiben mit dem Namen erhalten.`, 'Löschen')) return;
+    let konto = true;
+    await aktion(async () => {
+      const erg = await api.aufrufen('mitglied_loeschen', { p_revier: S.revierId, p_benutzer: a.benutzer_id });
+      konto = erg.konto !== false;
+      for (const p of erg.pfade || []) await api.dateiEntfernen('scheine', p);
+    }, `${a.name} ist gelöscht.`);
+    if (!konto) await hinweis('Die Daten in diesem Revier sind gelöscht. Das Konto selbst bleibt, weil es noch anderweitig genutzt wird.');
+  }
+
   function archiv(ziel) {
     if (!V.archiv.length) return;
     const d = el('details', { class: 'mehr' }, el('summary', {}, `Archiv (${V.archiv.length})`));
@@ -295,7 +307,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       d.append(el('div', { class: 'msg' }, el('b', {}, a.name + (S.piloten.has(a.benutzer_id) ? ' (P)' : '')),
         el('div', {}, `${bogenName(a.bogen_id)}: ${rolleText({ kitz_rolle: a.kitz_rolle, jagd_rolle: a.jagd_rolle, team })}`),
         el('div', { class: 'leer' }, `Archiviert am ${new Date(a.archiviert_am).toLocaleDateString('de-DE')} von ${a.archiviert_von_name || 'unbekannt'}`),
-        el('div', { class: 'acts' }, knopf('Zurückholen', () => aktion(() => api.aufrufen('mitglied_zurueckholen', { p_revier: S.revierId, p_benutzer: a.benutzer_id, p_bogen: a.bogen_id }), `${a.name} hat wieder die früheren Rechte.`), 'klein'))));
+        el('div', { class: 'acts' }, knopf('Zurückholen', () => aktion(() => api.aufrufen('mitglied_zurueckholen', { p_revier: S.revierId, p_benutzer: a.benutzer_id, p_bogen: a.bogen_id }), `${a.name} hat wieder die früheren Rechte.`), 'klein'),
+          ...(admin() ? [knopf('Löschen', () => endgueltigLoeschen(a), 'klein loeschen')] : []))));
     }
     ziel.append(d);
   }

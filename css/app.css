@@ -980,5 +980,8 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 .blitz{display:flex;align-items:center;justify-content:center;background:none;border:0}
 .blitz span{flex:none;background:#0000004d;color:#fff;border:1px solid #ffffff80;border-radius:999px;padding:2px 8px;font-weight:800;font-size:13px;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 2px #000}
 .blitzzeichen{color:#f08c00}
-.mitglied .zuklappen{cursor:pointer}
 .frage .acts .zweit{flex:1;min-width:0;padding-inline:8px}
+.mitglied .mkopf.klappbar{cursor:pointer}
+.mitglied .mkopf>.pfeil{flex:none;width:34px;height:46px;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;display:grid;place-items:center;color:var(--muted)}
+.mitglied .mkopf>.pfeil::before{content:"";width:11px;height:11px;border:solid currentColor;border-width:0 2.5px 2.5px 0;border-radius:1px;transform:translateY(-3px) rotate(45deg)}
+.mitglied .mkopf>.pfeil.auf::before{transform:translateY(3px) rotate(-135deg)}
