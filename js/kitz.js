@@ -611,11 +611,13 @@ export function erzeugeKitz(c) {
     zeigen();
   }
 
-  // Gemäht: tippt an, wer es weiß (Planer nach dem Anruf des Landwirts). Planer und Suchteam bekommen Bescheid.
+  // Gemäht: tippt an, wer es weiß (Planer nach dem Anruf des Landwirts). Planer und Suchteam bekommen nur
+  // Bescheid, wenn noch eine Kitzbox zu leeren ist.
   function maeh(p, f, plan) {
     if (S.datum > c.heute()) return p.append(el('p', { class: 'leer' }, '„Gemäht“ geht ab dem Mähtag.'));
     p.append(el('div', { class: 'acts schritt' }, knopf('Gemäht', async () => {
-      if (await frage(`Fs. ${f.nummer} ${f.name} ist gemäht? Planer und Suchteam bekommen eine Nachricht.`, 'Gemäht')) markieren(f, plan, 'gemaeht', true, 'gemäht');
+      const bescheid = orteAuf(f).some(o => !o.freigelassen_am) ? ' Planer und Suchteam bekommen eine Nachricht.' : '';
+      if (await frage(`Fs. ${f.nummer} ${f.name} ist gemäht?${bescheid}`, 'Gemäht')) markieren(f, plan, 'gemaeht', true, 'gemäht');
     }, 'pri')));
   }
 

@@ -84,8 +84,9 @@ const melde = (f, an) => aktion(async () => {
   if (an) push.ausgang();
 });
 
-async function gemaeht(f, datum, an) {
-  if (an && !await frage(`Fs. ${f.nummer} ${f.name} ist fertig gemäht? Die Kitzsucher bekommen eine Nachricht.`, 'Gemäht')) return;
+async function gemaeht(f, datum, an, boxen = []) {
+  const bescheid = boxen.some(o => !o.freigelassen_am) ? ' Die Kitzsucher bekommen eine Nachricht.' : '';
+  if (an && !await frage(`Fs. ${f.nummer} ${f.name} ist fertig gemäht?${bescheid}`, 'Gemäht')) return;
   aktion(async () => {
     await api.aufrufen('landwirt_gemaeht', { p_feldstueck: f.id, p_datum: datum, p_gemaeht: an });
     if (an) push.ausgang(3000);
@@ -164,7 +165,7 @@ function zeichneBlatt() {
   const offen = S.datum <= heute() && e ? e
     : S.datum === heute() ? [...S.plan].reverse().find(x => x.feldstueck_id === f.id && x.datum < heute() && !x.gemaeht_am) : null;
   if (offen && !f.gesperrt) {
-    if (!offen.gemaeht_am) p.append(knopf(offen.datum === S.datum ? 'Fertig gemäht' : `Fertig gemäht (${kurz(offen.datum)})`, () => gemaeht(f, offen.datum, true), 'pri'));
+    if (!offen.gemaeht_am) p.append(knopf(offen.datum === S.datum ? 'Fertig gemäht' : `Fertig gemäht (${kurz(offen.datum)})`, () => gemaeht(f, offen.datum, true, offen.boxen), 'pri'));
     else p.append(knopf('Doch nicht gemäht', () => gemaeht(f, offen.datum, false)));
   }
   if (e && e.kitze && e.boxen.length) {

@@ -22,7 +22,7 @@ const BEREICHE = [
     ['Suche', 'Team übernimmt (ab zwei Drohnenteams), „abgesucht“ (Haken) oder Kitzfund (rotes K).'],
     ['Kitz-Statistik', 'Ein Blitz mit Prozentzahl auf einer geplanten Fläche, bis sie abgesucht ist: Bei früheren Absuchen im Umkreis von 300 m wurde in über 30 % der Fälle ein Kitz gefunden (schon ab der ersten Absuche, mit jeder Saison genauer). Kein Blitz heißt nicht, dass dort kein Kitz liegt: jede Fläche absuchen.'],
     ['Kitzbox', 'Standort speichern. Nach dem Freilassen das Schloss antippen, das Zeichen wird grün. Unter „Mahd“ stehen alle Boxen des Tages. Dort stellt der Planer ein, nach wie vielen Stunden (1 bis 5) bei belegter Box eine Benachrichtigung kommt.'],
-    ['Gemäht', 'Fläche antippen → „Gemäht“ (etwa nach dem Anruf des Landwirts; er kann es in seiner Ansicht auch selbst antippen). Planer und Suchteam bekommen Bescheid, bei belegter Kitzbox mit „Kitze freilassen“. Die Fläche ist dann strohfarben mit Doppelhaken.'],
+    ['Gemäht', 'Fläche antippen → „Gemäht“ (etwa nach dem Anruf des Landwirts; er kann es in seiner Ansicht auch selbst antippen). Steht dort noch eine belegte Kitzbox, bekommen Planer und Suchteam Bescheid („Kitze freilassen“), sonst keine Nachricht. Die Fläche ist dann strohfarben mit Doppelhaken.'],
     ['Mahd gemeldet', 'Meldet ein Landwirt in seiner Ansicht einen Mähtag, bekommen die Planer des Revierbogens eine Benachrichtigung (Glocke im Benutzermenü einschalten).'],
     ['Nachweis', 'Benutzermenü → Statistik → „Einsatznachweis“ (Admin Revierbogen, Revieradmin): je Tag und Landwirt ansehen, drucken, weiterschicken.'],
     ['Dank', 'Ab dem 1. Juli: wie viele Kitze in deinem Revierbogen gerettet wurden. „Gelesen“ blendet die Meldung aus.'],
