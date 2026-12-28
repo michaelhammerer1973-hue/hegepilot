@@ -635,12 +635,18 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       knopf('KML', () => kml.click(), 'klein'), kml);
     const chips = el('div', { class: 'teamchips' }, ...teams(b.id).map(t => {
       const c = knopf('', () => teamFenster(b, t), 'teamchip');
-      const punkt = el('i'); punkt.style.background = t.farbe;
+      const punkt = el('i'); punkt.style.background = teams(b.id).length > 1 ? t.farbe : '#f4c430';
       c.append(punkt, t.name);
       return c;
     }), knopf('+ Team', () => teamFenster(b, null), 'teamchip gestrichelt'));
     return [kopf, V.meldung ? el('p', { class: 'meldung', role: 'status' }, V.meldung) : '', grenze,
-      el('h3', {}, 'Suchteams (Drohne)'), el('p', { class: 'leer' }, 'Wer mitfliegt, meldet sich je Mähtag an.'), chips];
+      el('div', { class: 'infozeile' }, el('h3', {}, 'Suchteams (Drohne)'), teamInfo()), el('p', { class: 'leer' }, 'Wer mitfliegt, meldet sich je Mähtag an.'), chips];
+  }
+
+  function teamInfo() {
+    const b = knopf('ⓘ', () => hinweis('Eine eigene Farbe je Team brauchst du nur bei mehr als einem Drohnenteam. Mit nur einem Team entfällt das Zuteilen: Geplante Flächen sind gelb.'), 'klein icon');
+    b.setAttribute('aria-label', 'Hinweis zu den Teamfarben');
+    return b;
   }
 
   // Team anlegen oder ändern, in einem eigenen kleinen Fenster

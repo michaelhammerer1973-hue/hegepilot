@@ -57,14 +57,15 @@ export function erzeugeBericht(c) {
     const ziel = el('div', { class: 'uebersicht' });
     {
       const abgesucht = meine.filter(f => plan.get(f.id).abgesucht_am);
+      const mehrere = f => c.teamsVon(f.bogen_id).length > 1, zuteilen = meine.some(mehrere);
       const kpi = (wert, text) => el('div', { class: 'kpi' }, el('b', {}, String(wert)), el('span', {}, text));
       ziel.append(el('div', { class: 'kpis' },
         kpi(meine.length, `Flächen geplant (${summe(meine)} ha)`),
         kpi(abgesucht.length, `abgesucht (${summe(abgesucht)} ha)`),
-        kpi(meine.filter(f => !plan.get(f.id).team_id).length, 'ohne Team'),
+        ...(zuteilen ? [kpi(meine.filter(f => mehrere(f) && !plan.get(f.id).team_id).length, 'ohne Team')] : []),
         kpi(meine.reduce((s, f) => s + kitz.kitzeAuf(f), 0), 'Kitze gefunden')));
       // Je Team: zugeteilte Flächen und Hektar
-      const teams = S.teams.filter(t => admin() || eigener(t.bogen_id));
+      const teams = S.teams.filter(t => (admin() || eigener(t.bogen_id)) && c.teamsVon(t.bogen_id).length > 1);
       if (teams.length) {
         const je = teams.map(t => {
           const seine = meine.filter(f => plan.get(f.id).team_id === t.id);
@@ -78,10 +79,10 @@ export function erzeugeBericht(c) {
       const zeilen = meine.map(f => {
         const team = S.teams.find(t => t.id === plan.get(f.id).team_id);
         return el('tr', {}, el('td', {}, bez(f)), el('td', {}, landwirt(f) ? landwirt(f).name : '–'), el('td', {}, c.bogenName(f.bogen_id)),
-          el('td', {}, zahl(f.ha) + ' ha'), el('td', {}, team ? team.name : '–'), el('td', {}, status(f)));
+          el('td', {}, zahl(f.ha) + ' ha'), ...(zuteilen ? [el('td', {}, team && mehrere(f) ? team.name : '–')] : []), el('td', {}, status(f)));
       });
       ziel.append(el('div', { class: 'scroll flaechenliste' }, el('table', { class: 'stack' },
-        el('thead', {}, el('tr', {}, ...['Feldstück', 'Landwirt', 'Bogen', 'Größe', 'Team', 'Status'].map(t => el('th', {}, t)))),
+        el('thead', {}, el('tr', {}, ...['Feldstück', 'Landwirt', 'Bogen', 'Größe', ...(zuteilen ? ['Team'] : []), 'Status'].map(t => el('th', {}, t)))),
         el('tbody', {}, ...zeilen))));
     }
     return ziel;
@@ -128,7 +129,7 @@ export function erzeugeBericht(c) {
         const k = kontakte.find(k => k.bogen === b.name);
         const ohne = dort.filter(f => !plan.get(f.id).team_id).length;
         const text = `Hallo${k ? ' ' + k.name : ''}, für ${datumText(S.datum)} sind im Revierbogen ${b.name} Flächen zum Mähen eingeplant: `
-          + `${dort.map(bez).join(', ')}.\n\n${ohne ? 'Bitte Teams zuteilen.' : 'Alle haben schon ein Team.'}`;
+          + `${dort.map(bez).join(', ')}.` + (c.teamsVon(b.id).length > 1 ? `\n\n${ohne ? 'Bitte Teams zuteilen.' : 'Alle haben schon ein Team.'}` : '');
         karten.push(nachricht(`An Planer ${b.name}${k ? ': ' + k.name : ''}`, k && k.handy, text));
       }
     }

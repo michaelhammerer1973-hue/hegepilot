@@ -30,6 +30,8 @@ export function helferText(datum, z, revier, von) {
     + `Navigation: ${hinLink(z)}\n\nWaidmannsheil${von ? `, ${von}` : ''}`;
 }
 
+const GELB = '#f4c430';
+
 export function erzeugeTeams(c) {
   const { S, el } = c;
   const T = { daten: null, offen: new Set(), warten: new Map() };   // offen: aufgeklappte Teams; warten: Uhrzeiten vor dem Speichern
@@ -69,7 +71,9 @@ export function erzeugeTeams(c) {
   function einladungsText(bogen, teams) {
     const link = location.origin + location.pathname.replace(/[^/]*$/, '') + `#einsatz=${S.datum}&bogen=${bogen}`;
     const zeilen = teams.map(t => { const z = termin(t.id); return `${t.name}${z && z.uhrzeit ? `: ${z.uhrzeit} Uhr` : ''}`; });
-    return `Kitzrettung am ${tagText(S.datum)} (${c.bogenName(bogen)}).\nBitte bei deinem Team anmelden:\n${link}\n\n${zeilen.join('\n')}`;
+    const einzeln = teams.length === 1, zeit = einzeln && (termin(teams[0].id) || {}).uhrzeit;
+    return `Kitzrettung am ${tagText(S.datum)} (${c.bogenName(bogen)}).\nBitte ${einzeln ? 'hier' : 'bei deinem Team'} anmelden:\n${link}\n\n`
+      + (einzeln ? (zeit ? `Treffen: ${zeit} Uhr` : '') : zeilen.join('\n'));
   }
 
   // Je Team eine Zeile zum Aufklappen. Zurück kommt der Fuß (Einladung, ohne Antwort), er steht direkt unter den Teams.
@@ -82,6 +86,7 @@ export function erzeugeTeams(c) {
     for (const bogen of boegen) {
       const teams = c.teamsVon(bogen);
       if (!teams.length) continue;
+      const einzeln = teams.length === 1;   // ein Drohnenteam: nichts zuzuteilen, alles Geplante gehört ihm
       const mitglieder = leute(bogen), ichHier = ich(bogen), planer = darfPlanen(bogen) && kuenftig;
       const setze = (b, team, wer) => api.mitBogen(b, () => api.aufrufen('zusage_setzen', { p_revier: S.revierId, p_datum: S.datum, p_bogen: b, p_team: team, p_benutzer: wer || null }));
       const anmelden = (team, wer) => aktion(async () => {
@@ -94,15 +99,15 @@ export function erzeugeTeams(c) {
       const box = el('div', { class: 'teamliste' });
       if (boegen.length > 1) box.append(el('b', {}, c.bogenName(bogen)));
       for (const t of teams) {
-        const seine = geplant.filter(f => plan.get(f.id).team_id === t.id);
+        const seine = geplant.filter(f => (einzeln ? f.bogen_id === bogen : plan.get(f.id).team_id === t.id));
         const fertig = seine.filter(f => plan.get(f.id).abgesucht_am);
         const z = termin(t.id), dabei = mitglieder.filter(l => l.team_id === t.id);
         const inhalt = el('div', { class: 'teaminhalt' });
-        const karte = el('details', { class: 'teamkarte', style: `border-left-color:${t.farbe}` },
-          el('summary', { class: 'teamzeile' }, el('i', { class: 'sw', style: `background:${t.farbe}` }), el('b', {}, t.name),
+        const karte = el('details', { class: 'teamkarte', style: `border-left-color:${einzeln ? GELB : t.farbe}` },
+          el('summary', { class: 'teamzeile' }, el('i', { class: 'sw', style: `background:${einzeln ? GELB : t.farbe}` }), el('b', {}, einzeln ? 'Eingeplant' : t.name),
             el('span', {}, seine.length
               ? `${seine.length} Fläche${seine.length > 1 ? 'n' : ''} · ${zahl(seine.reduce((s, f) => s + Number(f.ha), 0))} ha${fertig.length ? ` · ${fertig.length} abgesucht` : ''}`
-              : 'nichts zugeteilt')), inhalt);
+              : einzeln ? 'noch nichts' : 'nichts zugeteilt')), inhalt);
         karte.open = T.offen.has(t.id);
         karte.addEventListener('toggle', () => { if (karte.isConnected) T.offen[karte.open ? 'add' : 'delete'](t.id); });
         // Die Uhrzeit für Helfer; Planer sehen sie im Uhrzeitfeld, navigiert wird an der Nadel auf der Karte
@@ -182,7 +187,7 @@ export function erzeugeTeams(c) {
       if (!team || z.lat == null) continue;
       const dabei = leute(team.bogen_id).filter(l => l.team_id === team.id);
       L.marker([z.lat, z.lng], { keyboard: false, zIndexOffset: 500, title: `Treffpunkt ${team.name}`,
-        icon: kapselIcon(L, 'leute', team.farbe, z.uhrzeit) })
+        icon: kapselIcon(L, 'leute', c.teamsVon(team.bogen_id).length > 1 ? team.farbe : GELB, z.uhrzeit) })
         .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, `Treffpunkt ${team.name}`), el('span', {}, z.uhrzeit ? `${z.uhrzeit} Uhr` : ''),
           el('div', {}, dabei.length ? `Dabei: ${dabei.map(wer).join(', ')}` : 'noch niemand dabei'), navKnopf(z, 'Navigieren'), helferZeile(z, team.name)),
           { minWidth: 200, autoPanPaddingTopLeft: [16, 16], autoPanPaddingBottomRight: [16, window.matchMedia('(max-width:880px)').matches ? Math.round(window.innerHeight * 0.25) : 20] })

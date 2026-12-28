@@ -392,7 +392,7 @@ function zeichneLegende() {
   for (const b of boegenGeordnet()) {
     const kopf = punkt(b.farbe, S.boegen.length === 1 ? 'Reviergrenze' : b.name); kopf.classList.add('bogenname');
     const spalte = el('div', { class: 'gruppe bogen' }, kopf);
-    if (S.ansicht === 'kitz') for (const t of teamsVon(b.id)) { const z = punkt(t.farbe, t.name); z.classList.add('teamname'); spalte.append(z); }
+    if (S.ansicht === 'kitz') for (const t of teamsVon(b.id).length > 1 ? teamsVon(b.id) : []) { const z = punkt(t.farbe, t.name); z.classList.add('teamname'); spalte.append(z); }
     (S.ansicht === 'jagd' ? bogenzeile : l).append(spalte);
   }
   kitz.legende(l);
@@ -607,7 +607,7 @@ $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwalt
 // Führt den neuen Revieradmin durch die Einrichtung (wird nach kitz und jagd angelegt)
 let assistent = null;
 const kitz = erzeugeKitz({
-  S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, rolleIn, bogenIds, adminModus, bogenName, teamsVon, teamName, hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
+  S, el, heute, zeichner, datumSetzen: datumGeaendert, flaechen, karte: () => karte, ladeRevier, meineRolle, rolleIn, bogenIds, adminModus, bogenName, teamsVon, teamName, boegenMitTeams: () => bogenIds('kitz').concat(adminModus() ? S.boegen.map(b => b.id) : []).some(id => teamsVon(id).length > 1), hinweis: zeigeHinweis, neuZeichnen: zeichneAlles,
   uebersicht: () => bericht.uebersicht(),
 });
 assistent = erzeugeAssistent({ S, el, revier: () => S.reviere.find(r => r.id === S.revierId), verwaltung, zeichner, wechsleAnsicht, jagd, kitz, neuZeichnen: () => zeichneAlles() });
@@ -621,7 +621,7 @@ $('#infoknopf').addEventListener('click', () => { navToggle(false); zeigeInfo(el
 $('#begehungsknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('begehung'); });
 $('#jagdscheinknopf').addEventListener('click', () => { usrToggle(false); scheine.oeffnen('jagdschein'); });
 $('#statistikknopf').addEventListener('click', () => { usrToggle(false); statistik.oeffnen(); });
-const bericht = erzeugeBericht({ S, el, kitz, meineRolle, rolleIn, adminModus, bogenName });
+const bericht = erzeugeBericht({ S, el, kitz, meineRolle, rolleIn, adminModus, bogenName, teamsVon });
 const arbeit = erzeugeArbeit({ S, el, bogenName, bogenIds, heute, neuZeichnen: () => zeichneAlles(), zaehlerNeu: () => zeigeMenue(jagd.menueStand()) });
 // Solange ein Fenster offen ist, zählt nicht, was darunter angetippt war
 angetippt = () => (document.querySelector('dialog[open]:not(#aufgabe)') ? null

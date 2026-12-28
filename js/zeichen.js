@@ -54,10 +54,10 @@ export function siegel(art, farbe, groesse = 26) {
     + `<path d="${doppelt ? 'M6.5 14.5l3.5 3.8 6.5-7.8M14.5 17l1.3 1.3 6.2-7.8' : 'M8.5 14.5l4 4 7-8.5'}" style="fill:none;stroke:${doppelt ? '#fff' : satt(farbe)};stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round"/></svg>`;
 }
 export const siegelIcon = (L, art, farbe) => L.divIcon({ className: 'siegel', iconSize: [26, 26], iconAnchor: [13, 13], html: siegel(art, farbe) });
-// Weit herausgezoomt würden die Siegel die Flächen verdecken
+// Auf jeder Zoomstufe sichtbar, herausgezoomt entsprechend kleiner
 export function siegelZoom(karte) {
   if (karte.siegelZoom) return;
-  karte.siegelZoom = () => karte.getContainer().classList.toggle('ohne-siegel', karte.getZoom() < 15);
+  karte.siegelZoom = () => karte.getContainer().style.setProperty('--siegel', Math.min(1, Math.max(.42, 1 - (16 - karte.getZoom()) * .15)));
   karte.on('zoomend', karte.siegelZoom);
   karte.whenReady(karte.siegelZoom);
 }

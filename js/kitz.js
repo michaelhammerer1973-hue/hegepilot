@@ -226,12 +226,14 @@ export function erzeugeKitz(c) {
     return aktion(async () => { await teams.speichereTermin(teamId, { lat: ll.lat, lng: ll.lng }); K.meldung = 'Treffpunkt gespeichert.'; });
   }
 
+  // Erst ab zwei Drohnenteams im Bogen wird zugeteilt und je Team gefärbt; sonst ist alles gelb
+  const mehrereTeams = bogenId => c.teamsVon(bogenId).length > 1;
   const einplanen = f => api.aufrufen('einplanen', { p_datum: S.datum, p_feldstueck: f.id });
   const ausplanen = f => api.aufrufen('ausplanen', { p_datum: S.datum, p_feldstueck: f.id });
 
   /* ---------- Karte ---------- */
   function zeichneFeld(f, ebene) {
-    const p = K.plan.get(f.id), team = p && S.teams.find(t => t.id === p.team_id);
+    const p = K.plan.get(f.id), team = p && mehrereTeams(f.bogen_id) && S.teams.find(t => t.id === p.team_id);
     const farbe = team ? team.farbe : p ? GELB : '#fff';
     const gewaehlt = K.sel === f.id;
     const stil = { color: gewaehlt ? '#14201a' : p ? farbe : '#fff', weight: gewaehlt ? 4 : 1.5, fillColor: farbe, fillOpacity: team ? 0.35 : p ? 0.55 : 0.3 };
@@ -269,8 +271,9 @@ export function erzeugeKitz(c) {
     // Blitz auf geplanten Flächen, mit und ohne Team, bis sie abgesucht sind (auch nicht mehr bei Kitzfund); beim Setzen eines Punkts stört er nicht
     const chance = p && !p.abgesucht_am && !kitzeAuf(f) && !p.gemaeht_am && !f.gesperrt && !K.setzOrt && !K.setzTreff && !c.zeichner.aktiv() && chanceVon(f);
     if (chance) {
+      siegelZoom(c.karte());
       const icon = L.divIcon({ className: 'blitz', iconSize: [80, 44], iconAnchor: [40, 22], html: `<span>⚡${chance.prozent}\u00a0%</span>` });
-      L.marker(flaeche.getBounds().getCenter(), { icon, title: 'Kitzfund wahrscheinlich' }).on('click', () => hinweis(chance.text)).addTo(ebene);
+      L.marker(flaeche.getBounds().getCenter(), { icon, interactive: false, keyboard: false }).addTo(ebene);
     }
     // Siegel: gemäht oder abgesucht; beim Kitzfund steht an der Stelle das K
     if (p && (p.gemaeht_am || p.abgesucht_am) && !kitzeAuf(f) && !f.gesperrt) {
@@ -308,11 +311,11 @@ export function erzeugeKitz(c) {
     const zeichen = (art, farbe) => { const i = el('i', { class: 'tlegende' }); i.innerHTML = tropfen(art, farbe, 16); return i; };
     const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
     const stempel = (art, farbe) => { const i = el('i', { class: 'tlegende' }); i.innerHTML = siegel(art, farbe, 18); return i; };
-    l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, 'Mahd geplant, noch kein Team'),
+    l.append(el('div', { class: 'gruppe' }, punkt('#fff', 'nicht geplant'), punkt(GELB, c.boegenMitTeams() ? 'Mahd geplant, noch kein Team' : 'Mahd geplant'),
       el('span', {}, stempel('abgesucht', '#1f4fa3'), 'Haken = abgesucht, mähbar'),
       el('span', {}, stempel('gemaeht', '#1f4fa3'), 'Doppelhaken, strohfarben = gemäht'),
       el('span', {}, el('i', { class: 'sw sperrzeichen' }), 'roter Rand = gesperrt, wird nicht gemäht'),
-      el('span', {}, el('b', { class: 'blitzzeichen' }, '⚡'), 'Kitzfund wahrscheinlich (über 30 %)'), el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen')));
+      el('span', {}, el('b', { class: 'blitzzeichen' }, '⚡'), 'Kitzfund wahrscheinlich: über 30 % bei Absuchen im Umkreis'), el('span', {}, zeichen('K'), 'Kitz gefunden'), el('span', {}, zeichen('kitz'), 'Kitzbox'), el('span', {}, zeichen('kitz', GRUEN), 'freigelassen')));
   }
 
   /* ---------- Seitenleiste ---------- */
@@ -361,12 +364,12 @@ export function erzeugeKitz(c) {
     document.querySelector('.kartenbox').classList.toggle('setzen', !!K.setzTreff);
 
     const geplant = S.feldstuecke.filter(f => K.plan.has(f.id));
-    const ohneTeam = geplant.filter(f => !K.plan.get(f.id).team_id).length;
+    const ohneTeam = geplant.filter(f => mehrereTeams(f.bogen_id) && !K.plan.get(f.id).team_id).length;
     // Der Planungsmodus steht in der Leiste, die auch am Handy bei zugeklapptem Fenster sichtbar bleibt
     const leiste = el('div', { class: 'leiste zeile' + (K.modus || K.setzOrt ? ' planmodus' : '') });
     const hinweisText = K.setzOrt ? 'Tippe auf die Karte, wo die Kitzbox liegt'
       : K.modus ? 'Planungsmodus: Fläche antippen plant sie ein oder aus'
-      : tab !== 'teams' ? '' : geplant.length
+      : tab !== 'teams' || (teams.vorhanden() && !c.boegenMitTeams()) ? '' : geplant.length
         ? `${geplant.length} Fläche${geplant.length > 1 ? 'n' : ''} geplant · ${zahl(geplant.reduce((s, f) => s + Number(f.ha), 0))} ha${ohneTeam ? ` · ${ohneTeam} ohne Team` : ''}`
         : 'Noch keine Fläche geplant';
     if (hinweisText) leiste.append(el('b', {}, hinweisText));
@@ -505,62 +508,78 @@ export function erzeugeKitz(c) {
     K.setzOrt = null; K.modus = false; K.zu = !!K.setzTreff; K.meldung = ''; c.neuZeichnen();
   }
 
+  // Das Flächenfenster führt Schritt für Schritt: einplanen → Team → absuchen → gemäht.
+  // Sichtbar sind nur der nächste Schritt und oben klein der Weg einen Schritt zurück.
   function detail(p, f) {
-    const plan = K.plan.get(f.id), team = plan && S.teams.find(t => t.id === plan.team_id);
+    const plan = K.plan.get(f.id), mehrere = mehrereTeams(f.bogen_id), team = plan && mehrere && S.teams.find(t => t.id === plan.team_id);
     const landwirt = S.landwirte.find(l => l.id === f.landwirt_id);
     const kitze = kitzeAuf(f);
     const gemaeht = plan && plan.gemaeht_am;
-    const boxOffen = orteAuf(f).some(o => !o.freigelassen_am);
     const zu = knopf('✕', () => { K.sel = null; c.neuZeichnen(); }, 'zux');
     zu.setAttribute('aria-label', 'Fläche schließen');
-    const kopf = el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
-      el('p', { class: 'status' + (f.gesperrt || !plan || kitze || plan.abgesucht_am || gemaeht || !team ? '' : ' leerzeile') }, f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant' : gemaeht ? `Gemäht ${uhr(gemaeht)} Uhr${boxOffen ? ' – Kitze freilassen' : ''}` : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? '' : 'Mahd geplant, noch kein Team')), zu);
-    // Landwirt und Größe in einer Zeile (Bogen und Team stehen schon in Karte und Knöpfen)
-    const kurzinfo = el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha${plan && plan.vom_landwirt ? ' · vom Landwirt gemeldet' : ''}`);
-
-    const wer = plan && K.wer.get(plan.id);
-    if (wer) kurzinfo.append(el('span', { class: 'eingeplant' }, eingeplantText(wer, S.datum)));
-
-    // Zeile 1: Planung (aus Planung nehmen, kein Team), Zeile 2: Teams, Zeile 3: Absuche (weiter unten)
-    const acts = el('div', { class: 'acts zwei' });
-    if (darfPlanen() && !f.gesperrt) acts.append(knopf(plan ? 'Aus Planung nehmen' : 'Für diesen Tag einplanen',
-      () => aktion(() => (plan ? ausplanen(f) : einplanen(f))), plan ? '' : 'pri'));
-    if (plan && darfTeams(f) && plan.team_id) acts.append(knopf('Kein Team', async () => {
-      // Ohne Team verfallen auch Absuche und Kitzfund
-      if (plan.abgesucht_am && !await frage('Die Fläche ist schon abgesucht. Team wirklich entfernen?', 'Entfernen')) return;
-      aktion(() => api.aufrufen('team_zuteilen', { p_plan: plan.id, p_team: null }));
-    }));
-    if (acts.children.length) p.append(acts);
-    if (plan && darfTeams(f)) {
-      const teamzeile = el('div', { class: 'acts zwei' });
-      for (const t of c.teamsVon(f.bogen_id)) {
-        const b = knopf(t.name, () => aktion(() => api.aufrufen('team_zuteilen', { p_plan: plan.id, p_team: t.id })), 'teamknopf');
-        b.style.borderColor = t.farbe;
-        b.setAttribute('aria-pressed', String(plan.team_id === t.id));
-        if (plan.team_id === t.id) b.style.background = t.farbe + '55';
-        teamzeile.append(b);
-      }
-      p.append(teamzeile);
-    }
-    const mt = meinTeam(f);
-    if (plan && mt && plan.team_id !== mt && !plan.abgesucht_am) {
-      p.append(el('div', { class: 'acts zwei' }, knopf(`${c.teamName(mt)} übernimmt`, () => markieren(f, plan, 'uebernehmen', mt, 'übernehmen'), 'pri')));
-    }
-    if (plan && imBogen(f)) absuche(p, f, plan, kitze);
-    if (plan && imBogen(f) && S.datum <= c.heute()) maeh(p, f, plan);
-    p.append(kopf, kurzinfo);
+    const stand = f.gesperrt ? `Gesperrt${f.sperrgrund ? ': ' + f.sperrgrund : ''}` : !plan ? 'Nicht geplant'
+      : gemaeht ? `Gemäht ${uhr(gemaeht)} Uhr${orteAuf(f).some(o => !o.freigelassen_am) ? ' – Kitze freilassen' : ''}`
+      : kitze ? `Kitz gefunden (${kitze}) – zuerst mähen` : plan.abgesucht_am ? 'Abgesucht, mähbar' : team ? `${team.name} sucht` : mehrere ? 'Geplant, noch kein Team' : 'Geplant';
+    p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, `Fs. ${f.nummer} ${f.name}`),
+      el('p', { class: 'kurzinfo' }, `${landwirt ? landwirt.name : '–'} · ${zahl(f.ha)} ha`), el('p', { class: 'status' }, stand)), zu));
     if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
+
+    const zurueck = (text, fn) => p.append(knopf(`‹ ${text}`, fn, 'zurueck'));
+    const haupt = (...knoepfe) => p.append(el('div', { class: 'acts schritt' }, ...knoepfe));
+    const mt = meinTeam(f);
+    const uebernimmt = klasse => knopf(`${c.teamName(mt)} übernimmt`, () => markieren(f, plan, 'uebernehmen', mt, 'übernehmen'), klasse);
+    const teamsHier = c.teamsVon(f.bogen_id);
+
+    if (f.gesperrt) { /* gesperrte Flächen haben keine Schritte */ }
+    else if (!plan) {
+      if (darfPlanen()) haupt(knopf('Für diesen Tag einplanen', () => aktion(() => einplanen(f)), 'pri'));
+    } else if (gemaeht) {
+      if (imBogen(f)) {
+        if (S.datum <= c.heute()) zurueck('„Gemäht“ zurücknehmen', () => markieren(f, plan, 'gemaeht', false, '„gemäht“ zurücknehmen'));
+        if (kitze) ortKasten(p, f, plan);
+      }
+    } else if (plan.abgesucht_am || kitze) {
+      if (imBogen(f)) {
+        if (darfZurueck(f, plan)) {
+          if (kitze) zurueck('Kitzfund zurücknehmen', () => markieren(f, plan, 'kitz', 0, 'Kitzfund zurücknehmen'));
+          else zurueck('Absuche zurücknehmen', () => markieren(f, plan, 'abgesucht', false, 'Absuche zurücknehmen'));
+        }
+        if (kitze) { anzahl(p, f, plan, kitze); ortKasten(p, f, plan); }
+        maeh(p, f, plan);
+      }
+    } else if (!team && mehrere && (darfTeams(f) || mt)) {
+      if (darfPlanen()) zurueck('Aus Planung nehmen', () => aktion(() => ausplanen(f)));
+      if (darfTeams(f)) {
+        p.append(el('p', { class: 'frage' }, 'Welches Team sucht?'));
+        haupt(...teamsHier.map(t => {
+          const b = knopf(t.name, () => aktion(() => api.aufrufen('team_zuteilen', { p_plan: plan.id, p_team: t.id })), 'teamknopf');
+          b.style.borderColor = t.farbe; b.style.background = t.farbe + '33';
+          return b;
+        }));
+      } else haupt(uebernimmt('pri'));
+    } else {
+      if (team && darfTeams(f)) zurueck('Team entfernen', () => aktion(() => api.aufrufen('team_zuteilen', { p_plan: plan.id, p_team: null })));
+      else if (darfPlanen()) zurueck('Aus Planung nehmen', () => aktion(() => ausplanen(f)));
+      if (imBogen(f)) {
+        if (mt && mehrere && plan.team_id !== mt) haupt(uebernimmt(''));
+        haupt(knopf('Abgesucht – mähbar', () => markieren(f, plan, 'abgesucht', true, 'abgesucht'), 'pri'),
+          knopf('Kitz gefunden', () => markieren(f, plan, 'kitz', 1, 'Kitzfund'), 'warn'));
+      }
+    }
+
+    // Nebensachen unten, zum Hochschieben
+    const wer = plan && K.wer.get(plan.id);
+    if (wer) p.append(el('p', { class: 'kurzinfo nebenbei' }, eingeplantText(wer, S.datum) + (plan.vom_landwirt ? ' · vom Landwirt gemeldet' : '')));
+    else if (plan && plan.vom_landwirt) p.append(el('p', { class: 'kurzinfo nebenbei' }, 'Vom Landwirt gemeldet'));
     if (darfPlanen() && landwirt && S.feldstuecke.filter(x => x.landwirt_id === f.landwirt_id).length > 1) p.append(alleKnoepfe(f.landwirt_id));
   }
 
   // Gemäht: tippt an, wer es weiß (Planer nach dem Anruf des Landwirts). Planer und Suchteam bekommen Bescheid.
   function maeh(p, f, plan) {
-    const setzen = an => markieren(f, plan, 'gemaeht', an, an ? 'gemäht' : '„gemäht“ zurücknehmen');
-    p.append(el('div', { class: 'acts zwei' }, plan.gemaeht_am
-      ? knopf('„Gemäht“ zurücknehmen', () => setzen(false))
-      : knopf('Gemäht', async () => {
-        if (await frage(`Fs. ${f.nummer} ${f.name} ist gemäht? Planer und Suchteam bekommen eine Nachricht.`, 'Gemäht')) setzen(true);
-      })));
+    if (S.datum > c.heute()) return p.append(el('p', { class: 'leer' }, '„Gemäht“ geht ab dem Mähtag.'));
+    p.append(el('div', { class: 'acts schritt' }, knopf('Gemäht', async () => {
+      if (await frage(`Fs. ${f.nummer} ${f.name} ist gemäht? Planer und Suchteam bekommen eine Nachricht.`, 'Gemäht')) markieren(f, plan, 'gemaeht', true, 'gemäht');
+    }, 'pri')));
   }
 
   // Bereich „Flächen“: alles, was die Fläche selbst betrifft
@@ -609,27 +628,13 @@ export function erzeugeKitz(c) {
     if (block.children.length) p.append(block);
   }
 
-  function absuche(p, f, plan, kitze) {
-    const acts = el('div', { class: 'acts zwei' });
-    const abgesucht = an => markieren(f, plan, 'abgesucht', an, an ? 'abgesucht' : 'Absuche zurücknehmen');
-    const setzeKitze = n => markieren(f, plan, 'kitz', n, n ? 'Kitzfund' : 'Kitzfund zurücknehmen');
-    if (!plan.abgesucht_am) acts.append(knopf('Abgesucht – mähbar', () => abgesucht(true), 'pri'));
-    else if (darfZurueck(f, plan)) acts.append(knopf('Absuche zurücknehmen', async () => {
-      if (kitze && !await frage('Der Kitzfund auf dieser Fläche wird dabei mit gelöscht. Fortfahren?', 'Löschen und zurücknehmen')) return;
-      abgesucht(false);
-    }));
-    if (!kitze) acts.append(knopf('Kitz gefunden', () => setzeKitze(1), 'warn'));
-    p.append(acts);
-    if (!kitze) return;
-    const zeile = el('div', { class: 'zeile' }, el('b', {}, 'Anzahl Kitze:'));
+  function anzahl(p, f, plan, kitze) {
+    const setzeKitze = n => markieren(f, plan, 'kitz', n, 'Kitzfund');
     const weniger = knopf('−', () => setzeKitze(kitze - 1), 'icon'), mehr = knopf('+', () => setzeKitze(kitze + 1), 'icon');
     weniger.setAttribute('aria-label', 'Ein Kitz weniger'); mehr.setAttribute('aria-label', 'Ein Kitz mehr');
     if (kitze <= 1) weniger.disabled = true;
     if (kitze >= 9) mehr.disabled = true;
-    zeile.append(weniger, el('b', {}, String(kitze)), mehr);
-    ortKasten(p, f, plan);
-    if (darfZurueck(f, plan)) zeile.append(knopf('Kitzfund zurücknehmen', () => setzeKitze(0)));
-    p.append(zeile);
+    p.append(el('div', { class: 'zeile anzahl' }, el('b', {}, 'Anzahl Kitze:'), weniger, el('b', {}, String(kitze)), mehr));
   }
 
   // Flächen eines Landwirts farbig hervorheben, die Karte darauf ausrichten und am Handy das Fenster einklappen
