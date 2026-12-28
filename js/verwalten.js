@@ -28,7 +28,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, waehleBogen, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, bloecke: new Set(), auf: new Set() };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, bloecke: new Set() };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -151,20 +151,15 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
     for (const p of geordnet) {
       // Kopfzeile je Mitglied: Name links, beim Ändern rechts das ✕
-      // Zugeklappt stehen Name und Rechte im Kopf; ein Tipp darauf zeigt den Rest
-      const titel = el('button', { class: 'lwtitel', type: 'button' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
+      // Im Kopf stehen Name und Rechte; alles Weitere öffnet nur der Stift
+      const titel = el('div', { class: 'lwtitel' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
       for (const [id, w] of p.boegen) {
         const team = (S.teams.find(t => t.id === w.team) || {}).name;
         titel.append(el('small', {}, `${bogenName(id)}: ${rolleText({ kitz_rolle: w.kitz, jagd_rolle: w.jagd, team })}`));
       }
       const kopf = el('div', { class: 'mkopf' }, titel);
-      const auf = V.offen === p.id || V.auf.has(p.id) || V.schein === p.id;
-      const karte = el('div', { class: V.offen === p.id ? 'msg mitglied offen' : auf ? 'msg mitglied' : 'msg mitglied zu' }, kopf);
-      titel.addEventListener('click', () => {
-        if (V.offen === p.id) return;
-        if (auf) { V.auf.delete(p.id); if (V.schein === p.id) V.schein = null; } else V.auf.add(p.id);
-        zeichne();
-      });
+      const auf = V.offen === p.id;
+      const karte = el('div', { class: auf ? 'msg mitglied offen' : 'msg mitglied zu' }, kopf);
       if (V.reihenfolge && personen.size > 1) {
         karte.dataset.id = p.id;
         if (V.offen !== p.id) {
@@ -182,7 +177,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
           if (!await frage(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`, 'Archivieren')) return;
           aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
         }, 'klein archivknopf')));
-        if (V.offen !== p.id) kopf.append(symbolKnopf('✎', 'Rechte ändern', () => { V.offen = p.id; V.neu = false; zeichne(); }, 'stift'));
+        if (!auf) kopf.append(symbolKnopf('✎', 'Rechte ändern', () => { V.offen = p.id; V.neu = false; zeichne(); }, 'stift'));
         else {
           const pilot = el('input', { type: 'checkbox' });
           pilot.checked = S.piloten.has(p.id);
@@ -199,9 +194,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         }
       }
       const jagdBoegen = meineBoegen().filter(b => (p.boegen.get(b.id) || {}).jagd).map(b => b.id);
-      // Ohne Inhalt darunter auch kein Pfeil
-      const mehr = jagdBoegen.length || (!gesperrt && meineBoegen().length && p.id !== api.meineId() && !p.revierAdmin);
-      if (mehr) titel.setAttribute('aria-expanded', String(auf));
+      // Fremde Bogen-Admins ändert man nicht, ihre Nachweise sieht man trotzdem über den Stift
+      if (gesperrt && jagdBoegen.length) kopf.append(auf
+        ? symbolKnopf('✕', 'Schließen', () => { V.offen = null; zeichne(); }, 'zux')
+        : symbolKnopf('✎', 'Ansehen', () => { V.offen = p.id; V.neu = false; zeichne(); }, 'stift'));
       if (auf && jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
         auf => { V.schein = auf ? p.id : (V.schein === p.id ? null : V.schein); },
         async () => { V.meldung = `Nachweise für ${p.name} gespeichert.`; await neuLaden(); zeichne(); }));
