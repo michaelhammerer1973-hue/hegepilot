@@ -857,6 +857,9 @@ body.setzt :is(.kartendatum,#legende,#juhr,.windbox,.kschalter,.kexport,#kleiste
 .btn.gestrichelt{border-style:dashed;justify-content:center;background:none;width:100%;margin-top:8px}
 .leer.mitte{text-align:center}
 .neubogen summary,.artenkasten summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.sortzeile{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:4px 8px 4px 14px;background:var(--card)}.sortzeile b{flex:1;min-width:0}.sortzeile .btn:disabled{opacity:.25}.sortzeile .btn{font-size:22px;line-height:1}
+.ablock>summary{cursor:pointer;min-height:44px;list-style:none;display:grid;grid-template-columns:1fr auto;align-content:center}.ablock>summary::-webkit-details-marker{display:none}.ablock>summary b{font-size:17px}.ablock>summary small{grid-column:1}
+.ablock>summary::after{content:"▸";grid-column:2;grid-row:1/span 2;align-self:center}.ablock[open]>summary::after{content:"▾"}.vinhalt .msg.ablock[open]{gap:8px}
 .artenkasten .vzeile{margin-bottom:6px}.artname{flex:1;min-width:0}
 .bogenkopf input[type=text]{flex:1;min-width:0}
 .bogenkopf input[type=color]{width:44px;padding:4px;flex:none}

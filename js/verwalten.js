@@ -8,6 +8,7 @@ import { link } from './recht.js';
 import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
+import { sortiere, verschiebe } from './reihenfolge.js';
 import { polygon, ueberlappt, ecken, hektar } from './zeichnen.js';
 import { frage, hinweis, namenFelder, nachNachname } from './dialog.js';
 
@@ -27,7 +28,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, waehleBogen, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '' };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, sortieren: false, bloecke: new Set() };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -66,6 +67,9 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       // null: das SQL-Skript 67 fehlt noch
       api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('gewicht_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart}`).catch(() => null),
     ]);
+    // null: das SQL-Skript 71 fehlt noch, dann gibt es kein Sortieren
+    V.reihenfolge = await api.abfragen('mitglied_reihenfolge', `revier_id=eq.${S.revierId}&benutzer_id=eq.${api.meineId()}&select=liste`)
+      .then(r => r[0]?.liste || [], () => null);
     V.arten = admin() ? await api.abfragen('einrichtungsarten', `revier_id=eq.${S.revierId}&select=*&order=kategorie,name`).catch(() => []) : [];
   }
   async function aktion(fn, erfolg = '') {
@@ -136,6 +140,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       }
       personen.set(z.benutzer_id, p);
     }
+    const geordnet = sortiere(personen.values(), V.reihenfolge);
+    if (V.sortieren && V.reihenfolge) return sortierListe(ziel, geordnet);
     if (V.link && !V.link.landwirt) ziel.append(linkKasten(el, V.link));
     if (V.neu && meineBoegen().length) ziel.append(einladenKarte());
     else ziel.append(meineBoegen().length
@@ -144,7 +150,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
         : 'Lege zuerst unter „Revier“ einen Revierbogen an.'));
     if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
-    for (const p of personen.values()) {
+    if (V.reihenfolge && personen.size > 1) ziel.append(knopf('⇅ Reihenfolge ändern', () => { V.sortieren = true; V.offen = null; V.neu = false; V.meldung = ''; zeichne(); }, 'klein'));
+    for (const p of geordnet) {
       // Kopfzeile je Mitglied: Name links, beim Ändern rechts das ✕
       const kopf = el('div', { class: 'mkopf' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
       const karte = el('div', { class: V.offen === p.id ? 'msg mitglied offen' : 'msg mitglied' }, kopf);
@@ -185,6 +192,26 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
     offeneEinladungen(ziel, V.einladungen.filter(e => !e.landwirt_id));
     archiv(ziel);
+  }
+
+  // Nur Namen mit Pfeilen; jeder Tipp wird sofort gemerkt
+  function sortierListe(ziel, geordnet) {
+    ziel.append(knopf('✓ Fertig', () => { V.sortieren = false; zeichne(); }, 'pri'));
+    const ids = geordnet.map(p => p.id);
+    geordnet.forEach((p, i) => {
+      const pfeil = (zeichen, name, richtung, aus) => {
+        const b = symbolKnopf(zeichen, `${p.name} nach ${name}`, async () => {
+          const vorher = V.reihenfolge;
+          V.reihenfolge = verschiebe(ids, p.id, richtung);
+          zeichne();
+          try { await api.ersetzen('mitglied_reihenfolge', 'revier_id,benutzer_id', { revier_id: S.revierId, benutzer_id: api.meineId(), liste: V.reihenfolge }); }
+          catch (e) { V.reihenfolge = vorher; zeichne(); hinweis(e.message); }
+        });
+        b.disabled = aus;
+        return b;
+      };
+      ziel.append(el('div', { class: 'sortzeile' }, el('b', {}, p.name), pfeil('↑', 'oben', -1, i === 0), pfeil('↓', 'unten', 1, i === geordnet.length - 1)));
+    });
   }
 
   function archiv(ziel) {
@@ -301,7 +328,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         : p.nutzer === Infinity ? 'Paket: Unlimited.' : `Paket ${p.name}: ${V.stand.jagd_anzahl} von ${p.nutzer} Plätzen vergeben${offeneLinks() ? `, davon ${offeneLinks() === 1 ? 'ein versendeter Einladungslink' : `${offeneLinks()} versendete Einladungslinks`}` : ''}. Ein Link hält seinen Platz 7 Tage frei.`));
       // Paket voll: der Revieradmin kommt von hier direkt zum größeren Paket
       if (p && V.stand.jagd_anzahl >= p.nutzer) form.append(revierAdmin()
-        ? knopf('Größeres Paket buchen', () => { V.reiter = 'abrechnung'; V.meldung = ''; zeichne(); }, 'pri')
+        ? knopf('Größeres Paket buchen', () => { V.reiter = 'abrechnung'; V.bloecke.add('paket'); V.meldung = ''; zeichne(); }, 'pri')
         : el('p', {}, 'Höchstzahl der Nutzer erreicht. Der Revieradmin kann ein größeres Paket buchen.'));
     }
     form.append(el('p', { class: 'leer' }, 'Landwirte lädst du unter „Landwirte“ ein: Namen antippen.'));
@@ -612,8 +639,6 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   /* ---------- Abrechnung: Bestellung, Anschrift, Datenexport (nur Revieradmin) ---------- */
   // Vertrag auf ein anderes Mitglied übertragen; gültig erst, wenn es annimmt
   function uebergeben(ziel, s) {
-    if (!s || s.gekuendigt_zum) return;
-    ziel.append(el('h3', {}, 'Vertrag auf neuen Admin übertragen'));
     if (V.uebergabe) {
       return ziel.append(el('p', {}, `Wartet auf ${V.uebergabe.an_name}. Bis zur Annahme bleibt alles bei dir.`),
         knopf('Zurückziehen', () => aktion(() => api.aufrufen('uebergabe_zurueckziehen', { p_revier: S.revierId }), 'Anfrage zurückgezogen.'), 'klein'));
@@ -632,8 +657,21 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       })));
   }
 
-  function abrechnung(ziel) {
+  // Ein Themenblock zum Aufklappen; offen oder zu bleibt beim Neuzeichnen erhalten
+  function block(ziel, id, titel, unter) {
+    const d = el('details', { class: 'msg ablock' }, el('summary', {}, el('b', {}, titel), el('small', { class: 'leer' }, unter)));
+    d.open = V.bloecke.has(id);
+    d.addEventListener('toggle', () => { if (d.open) V.bloecke.add(id); else V.bloecke.delete(id); });
+    ziel.append(d);
+    return d;
+  }
+
+  function abrechnung(haupt) {
     const s = V.stand, d = V.rechnung || {};
+    const tagText = t => new Date(t + 'T12:00:00').toLocaleDateString('de-DE');
+    const ziel = block(haupt, 'paket', 'Paket und Rechnung', !s ? '' : s.kostenlos ? 'kostenlos' : s.gekuendigt_zum ? `gekündigt zum ${tagText(s.gekuendigt_zum)}`
+      : s.paket ? `${abr.paket(s.paket).name}, ${s.jagd_anzahl || 0} Jagd-Nutzer` : 'noch kein Paket');
+    let kuendigen = null;
     if (!s) ziel.append(el('p', { class: 'leer' }, 'Die Abrechnung ist noch nicht eingerichtet.'));
     else if (s.kostenlos) ziel.append(el('p', {}, el('b', {}, 'Dieses Revier ist kostenlos.'), ' Es wird keine Rechnung erstellt.'));
     else {
@@ -649,6 +687,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         feld('Paket', paket), el('ul', { class: 'paketliste leer' }, ...abr.PAKETE.map(p => el('li', {}, el('b', {}, p.name), ': ' + p.text))),
         el('p', { class: 'leer' }, `Zurzeit ${s.jagd_anzahl || 0} Jagd-Nutzer.`
           + (s.paket_naechstes ? ` Ab ${tag(s.naechstes_ab)}: ${abr.paket(s.paket_naechstes).name}.` : '')),
+        el('h3', {}, 'Rechnungsanschrift'),
         feld('Rechnung an (Name oder Verein)', f.name), feld('Straße und Hausnummer', f.strasse), feld('PLZ', f.plz), feld('Ort', f.ort), feld('E-Mail für die Rechnung', f.email),
         ...(!offen ? [el('p', { class: 'leer' }, `Bestellt am ${new Date(d.bestellt_am).toLocaleDateString('de-DE')} von ${d.bestellt_name}.`)]
           : [el('label', { class: 'zustimm' }, ok, el('span', {}, 'Ich bestelle zu den ', link('nutzung', 'Nutzungsbedingungen'), ' und habe die ', link('widerruf', 'Widerrufsbelehrung'), ' gelesen.'))]),
@@ -665,22 +704,26 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       });
       ziel.append(form);
       if (s.gekuendigt_zum) ziel.append(el('p', {}, el('b', {}, `Gekündigt zum ${tag(s.gekuendigt_zum)}.`), ' Eine neue Bestellung hebt das auf.'));
-      else if (V.rechnung) ziel.append(knopf('Verträge hier kündigen', async () => {
+      // Der Kündigungsknopf bleibt ohne Aufklappen erreichbar
+      else if (V.rechnung) kuendigen = knopf('Verträge hier kündigen', async () => {
         if (!await frage(`Die Bestellung ${s.vertrag_bis ? `zum Ende des Vertragsjahres (${tag(s.vertrag_bis)})` : 'zum Ende der kostenlosen Zeit'} kündigen? Ab sofort lassen sich keine neuen Jagd-Nutzer mehr anlegen.`, 'Kündigen')) return;
         aktion(async () => {
           const [k] = await api.aufrufen('kuendigen', { p_revier: S.revierId });
           await hinweis(`Kündigung eingegangen am ${new Date(k.eingegangen_am).toLocaleString('de-DE')}. Sie gilt zum ${tag(k.gilt_zum)}. Die Bestätigung per E-Mail folgt.`);
         }, 'Gekündigt.');
-      }, 'gefahr'));
+      }, 'gefahr');
     }
-    speicher(ziel);
-    uebergeben(ziel, s);
-    ziel.append(el('h3', {}, 'Export Revierdaten'), el('p', { class: 'leer' }, 'Alle Tabellen des Reviers als ZIP-Datei, ohne Fotos und persönliche Beobachtungen.'));
-    if (!admin()) ziel.append(el('p', { class: 'leer' }, 'Für den Export zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'));
-    else ziel.append(knopf('Daten exportieren', ev => {
+    const daten = block(haupt, 'daten', 'Fotos und Daten', 'Speicher, Fotos herunterladen, Revierdaten exportieren');
+    if (V.speicher && abr.fastVoll(V.speicher) && !V.speicher.endet) daten.open = true;
+    speicher(daten);
+    daten.append(el('h3', {}, 'Export Revierdaten'), el('p', { class: 'leer' }, 'Alle Tabellen des Reviers als ZIP-Datei, ohne Fotos und persönliche Beobachtungen.'));
+    if (!admin()) daten.append(el('p', { class: 'leer' }, 'Für den Export zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'));
+    else daten.append(knopf('Daten exportieren', ev => {
       ev.currentTarget.disabled = true;
       aktion(() => abr.revierExport(S.revierId, revierName()), 'Export gespeichert.');
     }));
+    if (s && !s.gekuendigt_zum) uebergeben(block(haupt, 'wechsel', 'Revieradmin wechseln', 'Vertrag und Rechte an ein Mitglied übergeben'), s);
+    if (kuendigen) haupt.append(kuendigen);
   }
 
   // Fotospeicher: 500 MB sind dabei, erweitern kann man erst, wenn es eng wird
