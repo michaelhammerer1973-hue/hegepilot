@@ -1006,8 +1006,6 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 #panel .bewirtschafter{margin:4px 0 0;text-align:center;font-weight:700}
 #panel .flaecheinfo{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;text-align:center}
 #panel .flaecheinfo h3,#panel .flaecheinfo p{margin:0}
-/* Kitzbox: erst die Knöpfe, darunter Name und Uhrzeit */
-#panel .acts.ortzeile{justify-content:center}
-#panel .ortzeile>span{order:2;text-align:center}
 .ortpopup .acts{order:-1}
 .ortpopup:has(>.acts){padding-top:20px}
+#panel .flaecheinfo.verdeckt{visibility:hidden}

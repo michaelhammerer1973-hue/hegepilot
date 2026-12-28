@@ -197,16 +197,9 @@ export function erzeugeKitz(c) {
     frei.addEventListener('click', () => freilassen(o, true));
     return noch ? [hin, teilen, ...noch] : [hin, teilen, frei];
   }
+  // Nur das Setzen: Navigieren, Teilen und Freilassen liegen an der Stecknadel; löschen heißt den Kitzfund zurücknehmen
   function ortKasten(p, f, plan) {
     const liste = K.orte.get(plan.id) || [];
-    liste.forEach(o => {
-      const acts = el('div', { class: 'acts ortzeile' }, el('span', {}, el('b', {}, `📍 Kitzbox ${kitzboxNr(f, o)}`), ` ${o.name}, ${uhr(o.erstellt_am)} Uhr`), ...ortLinks(f, o));
-      if (!o.wartet && o.id < 1e12 && (darfTeams(f) || o.gespeichert_von === api.meineId())) {
-        const weg = knopf('✕', async () => { if (await frage('Diesen Standort löschen?', 'Löschen')) aktion(() => api.mitBogen(f.bogen_id, () => api.loeschen('kitz_standorte', `id=eq.${o.id}`))); }, 'klein loeschen');
-        weg.setAttribute('aria-label', 'Standort löschen'); acts.append(weg);
-      }
-      p.append(acts);
-    });
     p.append(el('div', { class: 'acts zwei' },
       knopf('📍 Kitzbox: mein Standort', () => meinStandort(f, plan), liste.length ? '' : 'pri'),
       knopf('Auf Karte setzen', () => { K.setzOrt = plan.id; K.modus = false; K.zu = true; K.meldung = ''; c.neuZeichnen(); })));
@@ -535,12 +528,14 @@ export function erzeugeKitz(c) {
     } else if (gemaeht) {
       if (imBogen(f)) {
         if (S.datum <= c.heute()) zurueck('„Gemäht“ zurücknehmen', () => markieren(f, plan, 'gemaeht', false, '„gemäht“ zurücknehmen'));
-        if (kitze) ortKasten(p, f, plan);
       }
     } else if (plan.abgesucht_am || kitze) {
       if (imBogen(f)) {
         if (darfZurueck(f, plan)) {
-          if (kitze) zurueck('Kitzfund zurücknehmen', () => markieren(f, plan, 'kitz', 0, 'Kitzfund zurücknehmen'));
+          if (kitze) zurueck('Kitzfund zurücknehmen', async () => {
+            if (orteAuf(f).length && !await frage('Die Kitzbox-Standorte dieser Fläche werden mit gelöscht.', 'Zurücknehmen')) return;
+            markieren(f, plan, 'kitz', 0, 'Kitzfund zurücknehmen');
+          });
           else zurueck('Absuche zurücknehmen', () => markieren(f, plan, 'abgesucht', false, 'Absuche zurücknehmen'));
         }
         if (kitze) { ortKasten(p, f, plan); anzahl(p, f, plan, kitze); }
@@ -586,10 +581,13 @@ export function erzeugeKitz(c) {
   // Handy: Angaben ohne Knöpfe liegen unter dem Rand und kommen erst beim Hochschieben
   function verstecke(p, info) {
     if (!info.isConnected || !window.matchMedia('(max-width:880px)').matches) return;
-    info.style.marginTop = getComputedStyle(p).paddingBottom;   // Platz der schwebenden Leiste
-    if (info.offsetTop) p.style.maxHeight = `min(62dvh, ${info.offsetTop}px)`;
+    if (info.offsetTop) p.style.maxHeight = `min(62dvh, ${info.offsetTop + parseFloat(getComputedStyle(p).paddingBottom)}px)`;
+    // Was sonst hinter der schwebenden Leiste durchschimmert, erst beim Schieben zeigen
+    const zeigen = () => info.classList.toggle('verdeckt', p.scrollTop < 5);
+    p.onscroll = () => info.isConnected && zeigen();
     // Eine neu gewählte Fläche beginnt wieder oben bei den Knöpfen
     if (p.dataset.feld !== String(K.sel)) { p.dataset.feld = String(K.sel); p.scrollTop = 0; }
+    zeigen();
   }
 
   // Gemäht: tippt an, wer es weiß (Planer nach dem Anruf des Landwirts). Planer und Suchteam bekommen Bescheid.
