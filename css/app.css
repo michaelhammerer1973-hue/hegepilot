@@ -1073,3 +1073,4 @@ body:has(#jform) #assistent.klein{display:none}
 #flugknopf[hidden]{display:none}
 .kartenbox:not(:has(.kexport)) #flugknopf{top:64px}
 body.zeichnet #flugknopf,body.setzt #flugknopf{display:none}
+#karte .gastname{visibility:hidden;padding:1px 6px;font-size:12px;font-weight:600}#karte.mitnamen .gastname{visibility:visible}#karte .gastname::before{display:none}

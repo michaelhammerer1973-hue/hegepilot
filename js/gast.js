@@ -87,8 +87,9 @@ function zeichneKarte() {
   }
   for (const s of sitze()) {
     const bild = nadel(farbe(s, 'morgen'), farbe(s, 'abend'), { stark: S.sitz === s.id, rand: S.sitz === s.id ? '#14201a' : '#fff' });
-    L.marker([s.lat, s.lng], { title: s.name, icon: L.divIcon({ className: 'gastsitz', html: bild, iconSize: [44, 44], iconAnchor: [22, 37] }) })
-      .on('click', ev => { L.DomEvent.stopPropagation(ev); oeffne('sitz', s.id); }).addTo(marken);
+    L.marker([s.lat, s.lng], { title: s.name, icon: L.divIcon({ className: 'gastsitz', html: bild, iconSize: [44, 44], iconAnchor: [22, 37], tooltipAnchor: [0, 0] }) })
+      .on('click', ev => { L.DomEvent.stopPropagation(ev); oeffne('sitz', s.id); })
+      .bindTooltip(el('span', {}, s.name), { permanent: true, direction: 'bottom', className: 'gastname' }).addTo(marken);
   }
   if (passen && sitze().length) { karte.fitBounds(sitze().map(s => [s.lat, s.lng]), { padding: [40, 40], maxZoom: 16 }); passen = false; }
 }
@@ -253,6 +254,9 @@ async function start() {
     karte = L.map('karte', { zoomControl: false, maxZoom: 20 }).setView([48.1, 10.16], 13);
     marken = L.layerGroup().addTo(karte);
     kartenwahl(karte);
+    // Namen der Sitze erst ab Zoom 14, weiter draußen würden sie sich überdecken
+    karte.on('zoomend', () => $('#karte').classList.toggle('mitnamen', karte.getZoom() >= 14));
+    $('#karte').classList.toggle('mitnamen', karte.getZoom() >= 14);
     karte.on('click', () => { if (S.ansicht && S.ansicht !== 'abschuss') zu(); });
     $('#datum').addEventListener('change', ev => { if (ev.target.value) { S.datum = ev.target.value; lade(true); } });
     $('#gmelden').addEventListener('click', () => S.stand && oeffne('abschuss'));

@@ -27,14 +27,15 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       gaeste = await api.abfragen('gast_zugaenge', `revier_id=eq.${revierId}&select=*&order=von.desc,id.desc`);
       verbraucht = await api.aufrufen('gast_kontingent', { p_revier: revierId, p_bogen: G.bogen, p_tag: heute() });
     } catch { box.replaceChildren(); return; }
-    const frei = Math.max(0, 14 - verbraucht);
+    // null: kostenlos oder Probezeit, ohne Begrenzung
+    const unbegrenzt = verbraucht == null, frei = unbegrenzt ? 14 : Math.max(0, 14 - verbraucht);
     const teile = [el('h3', {}, 'Jagdgäste')];
     if (boegen.length > 1) {
       const s = el('select', { 'aria-label': 'Bogen' }, ...boegen.map(b => el('option', { value: b.id }, bogenName(b.id))));
       s.value = String(G.bogen); s.addEventListener('change', () => { G.bogen = Number(s.value); zeichne(); });
       teile.push(el('label', { class: 'feld' }, 'Bogen', s));
     }
-    teile.push(el('p', { class: 'leer' }, `${frei} von 14 Gasttagen in diesem Jagdjahr frei.`));
+    if (!unbegrenzt) teile.push(el('p', { class: 'leer' }, `${verbraucht} von 14 Gasttagen in diesem Jagdjahr verbraucht.`));
     if (G.link) {
       const l = G.link;
       const kopieren = knopf('Link kopieren', async () => {
