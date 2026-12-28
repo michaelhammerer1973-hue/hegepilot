@@ -857,7 +857,11 @@ body.setzt :is(.kartendatum,#legende,#juhr,.windbox,.kschalter,.kexport,#kleiste
 .btn.gestrichelt{border-style:dashed;justify-content:center;background:none;width:100%;margin-top:8px}
 .leer.mitte{text-align:center}
 .neubogen summary,.artenkasten summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
-.sortzeile{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:4px 8px 4px 14px;background:var(--card)}.sortzeile b{flex:1;min-width:0}.sortzeile .btn:disabled{opacity:.25}.sortzeile .btn{font-size:22px;line-height:1}
+.ziehgriff{flex:none;width:44px;height:44px;margin:-4px 0 -4px -10px;border:0;background:none;color:var(--muted);font-size:24px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.zieht .mitglied[data-id]>:not(.mkopf){display:none}.vinhalt.zieht .msg.mitglied[data-id]{padding-bottom:0}.zieht{user-select:none;-webkit-user-select:none}
+.mitglied .mkopf>.lwtitel{font-family:inherit;color:var(--ink)}.mitglied .lwtitel small{font-weight:400;font-size:14px;color:var(--muted)}.mitglied .lwtitel[aria-expanded] b::after{content:" ▸";color:var(--muted)}.mitglied .lwtitel[aria-expanded=true] b::after{content:" ▾"}
+.vinhalt .msg.mitglied.zu{padding-bottom:0}.vinhalt .msg.mitglied.zu+.mitglied{margin-top:-6px}
+.vinhalt .msg.mitglied.gezogen{position:relative;z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.35);border-color:var(--ink)}.gezogen .ziehgriff{cursor:grabbing}
 .ablock>summary{cursor:pointer;min-height:44px;list-style:none;display:grid;grid-template-columns:1fr auto;align-content:center}.ablock>summary::-webkit-details-marker{display:none}.ablock>summary b{font-size:17px}.ablock>summary small{grid-column:1}
 .ablock>summary::after{content:"▸";grid-column:2;grid-row:1/span 2;align-self:center}.ablock[open]>summary::after{content:"▾"}.vinhalt .msg.ablock[open]{gap:8px}
 .artenkasten .vzeile{margin-bottom:6px}.artname{flex:1;min-width:0}

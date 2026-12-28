@@ -8,7 +8,7 @@ import { link } from './recht.js';
 import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
-import { sortiere, verschiebe } from './reihenfolge.js';
+import { sortiere } from './reihenfolge.js';
 import { polygon, ueberlappt, ecken, hektar } from './zeichnen.js';
 import { frage, hinweis, namenFelder, nachNachname } from './dialog.js';
 
@@ -28,7 +28,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, waehleBogen, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, sortieren: false, bloecke: new Set() };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, bloecke: new Set(), auf: new Set() };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -141,7 +141,6 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       personen.set(z.benutzer_id, p);
     }
     const geordnet = sortiere(personen.values(), V.reihenfolge);
-    if (V.sortieren && V.reihenfolge) return sortierListe(ziel, geordnet);
     if (V.link && !V.link.landwirt) ziel.append(linkKasten(el, V.link));
     if (V.neu && meineBoegen().length) ziel.append(einladenKarte());
     else ziel.append(meineBoegen().length
@@ -150,20 +149,35 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
         : 'Lege zuerst unter „Revier“ einen Revierbogen an.'));
     if (!personen.size) ziel.append(el('p', { class: 'leer' }, 'Noch keine Mitglieder.'));
-    if (V.reihenfolge && personen.size > 1) ziel.append(knopf('⇅ Reihenfolge ändern', () => { V.sortieren = true; V.offen = null; V.neu = false; V.meldung = ''; zeichne(); }, 'klein'));
     for (const p of geordnet) {
       // Kopfzeile je Mitglied: Name links, beim Ändern rechts das ✕
-      const kopf = el('div', { class: 'mkopf' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
-      const karte = el('div', { class: V.offen === p.id ? 'msg mitglied offen' : 'msg mitglied' }, kopf);
+      // Zugeklappt stehen Name und Rechte im Kopf; ein Tipp darauf zeigt den Rest
+      const titel = el('button', { class: 'lwtitel', type: 'button' }, el('b', {}, p.name + (S.piloten.has(p.id) ? ' (P)' : '') + (p.revierAdmin ? ' · Revieradmin' : '')));
       for (const [id, w] of p.boegen) {
         const team = (S.teams.find(t => t.id === w.team) || {}).name;
-        karte.append(el('div', {}, `${bogenName(id)}: ${rolleText({ kitz_rolle: w.kitz, jagd_rolle: w.jagd, team })}`));
+        titel.append(el('small', {}, `${bogenName(id)}: ${rolleText({ kitz_rolle: w.kitz, jagd_rolle: w.jagd, team })}`));
+      }
+      const kopf = el('div', { class: 'mkopf' }, titel);
+      const auf = V.offen === p.id || V.auf.has(p.id) || V.schein === p.id;
+      const karte = el('div', { class: V.offen === p.id ? 'msg mitglied offen' : auf ? 'msg mitglied' : 'msg mitglied zu' }, kopf);
+      titel.addEventListener('click', () => {
+        if (V.offen === p.id) return;
+        if (auf) { V.auf.delete(p.id); if (V.schein === p.id) V.schein = null; } else V.auf.add(p.id);
+        zeichne();
+      });
+      if (V.reihenfolge && personen.size > 1) {
+        karte.dataset.id = p.id;
+        if (V.offen !== p.id) {
+          const griff = el('button', { class: 'ziehgriff', type: 'button', title: 'Ziehen zum Verschieben', 'aria-label': `${p.name} verschieben` }, '⠿');
+          kopf.prepend(griff);
+          ziehbar(griff, karte);
+        }
       }
       // Den Admin eines Bogens ändert nur der Admin Gesamt
       const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
       if (!gesperrt && meineBoegen().length) {
         // Sich selbst und Revieradmins kann man nicht archivieren
-        if (p.id !== api.meineId() && !p.revierAdmin) karte.append(el('div', { class: 'acts' }, knopf('Archivieren und Rechte entziehen', async () => {
+        if (auf && p.id !== api.meineId() && !p.revierAdmin) karte.append(el('div', { class: 'acts' }, knopf('Archivieren und Rechte entziehen', async () => {
           const nur = admin() ? '' : ' in deinem Revierbogen';
           if (!await frage(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`, 'Archivieren')) return;
           aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
@@ -185,7 +199,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         }
       }
       const jagdBoegen = meineBoegen().filter(b => (p.boegen.get(b.id) || {}).jagd).map(b => b.id);
-      if (jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
+      // Ohne Inhalt darunter auch kein Pfeil
+      const mehr = jagdBoegen.length || (!gesperrt && meineBoegen().length && p.id !== api.meineId() && !p.revierAdmin);
+      if (mehr) titel.setAttribute('aria-expanded', String(auf));
+      if (auf && jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
         auf => { V.schein = auf ? p.id : (V.schein === p.id ? null : V.schein); },
         async () => { V.meldung = `Nachweise für ${p.name} gespeichert.`; await neuLaden(); zeichne(); }));
       ziel.append(karte);
@@ -194,23 +211,47 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     archiv(ziel);
   }
 
-  // Nur Namen mit Pfeilen; jeder Tipp wird sofort gemerkt
-  function sortierListe(ziel, geordnet) {
-    ziel.append(knopf('✓ Fertig', () => { V.sortieren = false; zeichne(); }, 'pri'));
-    const ids = geordnet.map(p => p.id);
-    geordnet.forEach((p, i) => {
-      const pfeil = (zeichen, name, richtung, aus) => {
-        const b = symbolKnopf(zeichen, `${p.name} nach ${name}`, async () => {
-          const vorher = V.reihenfolge;
-          V.reihenfolge = verschiebe(ids, p.id, richtung);
-          zeichne();
-          try { await api.ersetzen('mitglied_reihenfolge', 'revier_id,benutzer_id', { revier_id: S.revierId, benutzer_id: api.meineId(), liste: V.reihenfolge }); }
-          catch (e) { V.reihenfolge = vorher; zeichne(); hinweis(e.message); }
-        });
-        b.disabled = aus;
-        return b;
+  // Karte am Griff packen und ziehen. Während des Ziehens zeigen alle nur den Namen.
+  // Die gezogene Karte bleibt im Dokument stehen (sonst reißt die Berührung ab), die anderen rücken um sie herum.
+  function ziehbar(griff, karte) {
+    griff.addEventListener('pointerdown', ev => {
+      if (ev.button) return;
+      ev.preventDefault();
+      const box = karte.parentNode;
+      const karten = () => [...box.querySelectorAll('.mitglied[data-id]')];
+      const vorher = karten().map(k => k.dataset.id).join();
+      const versatz = ev.clientY - karte.getBoundingClientRect().top;
+      const mitte = n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
+      let y = ev.clientY, lauf;
+      box.classList.add('zieht'); karte.classList.add('gezogen');
+      const setzen = () => {
+        karte.style.transform = '';
+        let n;
+        while ((n = karte.previousElementSibling) && n.matches('.mitglied[data-id]') && y < mitte(n)) karte.after(n);
+        while ((n = karte.nextElementSibling) && n.matches('.mitglied[data-id]') && y > mitte(n)) karte.before(n);
+        karte.style.transform = `translateY(${y - versatz - karte.getBoundingClientRect().top}px)`;
       };
-      ziel.append(el('div', { class: 'sortzeile' }, el('b', {}, p.name), pfeil('↑', 'oben', -1, i === 0), pfeil('↓', 'unten', 1, i === geordnet.length - 1)));
+      // Am Rand des Fensters läuft die Liste mit
+      const rollen = () => {
+        const r = dialog.getBoundingClientRect(), d = y < r.top + 70 ? -8 : y > r.bottom - 70 ? 8 : 0;
+        if (d) { dialog.scrollTop += d; setzen(); }
+        lauf = requestAnimationFrame(rollen);
+      };
+      const ziehen = e => { y = e.clientY; setzen(); };
+      const los = async () => {
+        cancelAnimationFrame(lauf);
+        removeEventListener('pointermove', ziehen); removeEventListener('pointerup', los); removeEventListener('pointercancel', los);
+        box.classList.remove('zieht'); karte.classList.remove('gezogen'); karte.style.transform = '';
+        karte.scrollIntoView({ block: 'nearest' });
+        const liste = karten().map(k => k.dataset.id);
+        if (liste.join() === vorher) return;
+        const alt = V.reihenfolge;
+        V.reihenfolge = liste;
+        try { await api.ersetzen('mitglied_reihenfolge', 'revier_id,benutzer_id', { revier_id: S.revierId, benutzer_id: api.meineId(), liste }); }
+        catch (e) { V.reihenfolge = alt; zeichne(); hinweis(e.message); }
+      };
+      addEventListener('pointermove', ziehen); addEventListener('pointerup', los); addEventListener('pointercancel', los);
+      setzen(); rollen();
     });
   }
 
