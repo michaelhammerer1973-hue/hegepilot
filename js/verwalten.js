@@ -28,7 +28,7 @@ export function leseKml(text) {
 }
 
 export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, waehleBogen, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, bloecke: new Set() };
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, namen: new Map(), bloecke: new Set(), pruefe: null };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -67,6 +67,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       // null: das SQL-Skript 67 fehlt noch
       api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('gewicht_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart}`).catch(() => null),
     ]);
+    // Vor- und Nachname derer, die man berichtigen darf (leer, solange SQL 72 fehlt)
+    V.namen = new Map((await api.aufrufen('mitglied_namen', { p_revier: S.revierId }).catch(() => [])).map(z => [z.benutzer_id, z]));
     // null: das SQL-Skript 71 fehlt noch, dann gibt es kein Sortieren
     V.reihenfolge = await api.abfragen('mitglied_reihenfolge', `revier_id=eq.${S.revierId}&benutzer_id=eq.${api.meineId()}&select=liste`)
       .then(r => r[0]?.liste || [], () => null);
@@ -128,6 +130,20 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     return { node, werte, aenderungen: () => { merken(); return [...entwurf.values()]; } };
   }
 
+  // Vor allem, was die geöffnete Mitgliederkarte schließt: nach ungespeicherten Änderungen fragen
+  async function verlassen(weiter) {
+    const k = V.pruefe;
+    if (!k || !k.geaendert()) return weiter();
+    const antwort = await frage('Die Änderungen sind noch nicht gespeichert.', 'Speichern', { zweit: 'Ohne Speichern schließen' });
+    if (!antwort) return;
+    if (antwort !== 'zweit') {
+      await k.speichern();
+      if (V.offen !== null) return; // Speichern hat nicht geklappt
+    }
+    V.pruefe = null; V.offen = null;
+    return weiter();
+  }
+
   /* ---------- Mitglieder ---------- */
   function mitglieder(ziel) {
     const personen = new Map();
@@ -144,7 +160,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (V.link && !V.link.landwirt) ziel.append(linkKasten(el, V.link));
     if (V.neu && meineBoegen().length) ziel.append(einladenKarte());
     else ziel.append(meineBoegen().length
-      ? knopf('＋ Neues Mitglied einladen', () => { V.neu = true; V.offen = null; V.link = null; V.meldung = ''; zeichne(); }, 'pri')
+      ? knopf('＋ Neues Mitglied einladen', () => verlassen(() => { V.neu = true; V.offen = null; V.link = null; V.meldung = ''; zeichne(); }), 'pri')
       : el('p', { class: 'leer' }, revierAdmin() && !admin()
         ? 'Zum Einladen zuerst den Schalter „Revieradmin“ unter dem Benutzer-Knopf einschalten.'
         : 'Lege zuerst unter „Revier“ einen Revierbogen an.'));
@@ -171,33 +187,51 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       // Den Admin eines Bogens ändert nur der Admin Gesamt
       const gesperrt = !admin() && meineBoegen().every(b => { const w = p.boegen.get(b.id); return w && (w.kitz === 'bogenadmin' || w.jagd === 'bogenadmin'); });
       if (!gesperrt && meineBoegen().length) {
-        // Sich selbst und Revieradmins kann man nicht archivieren
-        if (auf && p.id !== api.meineId() && !p.revierAdmin) karte.append(el('div', { class: 'acts' }, knopf('Archivieren und Rechte entziehen', async () => {
-          const nur = admin() ? '' : ' in deinem Revierbogen';
-          if (!await frage(`${p.name} archivieren und alle Rechte${nur} entziehen? Künftige Hochsitz-Belegungen werden frei. Abschüsse und Buchungen bleiben erhalten.`, 'Archivieren')) return;
-          aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
-        }, 'klein archivknopf')));
-        if (!auf) kopf.append(symbolKnopf('✎', 'Rechte ändern', () => { V.offen = p.id; V.neu = false; zeichne(); }, 'stift'));
+        if (!auf) kopf.append(symbolKnopf('✎', 'Rechte ändern', () => verlassen(() => { V.offen = p.id; V.neu = false; zeichne(); }), 'stift'));
         else {
           const pilot = el('input', { type: 'checkbox' });
           pilot.checked = S.piloten.has(p.id);
           const felder = rechteFelder(id => { const w = p.boegen.get(id) || {}; return { kitz: w.kitz, jagd: w.jagd }; }, [...p.boegen.keys()][0],
             { pilot: el('label', { class: 'haken' }, pilot, ' Drohnenpilot (P)') });
+          const alt = V.namen.get(p.id);
+          const namen = alt && namenFelder(alt.nachname ? alt : { nachname: p.name });
           const speichern = () => aktion(async () => {
+            if (namen) {
+              if (namen.fehlt()) throw new Error('Bitte den Nachnamen eintragen.');
+              const w = namen.werte();
+              if (w.vorname !== alt.vorname || w.nachname !== alt.nachname) await api.aufrufen('name_setzen', { p_revier: S.revierId, p_benutzer: p.id, p_vorname: w.vorname, p_nachname: w.nachname });
+            }
             if (pilot.checked !== S.piloten.has(p.id)) await api.aufrufen('drohnenpilot_setzen', { p_revier: S.revierId, p_benutzer: p.id, p_an: pilot.checked });
             for (const w of felder.aenderungen()) await api.aufrufen('rechte_setzen', { p_revier: S.revierId, p_benutzer: p.id, ...w });
             V.offen = null;
           }, 'Gespeichert.');
-          kopf.append(symbolKnopf('Speichern', 'Speichern', speichern, 'speichern'), symbolKnopf('✕', 'Schließen', () => { V.offen = null; zeichne(); }, 'zux'));
+          kopf.append(symbolKnopf('Speichern', 'Speichern', speichern, 'speichern'));
+          // Stand beim Öffnen; auch ein noch nicht gespeichertes Datum beim Begehungsschein zählt
+          const eingaben = () => JSON.stringify([namen && namen.werte(), pilot.checked, [...karte.querySelectorAll('input[type=date]')].map(i => i.value)]);
+          let vorher = null;
+          queueMicrotask(() => { vorher = eingaben(); });
+          V.pruefe = { geaendert: () => felder.aenderungen().length > 0 || eingaben() !== vorher, speichern };
+          // Sich selbst und Revieradmins kann man nicht archivieren
+          if (p.id !== api.meineId() && !p.revierAdmin) kopf.append(symbolKnopf('Löschen', 'Archivieren und Rechte entziehen', async () => {
+            const nur = admin() ? '' : ' in deinem Revierbogen';
+            if (!await frage(`${p.name} wird archiviert und die Rechte${nur} werden entzogen. Künftige Hochsitz-Belegungen werden frei, Abschüsse und Buchungen bleiben erhalten.`, 'Archivieren')) return;
+            aktion(() => api.aufrufen('mitglied_archivieren', { p_revier: S.revierId, p_benutzer: p.id }), `${p.name} ist archiviert.`);
+          }, 'loeschen'));
+          if (namen) karte.append(...namen.knoten);
           karte.append(felder.node);
           if (!p.revierAdmin) karte.append(el('p', { class: 'leer' }, '„keine“ bei beiden entfernt die Person aus diesem Bogen.'));
         }
       }
       const jagdBoegen = meineBoegen().filter(b => (p.boegen.get(b.id) || {}).jagd).map(b => b.id);
       // Fremde Bogen-Admins ändert man nicht, ihre Nachweise sieht man trotzdem über den Stift
-      if (gesperrt && jagdBoegen.length) kopf.append(auf
-        ? symbolKnopf('✕', 'Schließen', () => { V.offen = null; zeichne(); }, 'zux')
-        : symbolKnopf('✎', 'Ansehen', () => { V.offen = p.id; V.neu = false; zeichne(); }, 'stift'));
+      if (gesperrt && jagdBoegen.length && !auf) kopf.append(symbolKnopf('✎', 'Ansehen', () => verlassen(() => { V.offen = p.id; V.neu = false; zeichne(); }), 'stift'));
+      // Geöffnete Karte: ein Tipp auf den Namen schließt sie wieder
+      if (auf) {
+        const zu = () => verlassen(() => { V.offen = null; zeichne(); });
+        Object.assign(titel, { tabIndex: 0, title: 'Schließen', onclick: zu, onkeydown: ev => { if (ev.key === 'Enter') zu(); } });
+        titel.setAttribute('role', 'button');
+        titel.classList.add('zuklappen');
+      }
       if (auf && jagdBoegen.length) karte.append(scheine.kasten(p.id, p.name, jagdBoegen, V.schein === p.id,
         auf => { V.schein = auf ? p.id : (V.schein === p.id ? null : V.schein); },
         async () => { V.meldung = `Nachweise für ${p.name} gespeichert.`; await neuLaden(); zeichne(); }));
@@ -812,15 +846,16 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   function zeichne() {
+    V.pruefe = null;
     const offen = V.reiter === 'boegen' && admin() && S.boegen.find(b => b.id === V.bogen);
     if (offen) { dialog.replaceChildren(...bogenDetail(offen)); return; }
     const reiter = [['mitglieder', 'Mitglieder'], ['landwirte', 'Landwirte'], ['fotos', 'Pflichtfelder'], ...(admin() ? [['boegen', 'Revier']] : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
     if (!reiter.some(r => r[0] === V.reiter)) V.reiter = 'mitglieder';
-    const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => { V.reiter = id; V.meldung = ''; zeichne(); }, V.reiter === id ? 'pri klein' : 'klein')));
+    const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => verlassen(() => { V.reiter = id; V.meldung = ''; zeichne(); }), V.reiter === id ? 'pri klein' : 'klein')));
     const inhalt = el('div', { class: 'vinhalt' });
     ({ mitglieder, landwirte, fotos, boegen, abrechnung })[V.reiter](inhalt);
     const oben = dialog.scrollTop;
-    const zux = knopf('✕', () => dialog.close(), 'zux'); zux.setAttribute('aria-label', 'Schließen');
+    const zux = knopf('✕', () => verlassen(() => dialog.close()), 'zux'); zux.setAttribute('aria-label', 'Schließen');
     dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), zux), leiste);
     // Admin Revierbogen in mehreren Bögen: hier wählt man, welchen man verwaltet
     if (!admin() && meineBoegen().length > 1) {
@@ -838,7 +873,10 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   async function oeffnen(start) {
-    if (!dialog) { dialog = el('dialog', { class: 'feedback verwaltung' }); document.body.append(dialog); }
+    if (!dialog) { dialog = el('dialog', { class: 'feedback verwaltung' }); document.body.append(dialog);
+      // Auch die Esc- bzw. Zurück-Taste fragt nach
+      dialog.addEventListener('cancel', ev => { if (V.pruefe && V.pruefe.geaendert()) { ev.preventDefault(); verlassen(() => dialog.close()); } });
+    }
     V.meldung = ''; V.link = null; V.offen = null; V.bogen = null;
     V.neu = start === 'einladen';
     if (typeof start === 'string') V.reiter = V.neu ? 'mitglieder' : start;

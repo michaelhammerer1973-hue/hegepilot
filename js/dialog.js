@@ -11,7 +11,7 @@ function bau(tag, klasse, text) {
 
 // wert() liefert das Ergebnis bei Bestätigung; bei ✕ oder Esc gilt "ohne".
 // Unter dem Text: ✕ (abbrechen) links, die Aktion rechts – kein zweiter Knopf für dasselbe.
-function fenster({ text, ja, nein, feld, wert, ohne }) {
+function fenster({ text, ja, nein, zweit, feld, wert, ohne }) {
   return new Promise(fertig => {
     const d = bau('dialog', 'feedback frage');
     const form = bau('form');
@@ -28,11 +28,13 @@ function fenster({ text, ja, nein, feld, wert, ohne }) {
     const reihe = bau('div', 'acts');
     const ab = nein ? knopf('✕', 'btn zux', () => d.close()) : null;
     if (ab) { ab.setAttribute('aria-label', nein); ab.title = nein; reihe.append(ab); }
+    // Selten eine dritte Wahl zwischen ✕ und Aktion, z. B. „Ohne Speichern schließen“; liefert 'zweit'
+    if (zweit) reihe.append(knopf(zweit, 'btn klein zweit', () => d.close('zweit')));
     reihe.append(ok);
     form.append(bau('p', 'fragetext', text), ...(feld ? [feld] : []), reihe);
     form.addEventListener('submit', ev => { ev.preventDefault(); d.close('ja'); });
     d.append(form);
-    d.addEventListener('close', () => { const antwort = d.returnValue === 'ja' ? wert() : ohne; d.remove(); fertig(antwort); });
+    d.addEventListener('close', () => { const antwort = d.returnValue === 'ja' ? wert() : d.returnValue === 'zweit' ? 'zweit' : ohne; d.remove(); fertig(antwort); });
     document.body.append(d);
     d.showModal();
     (feld ? feld.querySelector('input') || feld : ab && HEIKEL.test(ja) ? ab : ok).focus();
