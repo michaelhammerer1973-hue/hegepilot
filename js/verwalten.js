@@ -1,14 +1,13 @@
 import { LAENDER, setzeLand } from './karten.js';
 // „Revier verwalten“: Mitglieder und ihre Rechte, Einladungen, Pflichtfelder, Revierbögen und Teams.
 // Die Datenbank prüft jede Änderung; der Admin Revierbogen sieht nur seinen Bogen.
-import { alterPflicht, gewichtPflicht } from './pflicht.js';
+import { alterPflicht, gewichtPflicht, fotoPflicht } from './pflicht.js';
 import * as api from './api.js';
 import * as abr from './abrechnung.js';
 import { link } from './recht.js';
 import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
-import { WILDARTEN } from './jagd.js';
-import { istSchalen } from './wildarten.js';
+import { SCHALEN, HAARWILD, FEDERWILD, istSchalen, istTrophaee } from './wildarten.js';
 import { sortiere } from './reihenfolge.js';
 import { polygon, ueberlappt, ecken, hektar } from './zeichnen.js';
 import { frage, hinweis, namenFelder, nachNachname } from './dialog.js';
@@ -66,7 +65,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       api.aufrufen('archiv_liste', { p_revier: S.revierId }).catch(() => []),
       api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('foto_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart} ${r.geschlecht}`).catch(() => []),
       // null: das SQL-Skript 67 fehlt noch
-      api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('gewicht_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart}`).catch(() => null),
+      api.jeBogen(meineBoegen().map(b => b.id), () => api.abfragen('gewicht_regeln', `revier_id=eq.${S.revierId}&select=*`), r => `${r.bogen_id} ${r.wildart} ${r.klasse || ''}`).catch(() => null),
     ]);
     // Vor- und Nachname derer, die man berichtigen darf (leer, solange SQL 72 fehlt)
     V.namen = new Map((await api.aufrufen('mitglied_namen', { p_revier: S.revierId }).catch(() => [])).map(z => [z.benutzer_id, z]));
@@ -697,33 +696,62 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   }
 
   /* ---------- Pflichtfelder beim Abschuss: Alter, Gewicht und Foto ---------- */
+  // Haarwild und Federwild klappen auf; beim Schalenwild lässt sich je Wildart oder je Klasse anhaken
   function fotos(ziel) {
     ziel.append(el('p', { class: 'leer' }, 'Angehakt = Pflicht beim Melden eines Abschusses. Alter in Jahren, Gewicht aufgebrochen. Das Foto sehen nur der Erleger und der Admin des Bogens.'));
     const boegen = meineBoegen();
+    const gilt = {
+      alter_pflicht: (b, w, k) => alterPflicht(V.gewicht || [], b, w, k),
+      pflicht: (b, w, k) => gewichtPflicht(V.gewicht || [], b, w, k),
+      foto_pflicht: (b, w, k) => fotoPflicht(V.gewicht || [], V.regeln, b, w, k),
+    };
+    const namen = { alter_pflicht: 'Alter', pflicht: 'Gewicht', foto_pflicht: 'Foto' };
+    // Für welche Klassen eine Spalte gefragt ist ('' = die Wildart hat keine Klassen)
+    const klassen = (w, spalte) => (!istSchalen(w) ? (spalte === 'foto_pflicht' ? [''] : [])
+      : SCHALEN[w].filter(k => spalte !== 'alter_pflicht' || (k[1] === 'männlich' && istTrophaee(k[0]))).map(k => k[0]));
+
+    // klasse '' = für die ganze Wildart: dann fallen abweichende Angaben einzelner Klassen weg
+    const setze = (b, w, klasse, spalte, an) => aktion(() => api.mitBogen(b.id, async () => {
+      const basis = `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}`;
+      if (V.gewicht.some(r => r.bogen_id === b.id && r.wildart === w && (r.klasse || '') === klasse)) {
+        await geprueft(api.aendern('gewicht_regeln', `${basis}&klasse=eq.${encodeURIComponent(klasse)}`, { [spalte]: an }));
+      } else await api.einfuegen('gewicht_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, klasse, [spalte]: an });
+      if (!klasse && V.gewicht.some(r => r.bogen_id === b.id && r.wildart === w && r.klasse && r[spalte] != null)) {
+        await api.aendern('gewicht_regeln', `${basis}&klasse=neq.`, { [spalte]: null });
+      }
+    }), 'Gespeichert.');
+
+    const haken = (b, w, klasse, spalte) => {
+      const liste = klasse ? klassen(w, spalte).filter(k => k === klasse) : klassen(w, spalte);
+      if (!liste.length) return el('span');
+      const an = liste.filter(k => gilt[spalte](b.id, w, k)).length;
+      const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${klasse} ${namen[spalte]}` });
+      h.checked = an === liste.length;
+      h.indeterminate = an > 0 && an < liste.length;
+      h.disabled = !V.gewicht;
+      h.addEventListener('change', () => setze(b, w, klasse, spalte, h.checked));
+      return el('label', {}, h);
+    };
+    const zellen = (b, w, klasse = '') => ['alter_pflicht', 'pflicht', 'foto_pflicht'].map(sp => haken(b, w, klasse, sp));
+
+    // Aufgeklapptes bleibt nach dem Speichern offen
+    V.pfOffen ||= new Set();
+    const klappe = (schluessel, klasse, kopf, inhalt) => {
+      const d = el('details', { class: klasse }, kopf, ...inhalt);
+      d.open = V.pfOffen.has(schluessel);
+      d.addEventListener('toggle', () => { if (d.open) V.pfOffen.add(schluessel); else V.pfOffen.delete(schluessel); });
+      return d;
+    };
+    const art = (b, w) => (!istSchalen(w)
+      ? el('div', { class: 'fotozeile' }, el('span', {}, w), ...zellen(b, w))
+      : klappe(`${b.id} ${w}`, 'pfart', el('summary', { class: 'fotozeile' }, el('span', {}, w), ...zellen(b, w)),
+        SCHALEN[w].map(k => el('div', { class: 'fotozeile pfklasse' }, el('span', {}, k[0]), ...zellen(b, w, k[0])))));
+
     for (const b of boegen) {
-      // Alter und Gewicht stehen in derselben Regel je Wildart
-      const regel = (w, spalte, name, gilt) => {
-        const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${name}` });
-        h.checked = gilt(V.gewicht || [], b.id, w);
-        h.disabled = !V.gewicht;
-        h.addEventListener('change', () => aktion(() => api.mitBogen(b.id, async () => {
-          const filter = `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}`;
-          const vorhanden = V.gewicht.some(r => r.bogen_id === b.id && r.wildart === w);
-          if (vorhanden) await geprueft(api.aendern('gewicht_regeln', filter, { [spalte]: h.checked }));
-          else await api.einfuegen('gewicht_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, pflicht: gewichtPflicht(V.gewicht, b.id, w), [spalte]: h.checked });
-        }), 'Gespeichert.'));
-        return el('label', {}, h);
-      };
-      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), ...(istSchalen(w) ? [regel(w, 'alter_pflicht', 'Alter', alterPflicht), regel(w, 'pflicht', 'Gewicht', gewichtPflicht)] : [el('span'), el('span')]), ...['männlich', 'weiblich'].map(g => {
-        const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${g}` });
-        h.checked = V.regeln.some(r => r.bogen_id === b.id && r.wildart === w && r.geschlecht === g);
-        h.addEventListener('change', () => aktion(async () => {
-          if (h.checked) await api.einfuegen('foto_regeln', { bogen_id: b.id, revier_id: S.revierId, wildart: w, geschlecht: g });
-          else await api.mitBogen(b.id, () => api.loeschen('foto_regeln', `bogen_id=eq.${b.id}&wildart=eq.${encodeURIComponent(w)}&geschlecht=eq.${encodeURIComponent(g)}`));
-        }, 'Gespeichert.'));
-        return el('label', {}, h);
-      })));
-      ziel.append(el('div', { class: 'msg fotoliste' }, el('div', { class: 'fotozeile' }, el('b', {}, boegen.length > 1 ? b.name : 'Wildart'), el('b', {}, 'Alter'), el('b', {}, 'Gewicht'), el('b', {}, 'Foto ♂'), el('b', {}, 'Foto ♀')), ...zeilen));
+      const gruppe = (titel, arten) => klappe(`${b.id} ${titel}`, 'pfgruppe', el('summary', {}, titel), arten.map(w => art(b, w)));
+      ziel.append(el('div', { class: 'msg fotoliste' },
+        el('div', { class: 'fotozeile' }, el('b', {}, boegen.length > 1 ? b.name : 'Wildart'), el('b', {}, 'Alter'), el('b', {}, 'Gewicht'), el('b', {}, 'Foto')),
+        gruppe('Haarwild', [...Object.keys(SCHALEN), ...HAARWILD]), gruppe('Federwild', FEDERWILD)));
     }
   }
 

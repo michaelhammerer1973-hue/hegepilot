@@ -520,7 +520,7 @@ body.jzansicht .inhalt{display:none}
 .kartenbox .legende[open] summary{width:100%}
 .kartenbox:not(:has(.kexport)) .legende{top:10px}
 .kopfknoepfe{display:grid;gap:8px;justify-items:end}.kopfknoepfe .btn{box-sizing:border-box;width:46px;height:46px;min-width:46px;padding:0;justify-content:center}
-.fotozeile{display:grid;grid-template-columns:1fr 44px 56px 46px 46px;font-size:14px;align-items:center;min-height:44px;gap:4px}.fotozeile label{display:flex;justify-content:center;align-items:center;min-height:44px}.fotozeile input{width:22px;height:22px;min-height:0}.fotozeile b:nth-child(n+2){text-align:center}.msg.fotoliste{gap:0}
+.fotozeile{display:grid;grid-template-columns:1fr 46px 60px 46px;font-size:14px;align-items:center;min-height:44px;gap:4px}.fotozeile label{display:flex;justify-content:center;align-items:center;min-height:44px}.fotozeile input{width:22px;height:22px;min-height:0}.fotozeile b:nth-child(n+2){text-align:center}.msg.fotoliste{gap:0}
 #panel .datumzeile>a.btn{box-sizing:border-box;width:46px;height:46px;min-width:46px;padding:0;justify-content:center;margin-left:auto}
 /* Ein Schließen-Knopf für die ganze App: ✕ mit orangem Rahmen */
 .btn.zux,.installzu.zux{box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;min-width:46px;min-height:46px;padding:0;border:3px solid var(--gelb);border-radius:10px;font-size:20px;line-height:1}
@@ -1017,6 +1017,13 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 #jform .artgewaehlt{text-align:left;font-weight:700}
 #jform .artliste{display:flex;flex-direction:column;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 #jform .artliste .artzeile{display:block;width:100%;flex:0 0 auto;border:0;border-radius:0;text-align:left;min-height:44px}
+.fotoliste summary{cursor:pointer;min-height:44px}
+.fotoliste .pfgruppe>summary{display:flex;align-items:center;gap:6px;font-weight:700;border-top:1px solid var(--line)}
+.fotoliste summary::-webkit-details-marker{display:none}.fotoliste summary{list-style:none}
+.fotoliste .pfgruppe>summary::after{content:'▸';color:var(--muted)}.fotoliste .pfgruppe[open]>summary::after{content:'▾'}
+.fotoliste .pfgruppe>.fotozeile,.fotoliste .pfart>summary{padding-left:10px}
+.fotoliste .pfart>summary>span::after{content:' ▸';color:var(--muted)}.fotoliste .pfart[open]>summary>span::after{content:' ▾'}
+.fotoliste .pfklasse{padding-left:22px;color:var(--muted)}
 #jform .artkopf{padding:6px 10px 2px;font-size:12px;font-weight:700;color:var(--muted)}
 .kschalter.kunten{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .kschalter .fallknopf svg{display:block;width:28px;height:28px}

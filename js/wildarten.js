@@ -14,7 +14,7 @@ export const SCHALEN = {
   Muffelwild: [...['Widder Ia', 'Widder Ib', 'Widder IIa', 'Widder IIb'].map(k => [k, m]), ['Altschaf', w], ['Schmalschaf', w], ['Lamm', null]],
 };
 
-const HAARWILD = ['Feldhase', 'Schneehase', 'Wildkaninchen', 'Murmeltier', 'Fuchs', 'Steinmarder', 'Baummarder', 'Fischotter', 'Iltis',
+export const HAARWILD = ['Feldhase', 'Schneehase', 'Wildkaninchen', 'Murmeltier', 'Fuchs', 'Steinmarder', 'Baummarder', 'Fischotter', 'Iltis',
   'Hermelin', 'Mauswiesel', 'Dachs', 'Waschbär', 'Marderhund', 'Nutria', 'Luchs', 'Wildkatze', 'Biber'];
 export const FEDERWILD = ['Auerwild', 'Birkwild', 'Rackelwild', 'Rebhuhn', 'Fasan', 'Ringeltaube', 'Türkentaube', 'Waldschnepfe', 'Blässhuhn',
   'Höckerschwan', 'Graureiher', 'Gänsesäger', 'Graugans', 'Saatgans', 'Kanadagans', 'Nilgans', 'Stockente', 'Krickente', 'Knäkente',

@@ -1,7 +1,7 @@
 // HegePilot – Ansicht „Jagd“: Einrichtungen auf der Karte, Belegung, Abschussmeldung, Änderungsanträge, Strecke.
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
-import { alterPflicht, gewichtPflicht } from './pflicht.js';
+import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
 import { nadel } from './hochsitz.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
@@ -128,9 +128,8 @@ export function erzeugeJagd(c) {
   const wer = a => a.erleger_name || '–';
 
   /* ---------- Laden ---------- */
-  // Foto-Pflicht: der Admin des Bogens legt je Wildart und Geschlecht fest, ob ein Foto nötig ist
-  const fotoPflicht = (bogen, wildart, geschlecht) => J.regeln.some(r => r.bogen_id === bogen && r.wildart === wildart
-    && (r.geschlecht === geschlecht || (!geschlecht && !istSchalen(wildart))));
+  // Foto-Pflicht: der Admin des Bogens legt je Wildart oder Klasse fest, ob ein Foto nötig ist
+  const fotoPflicht = (bogen, wildart, klasse) => foto(J.gewicht, J.regeln, bogen, wildart, klasse);
   const bogenDerEinr = id => (J.einr.find(e => e.id === Number(id)) || {}).bogen_id;
 
   async function laden() {
@@ -149,7 +148,7 @@ export function erzeugeJagd(c) {
           r => `${r.bogen_id} ${r.wildart} ${r.geschlecht}`).catch(() => []),
         // Eigene Beobachtungen: die Datenbank liefert nur die des angemeldeten Benutzers
         api.abfragen('beobachtungen', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc&limit=200`).catch(() => []),
-        api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('gewicht_regeln', `revier_id=eq.${rev}&select=*`), r => `${r.bogen_id} ${r.wildart}`).catch(() => []),
+        api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('gewicht_regeln', `revier_id=eq.${rev}&select=*`), r => `${r.bogen_id} ${r.wildart} ${r.klasse || ''}`).catch(() => []),
       ]);
       einr.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
       for (const id of c.bogenIds('jagd'))
@@ -330,6 +329,8 @@ export function erzeugeJagd(c) {
   // Rechts oben: das Legendensymbol und darunter der Fallwild-Knopf
   function legendeSpalte() {
     const spalte = el('div', { class: 'kspalte' }, legende());
+    // Der Knopf wird beim Tippen neu gezeichnet: ohne diese Sperre am eigenen Kasten hielte die Karte den Tipp für ihren
+    L.DomEvent.disableClickPropagation(spalte);
     if (meldeBoegen().length) {
       const fall = knopf('', () => melden(leereMeldung({ fallwild: '' })), 'klein icon symbol fallknopf');
       fall.innerHTML = FAEHRTE; fall.title = 'Fallwild melden'; fall.setAttribute('aria-label', 'Fallwild melden');
@@ -461,8 +462,8 @@ export function erzeugeJagd(c) {
         if (schalen) teile.push(el('div', { class: 'feld' }, 'Klasse', wahl(SCHALEN[w.wildart].map(k => [k[0], k[0]]), w.klasse, v => { w.klasse = v; }, 'Klasse')));
         else teile.push(feld('Anzahl', eingabe('anzahl', { type: 'number', min: 1, max: 500, step: 1, inputmode: 'numeric' }, v => parseInt(v, 10))));
         const trophaee = schalen && istTrophaee(w.klasse);
-        const alterMuss = trophaee && !fall && geschlechtVon(w.wildart, w.klasse) === 'männlich' && alterPflicht(J.gewicht, bogen, w.wildart);
-        const kgMuss = schalen && !fall && gewichtPflicht(J.gewicht, bogen, w.wildart);
+        const alterMuss = trophaee && !fall && geschlechtVon(w.wildart, w.klasse) === 'männlich' && alterPflicht(J.gewicht, bogen, w.wildart, w.klasse);
+        const kgMuss = schalen && !fall && gewichtPflicht(J.gewicht, bogen, w.wildart, w.klasse);
         if (trophaee) teile.push(feld(`Alter in Jahren${alterMuss ? ' (Pflicht)' : ''}`, eingabe('alter_jahre', { type: 'number', min: 0, max: 20, step: 1, inputmode: 'numeric', 'data-muss': alterMuss ? '1' : '' }, v => parseInt(v, 10))));
         if (schalen) teile.push(feld(`Gewicht aufgebrochen in kg${kgMuss ? ' (Pflicht)' : ''}`, eingabe('gewicht_kg', { type: 'number', min: 0, step: 0.5, inputmode: 'decimal', 'data-muss': kgMuss ? '1' : '' }, v => parseFloat(String(v).replace(',', '.')))));
       }
@@ -484,7 +485,7 @@ export function erzeugeJagd(c) {
         teile.push(feld('Bogen', auswahlMit('f-bogen', meldeBoegen().map(id => [id, c.bogenName(id)]), w.bogen_id, v => { w.bogen_id = Number(v); bauen(); })));
       teile.push(feld('Bemerkung', eingabe('vermerk', { type: 'text', maxlength: 300 })));
       if (!fall && w.wildart && (f.art === 'neu' || (f.art === 'aendern' && f.abschuss.erleger_id === api.meineId()))) {
-        const muss = fotoPflicht(bogen, w.wildart, schalen ? geschlechtVon(w.wildart, w.klasse) : null);
+        const muss = fotoPflicht(bogen, w.wildart, w.klasse);
         teile.push(el('label', { class: 'feld' }, muss ? 'Foto (Pflicht)' : 'Foto (freiwillig)', datei));
       }
       if (f.art === 'antrag') {
@@ -519,7 +520,7 @@ export function erzeugeJagd(c) {
     if (!w.datum) return 'Bitte das Datum angeben.';
     const fehlt = [...document.querySelectorAll('#jform input[data-muss="1"]')].find(i => i.value === '' || (i.id === 'f-gewicht_kg' && !(parseFloat(i.value) > 0)));
     if (fehlt) return `Bitte ${fehlt.id === 'f-alter_jahre' ? 'das Alter' : 'das Gewicht'} angeben.`;
-    if (w.fallwild == null && fotoPflicht(bogenVon(w), w.wildart, istSchalen(w.wildart) ? geschlechtVon(w.wildart, w.klasse) : null)) {
+    if (w.fallwild == null && fotoPflicht(bogenVon(w), w.wildart, w.klasse)) {
       const hat = f.datei || (f.abschuss && (f.abschuss.foto_pfad || f.abschuss.foto_geloescht));
       if (!hat && f.art === 'neu') return 'Für diesen Abschuss ist ein Foto Pflicht.';
     }
