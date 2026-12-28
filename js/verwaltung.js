@@ -6,6 +6,7 @@ import { linkKasten } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import * as abr from './abrechnung.js';
 import { frage, namenFelder } from './dialog.js';
+import { aufgabenTeil } from './aufgaben.js';
 
 const el = (tag, attrs = {}, ...kinder) => {
   const e = document.createElement(tag);
@@ -16,6 +17,7 @@ const el = (tag, attrs = {}, ...kinder) => {
 const inhalt = document.querySelector('#inhalt');
 const melde = t => { document.querySelector('#meldung').textContent = t; };
 let link = null, offen = null;
+const aufgabenOffen = {};
 
 function einladen(revier) {
   const namen = namenFelder(), handy = el('input', { type: 'tel', placeholder: 'z. B. 0151 2345678' });
@@ -379,9 +381,13 @@ async function zeichne() {
   const zahlungen = await api.aufrufen('zahlungen_offen').catch(() => null);
   const anmeldungOffen = await api.anonym('selbstanmeldung_offen').catch(() => null);
   const anfragen = await api.aufrufen('einrichtung_anfragen_liste').catch(() => []);
+  const aufgaben = await api.abfragen('betreiber_aufgaben', 'select=*').catch(() => null);
   inhalt.replaceChildren();
   if (link) inhalt.append(linkKasten(el, link));
-  inhalt.append(...anfragenTeil(anfragen), ...schalterTeil(anmeldungOffen));
+  inhalt.append(...anfragenTeil(anfragen));
+  if (aufgaben) inhalt.append(...aufgabenTeil({ el, liste: aufgaben, melde, neuZeichnen: zeichne, offen: aufgabenOffen }));
+  else inhalt.append(el('p', { class: 'leer' }, 'To-Dos und Ideenspeicher sind noch nicht eingerichtet (SQL 78).'));
+  inhalt.append(...schalterTeil(anmeldungOffen));
   inhalt.append(...tabelle(reviere), ...geloeschtTeil(geloeschte));
   const name = el('input', { type: 'text', maxlength: 60, required: '', 'aria-label': 'Name des neuen Reviers', placeholder: 'z. B. GJR Musterdorf' });
   const form = el('form', { class: 'vzeile' }, name, el('button', { class: 'btn speichern', type: 'submit', title: 'Anlegen', 'aria-label': 'Revier anlegen' }, 'Anlegen'));

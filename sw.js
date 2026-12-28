@@ -1,13 +1,13 @@
 // HegePilot – Start ohne Netz: die App-Dateien und bereits gesehene Karten-Ausschnitte werden auf dem Gerät gemerkt.
 // Daten aus Supabase merkt sich die Datenschicht (js/api.js), nicht diese Datei.
 // Bei jeder Veröffentlichung VERSION zusammen mit den ?v= in den HTML-Dateien hochzählen.
-const VERSION = '176';
+const VERSION = '177';
 const APP = 'hegepilot-app-' + VERSION;
 const LUFTBILD = 'hegepilot-luftbild';
 const KACHELN_HOECHSTENS = 800;
 
 const MODULE = ['abrechnung', 'neu', 'assistent', 'api', 'arbeit', 'dialog', 'push', 'captcha', 'astro', 'bericht', 'dank', 'darstellung', 'installieren', 'teams', 'drohne', 'einladung', 'feedback', 'flaechen', 'flaechenkarte', 'fotos', 'hochsitz', 'zeichen', 'ibalis', 'info', 'jagd', 'jagduhr', 'jagdzeiten', 'jzregeln', 'karten', 'kasse',
-  'kitz', 'landwirt', 'main', 'offline', 'passwort', 'recht', 'statistik', 'uvv', 'verwalten', 'verwaltung', 'wetter', 'wind', 'windfahne', 'zeichnen', 'scheine', 'zeitraum', 'pflicht', 'wildarten', 'eingeplant', 'meldungen', 'chance', 'chancedaten', 'reihenfolge'];
+  'kitz', 'landwirt', 'main', 'offline', 'passwort', 'recht', 'statistik', 'uvv', 'verwalten', 'verwaltung', 'wetter', 'wind', 'windfahne', 'zeichnen', 'scheine', 'zeitraum', 'pflicht', 'wildarten', 'eingeplant', 'meldungen', 'chance', 'chancedaten', 'reihenfolge', 'gemarkung', 'aufgaben'];
 const DATEIEN = ['./', 'recht/impressum.html', 'recht/datenschutz.html', 'recht/nutzung.html', 'recht/avv.html', 'recht/widerruf.html', 'recht/kuendigen.html', 'js/kuendigen.js', 'js/api.js', 'config.js', 'recht/recht.css', 'index.html', 'landwirt.html', 'verwaltung.html', 'manifest.webmanifest',
   `css/app.css?v=${VERSION}`, `config.js?v=${VERSION}`, ...MODULE.map(m => `js/${m}.js?v=${VERSION}`),
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'vendor/astronomy/astronomy.browser.min.js',
@@ -65,6 +65,8 @@ self.addEventListener('fetch', ev => {
   if (anfrage.method !== 'GET') return;
   const url = new URL(anfrage.url);
   // Nur Luftbilder mit CORS merken (sonst belegen sie ein Vielfaches an Speicher)
+  // Gemarkungsgrenzen braucht man nur beim Anlegen der Reviergrenze: nichts davon auf dem Gerät merken
+  if (url.pathname.includes('/daten/gmk/') || url.pathname.includes('/wfs/')) return;
   if (url.hostname === 'geoservices.bayern.de' || url.hostname === 'owsproxy.lgl-bw.de' || url.hostname === 'sgx.geodatenzentrum.de') { if (anfrage.mode === 'cors') ev.respondWith(kachel(anfrage)); return; }
   if (url.origin !== location.origin) return;
   const fest = url.searchParams.has('v') || /\/(vendor|icons)\//.test(url.pathname);

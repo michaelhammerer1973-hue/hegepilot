@@ -542,11 +542,22 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     if (anderer) throw new Error(`Nicht gespeichert: Die Grenze ragt zu weit in „${anderer.name}“. Revierbögen dürfen sich nicht überlappen. Zum Aufteilen zuerst die Grenze von „${anderer.name}“ verkleinern.`);
   }
 
-  function zeichneGrenze(b) {
+  // Vorschlag aus den amtlichen Gemarkungen: erst nach bestätigtem Hinweis, die Bestätigung wird gespeichert
+  async function ausGemarkung(b) {
+    const ja = await frage('Die Gemarkungsgrenze ist nur eine Orientierungshilfe, um dein Revier einfacher anzulegen. Für Grenzen und Größe bist du als Revierinhaber selbst verantwortlich.', 'Verstanden');
+    if (!ja) return;
+    try { await api.aufrufen('zustimmen', { p_dokument: 'grenze', p_version: '2026-12-28', p_revier: S.revierId }); }
+    catch (e) { V.meldung = 'Die Bestätigung ließ sich nicht speichern: ' + e.message; return zeichne(); }
+    const land = (S.reviere.find(r => r.id === S.revierId) || {}).bundesland || 'BY';
+    zeichneGrenze(b, land);
+  }
+
+  function zeichneGrenze(b, amtlich) {
     dialog.close(); karteZeigen();
     zeichner.starte({
+      amtlich,
       titel: S.boegen.length === 1 ? 'Reviergrenze' : `Grenze ${b.name}`,
-      punkte: ecken(b.geometrie) || [],
+      punkte: amtlich ? [] : ecken(b.geometrie) || [],
       formular: (punkte, ende, zurueck) => {
         const meldung = el('p', { class: 'meldung', role: 'status' });
         return el('div', { class: 'tool' }, el('p', { class: 'leer' }, `${Math.round(hektar(punkte))} ha. Die bisherige Grenze wird ersetzt.`), meldung,
@@ -632,7 +643,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     const grenze = el('div', { class: 'grenzzeile' },
       el('span', { class: hat ? '' : 'fehlt' }, hat ? `Grenze ✓${ha ? ` ${Math.round(ha)} ha` : ''}` : 'Grenze fehlt (Pflicht)'),
       hat ? symbolKnopf('✎', 'Grenze ändern', () => zeichneGrenze(b), 'stift') : knopf('Einzeichnen', () => zeichneGrenze(b), 'pri klein'),
-      knopf('KML', () => kml.click(), 'klein'), kml);
+      knopf('Gemarkung', () => ausGemarkung(b), 'klein'), knopf('KML', () => kml.click(), 'klein'), kml);
     const chips = el('div', { class: 'teamchips' }, ...teams(b.id).map(t => {
       const c = knopf('', () => teamFenster(b, t), 'teamchip');
       const punkt = el('i'); punkt.style.background = teams(b.id).length > 1 ? t.farbe : '#f4c430';

@@ -1030,3 +1030,9 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 .kschalter:has(.kspalte){align-items:flex-start}
 .kschalter .kspalte{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #panel .fundhinweis{justify-content:space-between;align-items:center}
+
+/* Verwaltung: To-Dos und Ideenspeicher */
+.betreiber details.aufgaben { margin: 12px 0; }
+.betreiber details.aufgaben > summary, .betreiber details.aufgabe > summary { cursor: pointer; min-height: 44px; }
+.betreiber details.aufgaben > summary { line-height: 44px; }
+.betreiber details.aufgabe textarea, .betreiber details.aufgaben textarea { width: 100%; font: inherit; }

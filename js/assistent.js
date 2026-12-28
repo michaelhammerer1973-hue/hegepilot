@@ -23,7 +23,7 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
 
   const SCHRITTE = [
     { titel: 'Revier abstecken', fertig: gezeichnet,
-      text: 'Zeichne die Grenze deines Reviers oder lade eine KML-Datei. Aufteilen in Revierbögen kannst du, musst du aber nicht.',
+      text: 'Übernimm deine Gemarkung als Vorschlag, zeichne die Grenze selbst oder lade eine KML-Datei. Aufteilen in Revierbögen kannst du, musst du aber nicht.',
       tun: () => [knopf('Grenze zeichnen oder laden', () => { klein = true; zeichne(); verwaltung.oeffnen('boegen'); }, 'pri')] },
     { titel: 'Jagdeinrichtungen', fertig: () => false,
       text: 'Setze Hochsitze, Kanzeln, Leitern, Fütterungen und Kirrungen: Art antippen, auf die Karte tippen, Namen eingeben.',

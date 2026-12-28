@@ -1,7 +1,8 @@
 // Umrisse auf der Karte zeichnen: Ecken antippen, ziehen zum Verschieben, „+“ auf einer Kante setzt eine neue Ecke dazwischen. Wird für Feldstücke und Bogengrenzen benutzt.
 // Punkte sind [lat, lng]; gespeichert wird als GeoJSON [lng, lat].
 
-import { kartenhinweis } from './dialog.js';
+import { kartenhinweis, hinweis } from './dialog.js';
+import * as gmk from './gemarkung.js';
 
 // Fläche in Hektar (für Reviergrößen genau genug: ebene Näherung um die Breite des ersten Punkts)
 export function hektar(punkte) {
@@ -67,27 +68,83 @@ export function ueberlappt(geoA, geoB, tiefe = 25) {
 export function erzeugeZeichner({ el, karte, neuZeichnen }) {
   let Z = null, ebene = null;
 
-  // ziel: { titel, punkte?, formular(punkte, ende, zurueck) -> Element }
+  // ziel: { titel, punkte?, amtlich?: 'BY'|'BW', formular(punkte, ende, zurueck) -> Element }
+  // Mit amtlich werden zuerst Gemarkungen angetippt; „Übernehmen“ macht daraus den Umriss zum Anpassen.
   function starte(ziel) {
     Z = { ziel, punkte: [...(ziel.punkte || [])], form: null, schritte: [] };
     karte().doubleClickZoom.disable();
     // Welche Kanten ein „+“ bekommen, hängt vom Zoom ab
-    karte().on('zoomend', zeichneKarte);
+    karte().on('moveend', bewegt);
+    if (ziel.amtlich) {
+      Z.wahl = { alle: new Map(), gewaehlt: new Map(), fehler: '' };
+      karte().attributionControl?.addAttribution(gmk.QUELLE[ziel.amtlich]);
+    }
     neuZeichnen();
+    if (Z.wahl) hole();
   }
+  // Nah genug, um Gemarkungen zu laden und zu unterscheiden
+  const AB_ZOOM = 12;
+  async function hole() {
+    const z = Z;
+    if (!z?.wahl || karte().getZoom() < AB_ZOOM) return;
+    const g = karte().getBounds();
+    try {
+      const neu = await gmk.lade(z.ziel.amtlich, g.getSouth(), g.getWest(), g.getNorth(), g.getEast());
+      if (Z !== z || !z.wahl) return;
+      const vorher = z.wahl.alle.size, war = z.wahl.fehler;
+      neu.forEach(x => z.wahl.alle.set(x.i, x));
+      z.wahl.fehler = '';
+      if (war || z.wahl.alle.size !== vorher) neuZeichnen();
+    } catch (e) { if (Z === z && z.wahl) { z.wahl.fehler = e.message; neuZeichnen(); } }
+  }
+  function bewegt() {
+    if (!Z) return;
+    if (Z.wahl) { hole(); neuZeichnen(); } else zeichneKarte();
+  }
+  const quelleWeg = () => { if (Z.ziel.amtlich) karte().attributionControl?.removeAttribution(gmk.QUELLE[Z.ziel.amtlich]); };
   function ende() {
     if (!Z) return;
+    quelleWeg();
     Z = null;
-    karte().off('zoomend', zeichneKarte);
+    karte().off('moveend', bewegt);
     if (ebene) { ebene.remove(); ebene = null; }
     karte().doubleClickZoom.enable();
     neuZeichnen();
   }
   function punkt(latlng) {
     if (!Z || Z.form) return;
+    if (Z.wahl) return waehle(latlng);
     merke();
     Z.punkte.push([latlng.lat, latlng.lng]);
     neuZeichnen();
+  }
+
+  async function waehle(latlng) {
+    const z = Z;
+    if (karte().getZoom() < AB_ZOOM) return karte().setView(latlng, AB_ZOOM);
+    const finde = () => [...z.wahl.alle.values()].find(x => gmk.enthaelt(x, latlng.lat, latlng.lng));
+    if (!finde()) await hole();
+    const x = Z === z && z.wahl && finde();
+    if (!x) return;
+    if (z.wahl.gewaehlt.has(x.i)) z.wahl.gewaehlt.delete(x.i); else z.wahl.gewaehlt.set(x.i, x);
+    neuZeichnen();
+  }
+  function uebernehmen() {
+    const { ringe, loecher } = gmk.vereinige([...Z.wahl.gewaehlt.values()]);
+    if (ringe.length !== 1) return hinweis('Die gewählten Gemarkungen hängen nicht zusammen. Bitte nur angrenzende wählen.');
+    quelleWeg();
+    Z.punkte = gmk.vereinfache(ringe[0]).map(([lng, lat]) => [lat, lng]);
+    Z.wahl = null;
+    karte().fitBounds(Z.punkte, { padding: [30, 30] });
+    neuZeichnen();
+    if (loecher) hinweis('Eine eingeschlossene Fläche, die du nicht gewählt hast, wird mitgerechnet.');
+  }
+  function zeichneWahl() {
+    for (const x of Z.wahl.alle.values()) {
+      const an = Z.wahl.gewaehlt.has(x.i);
+      L.polygon(x.r.map(r => r.map(([lng, lat]) => [lat, lng])), { color: an ? '#ff00c8' : '#b000d0', weight: an ? 4 : 2, opacity: an ? 1 : 0.8,
+        fill: an, fillOpacity: 0.25, interactive: false }).addTo(ebene);
+    }
   }
 
   // Stand vor jeder Änderung, für „Zurück“
@@ -102,9 +159,19 @@ export function erzeugeZeichner({ el, karte, neuZeichnen }) {
     if (ebene) { ebene.remove(); ebene = null; }
     if (!Z) return;
     ebene = L.layerGroup().addTo(karte());
+    if (Z.wahl) return zeichneWahl();
     umriss();
     if (Z.form) return;
+    // Bei vielen Ecken (übernommene Grenze) nur die im Ausschnitt und mit Abstand; beim Hineinzoomen kommen alle
+    const viele = Z.punkte.length > 60, rahmen = viele && karte().getBounds();
+    let letzte = null;
     Z.punkte.forEach((p, i) => {
+      if (viele) {
+        if (!rahmen.contains(p)) return;
+        const hier = karte().latLngToContainerPoint(p);
+        if (letzte && hier.distanceTo(letzte) < 30) return;
+        letzte = hier;
+      }
       const icon = L.divIcon({ className: 'eckpunkt', iconSize: [28, 28], iconAnchor: [14, 14], html: '<i></i>' });
       const m = L.marker(p, { icon, draggable: true, keyboard: false }).addTo(ebene);
       m.on('dragstart', merke);
@@ -140,6 +207,15 @@ export function erzeugeZeichner({ el, karte, neuZeichnen }) {
   const abbruch = klick => { const b = knopf('✕', klick, 'zux abbruch'); b.title = 'Abbrechen'; b.setAttribute('aria-label', 'Abbrechen'); return b; };
 
   function zeichnePanel(p) {
+    if (Z.wahl) {
+      const liste = [...Z.wahl.gewaehlt.values()];
+      const ha = liste.reduce((s, x) => s + x.r.reduce((t, r) => t + gmk.ringHektar(r), 0), 0);
+      kartenhinweis(Z.wahl.fehler || (karte().getZoom() < AB_ZOOM ? 'Näher heranzoomen oder auf dein Gebiet tippen'
+        : liste.length ? `${liste.map(x => x.n).join(' + ')} · ${Math.round(ha)} ha` : 'Auf deine Gemarkung tippen'));
+      const ok = knopf('Übernehmen', uebernehmen, 'pri');
+      ok.disabled = !liste.length;
+      return p.append(el('div', { class: 'zleiste' }, abbruch(ende), ok));
+    }
     const n = Z.punkte.length;
     const ha = n > 2 ? ` · ${hektar(Z.punkte).toLocaleString('de-DE', { maximumFractionDigits: 1 })} ha` : '';
     if (Z.form) {
