@@ -1058,4 +1058,18 @@ body:has(#jform) #assistent.klein{display:none}
 #jagdbereich table.kurz.beob th:nth-child(1){width:66px}#jagdbereich table.kurz.beob th:nth-child(2){width:60px}#jagdbereich table.kurz.beob th:nth-child(3){width:86px}
 #jagdbereich table.kurz.beob th,#jagdbereich table.kurz.beob td{padding-inline:2px;font-size:13px}
 .ringzahl{font-size:11px;font-weight:700;text-align:center;line-height:14px;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff;pointer-events:none}
-.kopfleiste .flugkarte{min-height:44px;padding:0 10px;font-size:13px;flex:none;text-decoration:none;display:inline-flex;align-items:center}
+/* Gast-Zugang (gast.html) */
+.gastleiste{position:absolute;left:64px;right:10px;bottom:34px;z-index:1000;display:flex;gap:8px;justify-content:flex-end;box-shadow:none}
+.gastleiste .btn{box-shadow:0 1px 5px #0006}
+.gastblatt{overflow:auto;max-height:70vh;padding-bottom:20px}
+.gastkopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gastslot{display:flex;align-items:center;gap:10px;min-height:44px}.gastslot b{width:70px}.gastslot .btn{margin-left:auto}
+.gastsitz{background:none;border:0;display:flex;justify-content:center;align-items:flex-end;padding-bottom:7px}
+.gastblatt .einlform input,.gastblatt .einlform select{min-height:44px;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px;width:100%;box-sizing:border-box}
+.gastleiste .btn{white-space:nowrap;padding:8px 10px}
+.gaeste{display:grid;gap:8px;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.gaeste h3{margin:0}.gaeste>.btn{justify-self:start}
+/* Flugkarte (nur Drohnenpiloten): unter dem Legendensymbol; die geöffnete Legende liegt darüber */
+#flugknopf{position:absolute;right:10px;top:118px;z-index:999;box-sizing:border-box;width:46px;height:46px;min-height:46px;padding:0;justify-content:center;background:var(--card);color:var(--ink);box-shadow:0 1px 5px #0006}
+#flugknopf[hidden]{display:none}
+.kartenbox:not(:has(.kexport)) #flugknopf{top:64px}
+body.zeichnet #flugknopf,body.setzt #flugknopf{display:none}

@@ -9,6 +9,7 @@ import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { SCHALEN, HAARWILD, FEDERWILD, istSchalen, istTrophaee } from './wildarten.js';
 import { sortiere } from './reihenfolge.js';
+import { gaesteAbschnitt } from './gaeste.js';
 import { polygon, ueberlappt, ecken, hektar } from './zeichnen.js';
 import { frage, hinweis, namenFelder, nachNachname, vorgabeBogen, merkeBogen } from './dialog.js';
 
@@ -239,6 +240,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
     offeneEinladungen(ziel, V.einladungen.filter(e => !e.landwirt_id));
     archiv(ziel);
+    ziel.append(gaesteAbschnitt(el, { revierId: S.revierId, revierName: revierName(), boegen: meineBoegen(), bogenName }));
   }
 
   // Karte am Griff packen und ziehen. Während des Ziehens zeigen alle nur den Namen.

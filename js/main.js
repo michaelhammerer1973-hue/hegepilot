@@ -376,6 +376,11 @@ function zeichneKarte() {
   zeichner.zeichneKarte();
 }
 
+// Amtliche Drohnen-Flugkarte (dipul) an der gewählten Fläche, sonst in der Kartenmitte; die Adresse erwartet erst Länge, dann Breite
+$('#flugknopf').addEventListener('click', ev => {
+  const ort = kitz.flugziel() || karte.getCenter();
+  ev.currentTarget.href = `https://maptool-dipul.dfs.de/geozones@${ort.lng.toFixed(5)},${ort.lat.toFixed(5)}?zoom=15`;
+});
 // Die geöffnete Legende klappt bei jedem Tipp außerhalb wieder ein
 document.addEventListener('pointerdown', ev => {
   for (const l of document.querySelectorAll('#legende, .jlegende')) if (l.open && !l.contains(ev.target)) l.open = false;
@@ -385,6 +390,8 @@ function zeichneLegende() {
   const rahmen = $('#legende'), l = rahmen.querySelector('.legendeinhalt'); l.replaceChildren();
   // Die Jagd hat ihre eigene Legende unter den Schaltern „Ansitz“ und „Sonstiges“
   rahmen.hidden = S.ansicht === 'jagd';
+  // Flugzeug unter der Legende: nur in der Kitzsuche und nur für Drohnenpiloten
+  $('#flugknopf').hidden = !(S.ansicht === 'kitz' && S.piloten && S.piloten.has(api.meineId()));
   if (rahmen.hidden) return;
   const punkt = (farbe, text) => el('span', {}, el('i', { class: 'sw', style: `background:${farbe}` }), text);
   // Eine Spalte je Bogen: links Westen, rechts Osten; unter dem Bogen seine Teams

@@ -341,6 +341,13 @@ export async function fotoLaden(pfad) {
   if (!res.ok) throw new ApiError('Das Foto konnte nicht geladen werden.', res.status);
   return res.blob();
 }
+// Foto eines Jagdgasts (ohne Konto): in seinen eigenen Ordner, die Datenbank prüft das (SQL 80)
+export async function gastFoto(pfad, blob) {
+  let res;
+  try { res = await fetch(`${SUPABASE_URL}/storage/v1/object/abschussfotos/${pfad}`, { method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'image/jpeg' }, body: blob }); }
+  catch { throw new ApiError('Keine Verbindung zum Server.', 0, true); }
+  if (!res.ok) throw new ApiError('Das Foto konnte nicht gespeichert werden (' + res.status + ').', res.status);
+}
 // Für das Löschen eines Reviers: meldet, ob die Datei wirklich weg ist
 export const dateiEntfernen = async (bucket, pfad) => {
   const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}/${pfad}`, { method: 'DELETE', headers: await speicherKopf() }).catch(() => null);

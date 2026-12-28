@@ -537,10 +537,6 @@ export function erzeugeKitz(c) {
     // Oben das Handeln (Schritt zurück bzw. erster Schritt neben dem ✕), die Angaben zur Fläche ganz unten
     const oben = el('div', { class: 'kopfleiste' }, zu);
     p.append(oben);
-    // Amtliche Drohnen-Flugkarte (dipul) klein oben neben dem ✕; die Adresse erwartet erst Länge, dann Breite
-    const mitte = window.L.geoJSON(f.geometrie).getBounds().getCenter();
-    oben.insertBefore(el('a', { class: 'btn klein flugkarte', target: '_blank', rel: 'noopener',
-      href: `https://maptool-dipul.dfs.de/geozones@${mitte.lng.toFixed(5)},${mitte.lat.toFixed(5)}?zoom=15` }, 'Flugkarte'), zu);
     const zurueck = (text, fn) => oben.prepend(knopf(`‹ ${text}`, fn, 'zurueck'));
     const haupt = (...knoepfe) => p.append(el('div', { class: 'acts schritt' }, ...knoepfe));
     const mt = meinTeam(f);
@@ -736,5 +732,5 @@ export function erzeugeKitz(c) {
   const oeffne = (bereich = 'teams') => { K.sel = null; K.zu = false; K.reiter = bereich; };
   // Bogen der angetippten Fläche: für ihn gelten dann die Rechte
   const gewaehlterBogen = () => (S.feldstuecke.find(f => f.id === K.sel) || {}).bogen_id || null;
-  return { gewaehlterBogen, oeffne, reiter, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = K.landwirt = null; K.reiter = null; } };
+  return { gewaehlterBogen, oeffne, reiter, wartend: () => warte.offen().length, zeichneTreffpunkte: ebene => teams.zeichneTreffpunkte(ebene, () => { K.zu = true; document.querySelector('#panel').classList.add('zu'); }), laden, kitzeAuf, orteAuf, plan: () => K.plan, gewaehlt: () => K.sel, zeichneFeld, zeichnePanel, legende, kartenklick, flugziel: () => { const f = S.feldstuecke.find(x => x.id === K.sel); return f ? window.L.geoJSON(f.geometrie).getBounds().getCenter() : null; }, zuruecksetzen: () => { K.sel = null; K.modus = false; K.meldung = ''; K.stand = ''; K.plan = new Map(); K.kitze = new Map(); K.orte = new Map(); K.setzOrt = null; K.setzTreff = null; K.gemeldet = []; K.zeige = K.landwirt = null; K.reiter = null; } };
 }
