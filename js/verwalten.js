@@ -10,7 +10,7 @@ import { handyNummer } from './flaechen.js';
 import { SCHALEN, HAARWILD, FEDERWILD, istSchalen, istTrophaee } from './wildarten.js';
 import { sortiere } from './reihenfolge.js';
 import { polygon, ueberlappt, ecken, hektar } from './zeichnen.js';
-import { frage, hinweis, namenFelder, nachNachname } from './dialog.js';
+import { frage, hinweis, namenFelder, nachNachname, vorgabeBogen, merkeBogen } from './dialog.js';
 
 // Gesamte Fläche aller äußeren Ringe einer Grenze in Hektar
 const grenzeHa = geo => (geo?.features || []).reduce((s, f) => s + (f.geometry.type === 'Polygon' ? hektar(f.geometry.coordinates[0].map(([lng, lat]) => [lat, lng])) : 0), 0);
@@ -83,7 +83,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
   const geprueft = async versprechen => { if (!(await versprechen).length) throw new Error('Nicht gespeichert. Ist „Revieradmin“ eingeschaltet?'); };
 
   // Auswahl der Rechte in einem Bogen; vorbelegt(bogenId) liefert den jetzigen Stand
-  function rechteFelder(vorbelegt = () => ({}), start = jetzigerBogen(), { pilot } = {}) {
+  function rechteFelder(vorbelegt = () => ({}), start = vorgabeBogen(S.revierId, meineBoegen().map(b => b.id), jetzigerBogen()), { pilot } = {}) {
     const boegen = meineBoegen();
     const bogen = wahl(boegen.map(b => [b.id, b.name]), (boegen.find(b => b.id === start) || boegen[0] || {}).id);
     const chef = el('input', { type: 'checkbox' });
@@ -111,7 +111,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       rest.hidden = chef.checked;
       anfang = JSON.stringify(neu ? { p_bogen: id, p_team: null, p_kitz: alt.kitz || null, p_jagd: alt.jagd || null } : werte());
     }
-    bogen.addEventListener('change', () => { merken(); fuellen(); });
+    bogen.addEventListener('change', () => { merkeBogen(S.revierId, Number(bogen.value)); merken(); fuellen(); });
     chef.addEventListener('change', () => { rest.hidden = chef.checked; });
     fuellen();
     const node = el('div', { class: 'setzblock' }, feld(S.boegen.length === 1 ? 'Revier' : 'Revierbogen', bogen));

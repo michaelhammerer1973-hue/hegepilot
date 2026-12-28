@@ -1,6 +1,7 @@
 // Statistik je Revierbogen (Admin Revierbogen und Admin Gesamt): Kitzsuche und Strecke einer Saison,
 // zum Vorzeigen bei der Versammlung und als Text zum Kopieren.
 // Was jemand nicht sehen darf (Kitzfunde fremder Bögen), liefert die Datenbank gar nicht erst.
+import { vorgabeBogen, merkeBogen } from './dialog.js';
 import * as api from './api.js';
 
 const zahl = (v, n = 1) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: n });
@@ -124,14 +125,15 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
   async function zeichne() {
     dialog.replaceChildren();
     const opt = waehlbar();
-    if (!opt.some(b => b.id === (Z.bogen || 0))) Z.bogen = opt[0] && opt[0].id || null;
+    // Das Gesamtrevier bleibt die Grundstellung, sonst der zuletzt gewählte Bogen
+    if (!opt.some(b => b.id === (Z.bogen || 0))) Z.bogen = vorgabeBogen(S.revierId, opt.map(b => b.id)) || null;
     const bogenWahl = el('select', { 'aria-label': 'Revierbogen' });
     for (const b of opt) bogenWahl.append(el('option', { value: b.id }, b.name));
     bogenWahl.value = Z.bogen || 0;
     const jahre = []; for (let j = new Date().getFullYear(); j >= new Date().getFullYear() - 4; j--) jahre.push(j);
     const jahrWahl = el('select', { 'aria-label': 'Jahr' }, ...jahre.map(j => el('option', { value: j }, String(j))));
     jahrWahl.value = Z.jahr;
-    const neu = () => { Z.bogen = Number(bogenWahl.value) || null; Z.jahr = Number(jahrWahl.value); zeichne(); };
+    const neu = () => { Z.bogen = Number(bogenWahl.value) || null; Z.jahr = Number(jahrWahl.value); merkeBogen(S.revierId, Z.bogen); zeichne(); };
     bogenWahl.addEventListener('change', neu); jahrWahl.addEventListener('change', neu);
     const zu = el('button', { class: 'btn zux', type: 'button', 'aria-label': 'Schließen', title: 'Schließen' }, '✕'); zu.addEventListener('click', () => dialog.close());
     dialog.append(el('div', { class: 'vkopf' }, el('h2', { id: 'sttitel' }, 'Statistik'), zu), el('div', { class: 'acts zwei' }, bogenWahl, jahrWahl), el('p', { class: 'meldung', role: 'status' }, 'Wird geladen …'));

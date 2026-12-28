@@ -5,7 +5,7 @@ import * as api from './api.js';
 import { kartenwahl } from './karten.js';
 import { hinLink, symbol, HIN } from './teams.js';
 import { einladenZeile } from './push.js';
-import { frage, hinweis } from './dialog.js';
+import { frage, hinweis, vorgabeBogen, merkeBogen } from './dialog.js';
 
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 export const arbeitAusLink = (hash = location.hash) => hash === '#arbeit';
@@ -101,6 +101,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     const bogen = el('select', {}, ...boegen.map(id => el('option', { value: id }, bogenName(id))));
     bogen.value = String(e.bogen_id);
     bogen.disabled = !!e.id;
+    bogen.addEventListener('change', () => merkeBogen(S.revierId, Number(bogen.value)));
     const aufgabe = el('textarea', { rows: '3', maxlength: '600', required: '', placeholder: 'z. B. Kanzeln ausbessern, Akkuschrauber mitbringen' });
     aufgabe.value = e.aufgabe || '';
     const datum = el('input', { type: 'date', required: '', min: heute() }), uhr = el('input', { type: 'time' });
@@ -218,7 +219,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
       return f.danach();
     }
     if (daten.planen.length) dlg.append(knopf('＋ Arbeitseinsatz', () => {
-      const bogen = S.boegen.map(b => b.id).find(id => daten.planen.includes(id));
+      const bogen = vorgabeBogen(S.revierId, S.boegen.map(b => b.id).filter(id => daten.planen.includes(id)));
       form = { bogen_id: bogen, lat: null, lng: null }; meldung = ''; zeichne();
     }, 'pri'));
     if (!daten.einsaetze.length) dlg.append(el('p', { class: 'leer' }, 'Zurzeit ist kein Arbeitseinsatz geplant.'));

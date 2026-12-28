@@ -8,7 +8,7 @@ import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
-import { frage, hinweis, kartenhinweis, bogenTitel } from './dialog.js';
+import { frage, hinweis, kartenhinweis, bogenTitel, vorgabeBogen, merkeBogen } from './dialog.js';
 import { ARBEIT } from './zeichen.js';
 import { SCHALEN, ALLE, WILDARTEN, FEDERWILD, istSchalen, geschlechtVon, istTrophaee, jugendAlter, haeufige, suche, klasseVorschlag, stueck, abschussText } from './wildarten.js';
 export { WILDARTEN };
@@ -397,7 +397,7 @@ export function erzeugeJagd(c) {
   /* ---------- Abschuss und Fallwild ---------- */
   const meldeBoegen = () => (istAdmin() ? c.boegenGeordnet().map(b => b.id) : c.bogenIds('jagd').filter(id => rolleIn(id)));
   const leereMeldung = mehr => ({
-    einrichtung_id: null, bogen_id: meldeBoegen()[0], datum: S.datum, ansitz: J.slot, wildart: '', klasse: null, geschlecht: null,
+    einrichtung_id: null, bogen_id: vorgabeBogen(c.S.revierId, meldeBoegen()), datum: S.datum, ansitz: J.slot, wildart: '', klasse: null, geschlecht: null,
     alter_jahre: null, gewicht_kg: null, anzahl: 1, fallwild: null, vermerk: null, lat: null, lng: null, ...mehr,
   });
   function melden(werte) { J.formular = { art: 'neu', werte }; J.sel = werte.einrichtung_id; J.meldung = ''; J.zu = false; J.pflege = false; J.neu = false; c.neuZeichnen(); }
@@ -482,7 +482,7 @@ export function erzeugeJagd(c) {
           ...orte.map(e => [e.id, `${e.typ} ${e.name}`])], w.einrichtung_id ?? '', v => { w.einrichtung_id = Number(v) || null; bauen(); })));
       }
       if (f.art === 'neu' && !w.einrichtung_id && meldeBoegen().length > 1)
-        teile.push(feld('Bogen', auswahlMit('f-bogen', meldeBoegen().map(id => [id, c.bogenName(id)]), w.bogen_id, v => { w.bogen_id = Number(v); bauen(); })));
+        teile.push(feld('Bogen', auswahlMit('f-bogen', meldeBoegen().map(id => [id, c.bogenName(id)]), w.bogen_id, v => { w.bogen_id = Number(v); merkeBogen(c.S.revierId, w.bogen_id); bauen(); })));
       teile.push(feld('Bemerkung', eingabe('vermerk', { type: 'text', maxlength: 300 })));
       if (!fall && w.wildart && (f.art === 'neu' || (f.art === 'aendern' && f.abschuss.erleger_id === api.meineId()))) {
         const muss = fotoPflicht(bogen, w.wildart, w.klasse);
@@ -546,6 +546,7 @@ export function erzeugeJagd(c) {
       aktion(async () => {
         if (foto) wert.foto_pfad = await fotoSpeichern(foto);
         try { await api.mitBogen(bogen, () => api.einfuegen('abschuesse', { bogen_id: bogen, ...wert })); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
+        merkeBogen(c.S.revierId, bogen);
         fertig();
       }, `${wert.fallwild ? 'Fallwild' : 'Abschuss'} gespeichert. Zu sehen unter „Meine“.`);
     } else if (f.art === 'aendern') {

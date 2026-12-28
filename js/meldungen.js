@@ -1,7 +1,7 @@
 // „Meldungen“: kurze Nachrichten an einen Revierbogen oder das ganze Revier, auf Wunsch mit Punkt auf der Karte.
 // Wer lesen, schreiben und löschen darf, entscheidet die Datenbank (supabase/69_meldungen.sql).
 import * as api from './api.js';
-import { frage, hinweis } from './dialog.js';
+import { frage, hinweis, vorgabeBogen, merkeBogen } from './dialog.js';
 import { ausgang } from './push.js';
 import { hinLink } from './teams.js';
 
@@ -63,7 +63,7 @@ export function erzeugeMeldungen(c) {
   // Der Schalter gilt nur für die neue Meldung, er filtert die Liste nicht.
   function formular() {
     const boegen = c.boegen();
-    if (!boegen.includes(M.an)) M.an = boegen[0] || null;
+    M.an = vorgabeBogen(S.revierId, boegen, M.an) || null;
     // Gibt es nur einen Bogen (oder keinen eigenen), ist nichts zu wählen
     const nurRevier = S.boegen.length < 2 || !boegen.length;
     const senden = el('button', { type: 'button', class: 'btn pri' });
@@ -75,7 +75,7 @@ export function erzeugeMeldungen(c) {
     if (boegen.length > 1) {   // ein Schalter kennt nur zwei Stellungen
       wahl = el('select', { 'aria-label': 'Bogen' }, ...boegen.map(id => el('option', { value: id }, c.bogenName(id))));
       wahl.value = String(M.an);
-      wahl.addEventListener('change', () => { M.an = Number(wahl.value); beschriften(); });
+      wahl.addEventListener('change', () => { M.an = Number(wahl.value); merkeBogen(S.revierId, M.an); beschriften(); });
     }
     // Schalter und Senden-Knopf in einer Zeile; der Knopf nennt das Ziel
     const zeile = el('div', { class: 'meldziel' }, ...(nurRevier ? [] : [el('label', { class: 'schieber' }, schalter)]), ...(wahl ? [wahl] : []), senden);

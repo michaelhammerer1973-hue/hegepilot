@@ -118,3 +118,11 @@ if (typeof document !== 'undefined') document.addEventListener('invalid', ev => 
   if (f.type === 'email' && f.validity.typeMismatch) f.setCustomValidity('Unzulässige E-Mail-Adresse');
 }, true);
 if (typeof document !== 'undefined') document.addEventListener('input', ev => { if (ev.target.type === 'email') ev.target.setCustomValidity(''); }, true);
+
+// Der zuletzt selbst gewählte Revierbogen ist bei der nächsten Auswahl vorbelegt (merkt sich das Gerät je Revier)
+const BOGEN = revier => `hegepilot.letzterbogen.${revier}`;
+export const merkeBogen = (revier, id) => { if (id) localStorage.setItem(BOGEN(revier), id); };
+export const vorgabeBogen = (revier, ids, sonst) => {
+  const g = Number(localStorage.getItem(BOGEN(revier)));
+  return ids.includes(g) ? g : ids.includes(sonst) ? sonst : ids[0];
+};

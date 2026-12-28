@@ -2,7 +2,7 @@
 // Die Rechte prüft die Datenbank (Ausgaben sehen alle im Bogen, Einnahmen nur der Erfasser und der Admin des Bogens;
 // Änderungen nur per Antrag, den der Admin des Bogens bestätigt). Hier wird nur angezeigt, was dort erlaubt ist.
 import * as api from './api.js';
-import { frage, bogenTitel } from './dialog.js';
+import { frage, bogenTitel, vorgabeBogen, merkeBogen } from './dialog.js';
 
 const euro = v => Number(v).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const datumKurz = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -98,13 +98,13 @@ export function erzeugeKasse({ S, el, adminModus, adminBogenIds, bogenName }) {
     z.replaceChildren();
     const optionen = meineBoegen();
     if (!optionen.length) { z.append(el('p', { class: 'leer' }, 'Dein Konto gehört noch zu keinem Revierbogen.')); return; }
-    if (!optionen.some(b => b.id === Q.bogen)) Q.bogen = optionen[0].id;
+    Q.bogen = vorgabeBogen(S.revierId, optionen.map(b => b.id), Q.bogen);
     const bogen = Q.bogen, admin = istBogenAdmin(bogen);
 
     const kopf = el('div', { class: 'zeile kassenkopf' });
     if (optionen.length > 1) {
       const sel = el('select', { 'aria-label': 'Revierbogen' }, ...optionen.map(b => el('option', { value: b.id }, bogenTitel(S.boegen, b.name))));
-      sel.value = bogen; sel.addEventListener('change', () => { Q.bogen = Number(sel.value); zeichne(z); });
+      sel.value = bogen; sel.addEventListener('change', () => { Q.bogen = Number(sel.value); merkeBogen(S.revierId, Q.bogen); zeichne(z); });
       kopf.append(sel);
     } else kopf.append(el('b', {}, 'Kasse ' + bogenTitel(S.boegen, bogenName(bogen))));
     const jahre = []; for (let j = new Date().getFullYear(); j >= new Date().getFullYear() - 4; j--) jahre.push(j);
