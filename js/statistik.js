@@ -26,6 +26,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
   const darf = () => adminModus() || adminBogenIds().length > 0;
 
   async function daten() {
+    // Kitzsuche zählt im Kalenderjahr, die Strecke im Jagdjahr ab 1.4. des gewählten Jahres
     const von = `${Z.jahr}-01-01`, bis = `${Z.jahr + 1}-01-01`, rev = `revier_id=eq.${S.revierId}`;
     const imGewaehlten = fn => api.mitBogen(Z.bogen, fn);   // Kitzfunde und Strecke liefert die Datenbank je Bogen
     const [flaechen, plan, funde] = await Promise.all([
@@ -34,7 +35,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
       imGewaehlten(() => alle('kitzfunde', `${rev}&select=maehplan_id,anzahl&order=maehplan_id`)),
     ]);
     let strecke = [];
-    try { strecke = await imGewaehlten(() => alle('abschuesse', `${rev}&datum=gte.${von}&datum=lt.${bis}&select=bogen_id,wildart,anzahl,fallwild&order=id`)); } catch { /* ohne Jagdrolle */ }
+    try { strecke = await imGewaehlten(() => alle('abschuesse', `${rev}&datum=gte.${Z.jahr}-04-01&datum=lt.${Z.jahr + 1}-04-01&select=bogen_id,wildart,anzahl,fallwild&order=id`)); } catch { /* ohne Jagdrolle */ }
     return { flaechen: new Map(flaechen.map(f => [f.id, f])), plan, funde: new Map(funde.map(k => [k.maehplan_id, k.anzahl])), strecke };
   }
 
@@ -141,6 +142,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     try { r = rechne(await daten()); } catch (e) { dialog.querySelector('.meldung').textContent = e.message; return; }
     dialog.querySelector('.meldung').remove();
 
+    const jagdjahr = `Jagdjahr ${Z.jahr}/${String(Z.jahr + 1).slice(2)}`;
     const kpi = (wert, text) => el('div', { class: 'kpi' }, el('b', {}, wert), el('span', {}, text));
     const kitzeUnbekannt = !adminModus() && Z.bogen && !adminBogenIds().includes(Z.bogen);
     dialog.append(el('div', { class: 'kpis' },
@@ -150,14 +152,14 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
       el('tbody', {}, ...zeilen.map(z => el('tr', {}, ...z.map(x => el('td', {}, x)))))));
     if (r.teams.length) dialog.append(el('h3', {}, 'Je Team'), tabelle(['Team', 'Flächen', 'Größe', 'Kitze'], r.teams.map(t => [t.name, String(t.n), zahl(t.ha) + ' ha', String(t.kitze)])));
     if (r.tage_liste.length) dialog.append(el('h3', {}, 'Je Einsatztag'), tabelle(['Tag', 'Flächen', 'Größe', 'Kitze'], r.tage_liste.map(t => [datum(t.datum), String(t.n), zahl(t.ha) + ' ha', String(t.kitze)])));
-    if (r.wild.length) dialog.append(el('h3', {}, 'Strecke'), tabelle(['Wildart', 'Anzahl'], r.wild.map(([w, n]) => [w, String(n)])));
+    if (r.wild.length) dialog.append(el('h3', {}, `Strecke ${jagdjahr}`), tabelle(['Wildart', 'Anzahl'], r.wild.map(([w, n]) => [w, String(n)])));
     if (!r.geplant && !r.wild.length) dialog.append(el('p', { class: 'leer' }, 'In diesem Jahr gibt es noch keine Daten.'));
 
     const titel = (Z.bogen ? bogenName(Z.bogen) : 'Gesamtrevier') + ` – Saison ${Z.jahr}`;
     const zeilen = [`Bilanz Kitzrettung ${titel}`, `Einsatztage: ${r.tage}`, `Abgesuchte Flächen: ${r.flaechen} (${zahl(r.ha)} ha)`,
       kitzeUnbekannt ? '' : `Gefundene Kitze: ${r.kitze} auf ${r.kitzFlaechen} Flächen`,
       ...r.teams.map(t => `  ${t.name}: ${t.n} Flächen, ${zahl(t.ha)} ha${kitzeUnbekannt ? '' : ', ' + t.kitze + ' Kitze'}`),
-      ...(r.wild.length ? ['Strecke:', ...r.wild.map(([w, n]) => `  ${w}: ${n}`)] : [])].filter(Boolean);
+      ...(r.wild.length ? [`Strecke ${jagdjahr}:`, ...r.wild.map(([w, n]) => `  ${w}: ${n}`)] : [])].filter(Boolean);
     const kopieren = el('button', { class: 'btn pri', type: 'button' }, 'Bilanz kopieren');
     kopieren.addEventListener('click', async () => { try { await navigator.clipboard.writeText(zeilen.join('\n')); kopieren.textContent = 'Kopiert'; } catch { kopieren.textContent = 'Kopieren nicht möglich'; } });
     dialog.append(el('div', { class: 'acts' }, kopieren));

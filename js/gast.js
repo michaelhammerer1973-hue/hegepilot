@@ -172,7 +172,7 @@ function abschussBlatt(p) {
   form.append(...teile);
   form.addEventListener('submit', ev => {
     ev.preventDefault();
-    const fehlt = !w.wildart ? 'Bitte die Wildart wählen.' : schalen && !w.klasse ? 'Bitte die Klasse wählen.' : !w.datum ? 'Bitte das Datum angeben.'
+    const fehlt = !w.wildart ? 'Bitte die Wildart wählen.' : schalen && !w.klasse ? 'Bitte die Klasse wählen.' : !w.datum ? 'Bitte das Datum angeben.' : w.datum > heute() ? 'Das Datum liegt in der Zukunft.'
       : alterMuss && w.alter_jahre == null ? 'Bitte das Alter angeben.' : kgMuss && !(w.gewicht_kg > 0) ? 'Bitte das Gewicht angeben.'
         : fotoMuss && !S.datei ? 'Für diesen Abschuss ist ein Foto Pflicht.' : '';
     if (fehlt) { fehler.textContent = fehlt; fehler.hidden = false; return; }

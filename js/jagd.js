@@ -508,7 +508,7 @@ export function erzeugeJagd(c) {
         teile.push(el('div', { class: 'feld' }, 'Fundort (freiwillig)', ort));
       }
       teile.push(el('div', { class: 'zeile' },
-        feld(fall ? 'Auffindetag' : 'Datum', eingabe('datum', { type: 'date' })),
+        feld(fall ? 'Auffindetag' : 'Datum', eingabe('datum', { type: 'date', max: c.heute() })),
         ...(w.einrichtung_id && !fall ? [feld('Ansitz', auswahlMit('f-slot', [['morgen', 'morgens'], ['abend', 'abends']], w.ansitz || J.slot, v => { w.ansitz = v; }))] : [])));
       if (!fall) {
         const orte = sichtbar().filter(belegbar);
@@ -553,6 +553,7 @@ export function erzeugeJagd(c) {
     if (istSchalen(w.wildart) && !w.klasse) return 'Bitte die Klasse antippen.';
     if (w.fallwild === '') return 'Bitte die Ursache antippen.';
     if (!w.datum) return 'Bitte das Datum angeben.';
+    if (w.datum > c.heute()) return 'Das Datum liegt in der Zukunft.';
     const fehlt = [...document.querySelectorAll('#jform input[data-muss="1"]')].find(i => i.value === '' || (i.id === 'f-gewicht_kg' && !(parseFloat(i.value) > 0)));
     if (fehlt) return `Bitte ${fehlt.id === 'f-alter_jahre' ? 'das Alter' : 'das Gewicht'} angeben.`;
     if (w.fallwild == null && fotoPflicht(bogenVon(w), w.wildart, w.klasse)) {
