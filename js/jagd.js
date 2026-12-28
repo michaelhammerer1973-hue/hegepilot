@@ -10,8 +10,13 @@ import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
 import { frage, hinweis, kartenhinweis, bogenTitel } from './dialog.js';
 import { ARBEIT } from './zeichen.js';
+import { SCHALEN, ALLE, WILDARTEN, FEDERWILD, istSchalen, geschlechtVon, istTrophaee, jugendAlter, haeufige, suche, klasseVorschlag, stueck, abschussText } from './wildarten.js';
+export { WILDARTEN };
+/* Zeichen des Fallwild-Knopfs: Rehfährte mit Kreuz */
+const FAEHRTE = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<path d="M9.6 8C6 10.6 3.6 16.4 5.4 19.6C7 22 9.6 20.6 9.8 17Z"/><path d="M11.8 8C15.4 10.6 17.8 16.4 16 19.6C14.4 22 11.8 20.6 11.6 17Z"/>'
+  + '<path d="M19 2.5v8M16.2 5h5.6" fill="none" stroke="#f4c430" stroke-width="2.2"/></svg>';
 
-export const WILDARTEN = ['Rehwild', 'Schwarzwild', 'Rotwild', 'Fuchs', 'Dachs', 'Feldhase', 'Stockente', 'Rabenkrähe', 'Biber'];
 // Standardarten; je Revier stehen sie in der Datenbank (Admin kann ergänzen). Kategorie „ansitz“ = belegbar.
 const STANDARD_ARTEN = [
   { name: 'Hochsitz', kurz: 'H', kategorie: 'ansitz' }, { name: 'Kanzel', kurz: 'K', kategorie: 'ansitz' },
@@ -71,7 +76,7 @@ export function bogenAn(boegen, lng, lat) {
 export function erzeugeJagd(c) {
   const { S, el } = c;
   const J = {
-    einr: [], arten: STANDARD_ARTEN, bel: [], abs: [], antr: [], regeln: [], gewicht: [], beob: [], sel: null, formular: null,
+    einr: [], arten: STANDARD_ARTEN, haeufig: new Map(), bel: [], abs: [], antr: [], regeln: [], gewicht: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
     filter: filterLaden(), zeitraum: new Map(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
   };
@@ -113,7 +118,7 @@ export function erzeugeJagd(c) {
   // Auf der Karte: nach Ein-/Ausblenden gefiltert (im Pflegemodus immer alles)
   const aufKarte = () => sichtbar().filter(e => J.pflege || J.neu || (art(e.typ).belegbar ? J.filter.ansitz : J.filter.sonst));
   // Datensätze endgültig gelöschter Einrichtungen tragen den Namen selbst
-  const einrName = x => (J.einr.find(e => e.id === x.einrichtung_id) || {}).name || x.einrichtung_name || '(entfernt)';
+  const einrName = x => (!x.einrichtung_id && !x.einrichtung_name ? 'ohne Einrichtung' : (J.einr.find(e => e.id === x.einrichtung_id) || {}).name || x.einrichtung_name || '(entfernt)');
   const belegung = (e, slot) => J.bel.find(b => b.einrichtung_id === e.id && b.ansitz === slot);
   const belegtText = (e, slot) => {
     if (e.gesperrt) return 'gesperrt';
@@ -124,7 +129,8 @@ export function erzeugeJagd(c) {
 
   /* ---------- Laden ---------- */
   // Foto-Pflicht: der Admin des Bogens legt je Wildart und Geschlecht fest, ob ein Foto nötig ist
-  const fotoPflicht = (bogen, wildart, geschlecht) => J.regeln.some(r => r.bogen_id === bogen && r.wildart === wildart && r.geschlecht === geschlecht);
+  const fotoPflicht = (bogen, wildart, geschlecht) => J.regeln.some(r => r.bogen_id === bogen && r.wildart === wildart
+    && (r.geschlecht === geschlecht || (!geschlecht && !istSchalen(wildart))));
   const bogenDerEinr = id => (J.einr.find(e => e.id === Number(id)) || {}).bogen_id;
 
   async function laden() {
@@ -146,6 +152,8 @@ export function erzeugeJagd(c) {
         api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('gewicht_regeln', `revier_id=eq.${rev}&select=*`), r => `${r.bogen_id} ${r.wildart}`).catch(() => []),
       ]);
       einr.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
+      for (const id of c.bogenIds('jagd'))
+        api.mitBogen(id, () => api.aufrufen('wildarten_haeufig', { p_bogen: id })).then(l => J.haeufig.set(id, l), () => {});
       [J.einr, J.bel, J.abs, J.antr, J.regeln, J.beob, J.gewicht] = [einr, bel, abs, antr, regeln, beob, gewicht];
       J.arten = arten.length ? arten : STANDARD_ARTEN;
       if (J.sel && !sichtbar().some(e => e.id === J.sel)) J.sel = null;
@@ -178,6 +186,7 @@ export function erzeugeJagd(c) {
     });
     const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich });
     m.on('click', () => {
+      if (J.formular && J.formular.ortWahl) return fundort(e.lat, e.lng);
       J.namensbox?.speichern();
       // Zweiter Tipp auf dieselbe Einrichtung schließt das Fenster wieder (ein offenes Formular bleibt erhalten)
       if (J.sel === e.id && !J.formular && !J.pflege && !J.zu) { J.sel = null; J.meldung = ''; return c.neuZeichnen(); }
@@ -250,6 +259,7 @@ export function erzeugeJagd(c) {
   function bei_kartenklick(ev) {
     // Steht noch ein Namensfeld offen, speichert der Tipp nur: so entsteht nichts aus Versehen
     if (J.namensbox) return J.namensbox.speichern();
+    if (J.formular && J.formular.ortWahl) return fundort(ev.latlng.lat, ev.latlng.lng);
     if (J.neu) {
       const { lat, lng } = ev.latlng;
       J.meldung = '';
@@ -317,6 +327,17 @@ export function erzeugeJagd(c) {
     if (J.ebene) J.ebene.remove();
   }
 
+  // Rechts oben: das Legendensymbol und darunter der Fallwild-Knopf
+  function legendeSpalte() {
+    const spalte = el('div', { class: 'kspalte' }, legende());
+    if (meldeBoegen().length) {
+      const fall = knopf('', () => melden(leereMeldung({ fallwild: '' })), 'klein icon symbol fallknopf');
+      fall.innerHTML = FAEHRTE; fall.title = 'Fallwild melden'; fall.setAttribute('aria-label', 'Fallwild melden');
+      spalte.append(fall);
+    }
+    return spalte;
+  }
+
   /* ---------- Legende ---------- */
   // Eingeklappt unter den Schaltern: Bogenfarben mit Namen und die Zeichen der Karte
   function legende() {
@@ -341,6 +362,7 @@ export function erzeugeJagd(c) {
 
   /* ---------- Seitenleiste ---------- */
   const feld = (text, steuerung) => el('label', { class: 'feld' }, text, steuerung);
+  const auswahlMit = (id, werte, aktuell, tun) => { const s = auswahl(id, werte, aktuell); s.addEventListener('change', () => tun(s.value)); return s; };
   const auswahl = (id, werte, aktuell) => {
     const s = el('select', { id });
     for (const [wert, text] of werte) { const o = el('option', { value: wert }, text); if (String(wert) === String(aktuell)) o.selected = true; s.append(o); }
@@ -371,100 +393,172 @@ export function erzeugeJagd(c) {
     p.append(form);
   }
 
+  /* ---------- Abschuss und Fallwild ---------- */
+  const meldeBoegen = () => (istAdmin() ? c.boegenGeordnet().map(b => b.id) : c.bogenIds('jagd').filter(id => rolleIn(id)));
+  const leereMeldung = mehr => ({
+    einrichtung_id: null, bogen_id: meldeBoegen()[0], datum: S.datum, ansitz: J.slot, wildart: '', klasse: null, geschlecht: null,
+    alter_jahre: null, gewicht_kg: null, anzahl: 1, fallwild: null, vermerk: null, lat: null, lng: null, ...mehr,
+  });
+  function melden(werte) { J.formular = { art: 'neu', werte }; J.sel = werte.einrichtung_id; J.meldung = ''; J.zu = false; J.pflege = false; J.neu = false; c.neuZeichnen(); }
+  function fundort(lat, lng) {
+    const w = J.formular.werte, bogen = bogenAn(S.boegen, lng, lat);
+    w.lat = lat; w.lng = lng;
+    if (!w.einrichtung_id && bogen && meldeBoegen().includes(bogen.id)) w.bogen_id = bogen.id;
+    J.formular.ortWahl = false; c.neuZeichnen();
+  }
+  const bogenVon = w => bogenDerEinr(w.einrichtung_id) || (J.formular.abschuss && J.formular.abschuss.bogen_id) || w.bogen_id;
+
+  // Alles steht in J.formular.werte; die Felder werden je nach Wildart neu zusammengestellt
   function formular(p) {
     const f = J.formular;
     if (f.art === 'beob') return beobFormular(p);
-    const orte = sichtbar().filter(belegbar);
-    if (f.abschuss && !orte.some(e => e.id === f.werte.einrichtung_id)) {
-      const alt = J.einr.find(e => e.id === f.werte.einrichtung_id); if (alt) orte.push(alt);
-    }
     const w = f.werte;
-    const titel = f.art === 'neu' ? 'Abschuss melden' : f.art === 'aendern' ? 'Abschuss korrigieren' : 'Änderung beantragen';
-    const form = el('form', { class: 'tool', id: 'jform' }, el('h3', {}, titel));
-    if (f.art === 'antrag') form.append(el('p', { class: 'leer' }, 'Du kannst die Meldung nicht selbst ändern. Der Admin Revierbogen prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
-    form.append(
-      feld('Ansitzeinrichtung', auswahl('f-einr', [...(f.abschuss && f.abschuss.einrichtung_id == null ? [['', `${einrName(f.abschuss)} (gelöscht)`]] : []),
-        ...orte.map(e => [e.id, `${e.typ} ${e.name}`])], w.einrichtung_id ?? '')),
-      feld('Wildart', auswahl('f-wild', WILDARTEN.map(x => [x, x]), w.wildart)),
-      feld('Geschlecht', auswahl('f-sex', [['männlich', 'männlich'], ['weiblich', 'weiblich']], w.geschlecht)),
-      feld('Alter in Jahren (0 = Kitz, Frischling, Kalb)', el('input', { id: 'f-alter', type: 'number', min: 0, max: 20, step: 1, inputmode: 'numeric', value: w.alter_jahre ?? '' })),
-      feld('Gewicht aufgebrochen in kg', el('input', { id: 'f-kg', type: 'number', min: 0, step: 0.5, inputmode: 'decimal', value: w.gewicht_kg ?? '' })),
-      el('div', { class: 'zeile' },
-        feld('Datum', el('input', { id: 'f-datum', type: 'date', value: w.datum, required: '' })),
-        feld('Ansitz', auswahl('f-slot', [['morgen', 'morgens'], ['abend', 'abends']], w.ansitz))));
-    // Foto: Pflicht bei Rehbock, Schwarzwild und Biber; nur der Erleger kann es hochladen
-    if (f.art === 'neu' || (f.art === 'aendern' && f.abschuss.erleger_id === api.meineId())) {
-      const datei = el('input', { id: 'f-foto', type: 'file', accept: 'image/*' });
-      const hinweis = el('span', { class: 'leer', id: 'f-fotohinweis' });
-      const zeigeHinweis = () => {
-        const pflicht = fotoPflicht(bogenDerEinr(document.querySelector('#f-einr').value) || (f.abschuss && f.abschuss.bogen_id), document.querySelector('#f-wild').value, document.querySelector('#f-sex').value);
-        hinweis.textContent = pflicht ? 'Pflicht bei diesem Abschuss: ohne Foto lässt sich nicht speichern.' : 'Freiwillig.';
-        hinweis.style.color = pflicht ? '#c92a2a' : '';
-      };
-      form.append(feld('Foto (je nach Regel des Revierbogens Pflicht)', datei), hinweis);
-      setTimeout(() => { zeigeHinweis(); for (const id of ['#f-einr', '#f-wild', '#f-sex']) document.querySelector(id).addEventListener('change', zeigeHinweis); }, 0);
-    }
-    if (f.art === 'antrag') {
-      form.append(feld('Bemerkung für den Admin Revierbogen', el('input', { id: 'f-bem', type: 'text', maxlength: 300 })),
-        el('label', { class: 'chk' }, el('input', { id: 'f-loeschen', type: 'checkbox' }), 'Meldung ganz streichen (zum Beispiel doppelt gemeldet)'));
-    }
-    form.append(el('div', { class: 'zeile' },
-      abbruch(() => { J.formular = null; c.neuZeichnen(); }),
-      el('button', { class: 'btn pri' + (f.art === 'antrag' ? '' : ' speichern'), type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern')));
-    // Ob Alter und Gewicht Pflicht sind, legt der Admin des Bogens fest; nicht, wenn die Meldung gestrichen werden soll. Der Browser hält das
-    // Speichern auf, die Eingaben bleiben stehen.
-    const kg = form.querySelector('#f-kg'), wild = form.querySelector('#f-wild'), weg = form.querySelector('#f-loeschen');
-    const ort = form.querySelector('#f-einr');
-    const jahre = form.querySelector('#f-alter');
-    const pruefePflicht = () => {
-      const bogen = bogenDerEinr(ort.value) || (f.abschuss && f.abschuss.bogen_id);
-      const pflicht = gewichtPflicht(J.gewicht, bogen, wild.value) && !(weg && weg.checked);
-      jahre.required = alterPflicht(J.gewicht, bogen, wild.value) && !(weg && weg.checked);
-      jahre.parentElement.firstChild.textContent = `Alter in Jahren (0 = Kitz, Frischling, Kalb)${jahre.required ? ' (Pflicht)' : ''}`;
-      kg.required = pflicht; kg.min = pflicht ? '0.5' : '0';
-      kg.parentElement.firstChild.textContent = `Gewicht aufgebrochen in kg${pflicht ? ' (Pflicht)' : ''}`;
+    if (f.abschuss && !f.klasseGesetzt) { f.klasseGesetzt = true; w.klasse = w.klasse || klasseVorschlag(w); w.anzahl = w.anzahl || 1; }
+    const form = el('form', { class: 'tool', id: 'jform', novalidate: '' });
+    const fehler = el('p', { class: 'meldung', role: 'alert', hidden: '' });
+    const datei = el('input', { id: 'f-foto', type: 'file', accept: 'image/*' });
+    datei.addEventListener('change', () => { f.datei = datei.files[0]; });
+    const eingabe = (name, attr, wandeln = v => v) => {
+      const i = el('input', { id: 'f-' + name, ...attr, value: w[name] ?? '' });
+      i.addEventListener('input', () => { w[name] = i.value === '' ? null : wandeln(i.value); });
+      return i;
     };
-    for (const x of [ort, wild, weg]) if (x) x.addEventListener('change', pruefePflicht);
-    pruefePflicht();
-    form.addEventListener('submit', ev => { ev.preventDefault(); sendeFormular(); });
+    const wahl = (werte, aktuell, tun, beschriftung) => el('div', { class: 'wahl', role: 'group', 'aria-label': beschriftung }, ...werte.map(([wert, text]) => {
+      const b = knopf(text, () => { tun(wert); bauen(); }, 'klein' + (aktuell === wert ? ' pri' : ''));
+      b.setAttribute('aria-pressed', String(aktuell === wert)); return b;
+    }));
+
+    function artFeld() {
+      if (w.wildart && !f.sucht) {
+        const b = knopf(w.wildart, () => { f.sucht = true; bauen(); form.querySelector('#f-suche').focus(); }, 'artgewaehlt');
+        b.setAttribute('aria-label', `Wildart ${w.wildart}, ändern`);
+        return el('div', { class: 'feld' }, 'Wildart', b);
+      }
+      const liste = el('div', { class: 'artliste' });
+      const nimm = art => { if (art !== w.wildart) { w.wildart = art; w.klasse = null; w.anzahl = 1; } f.sucht = false; bauen(); };
+      const i = el('input', { id: 'f-suche', type: 'search', placeholder: 'tippen …', autocomplete: 'off', enterkeyhint: 'search' });
+      const zeigen = () => {
+        const t = i.value.trim(), treffer = suche(t);
+        const zeile = art => knopf(art, () => nimm(art), 'artzeile');
+        const oben = t ? [] : [el('div', { class: 'artkopf' }, 'Häufig bei uns'), ...haeufige(J.haeufig.get(bogenVon(w)) || []).map(zeile), el('div', { class: 'artkopf' }, 'Alle')];
+        const eigene = t.length > 1 && !ALLE.some(a => a.toLocaleLowerCase('de') === t.toLocaleLowerCase('de'))
+          ? [knopf(`„${t}“ als eigene Wildart übernehmen`, () => nimm(t.slice(0, 40)), 'artzeile eigene')] : [];
+        liste.replaceChildren(...oben, ...treffer.map(zeile), ...eigene);
+      };
+      i.addEventListener('input', zeigen);
+      i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); const t = i.value.trim(); if (t) nimm(suche(t)[0] || t.slice(0, 40)); } });
+      zeigen();
+      return el('div', { class: 'feld' }, 'Wildart', i, liste);
+    }
+
+    function bauen() {
+      const schalen = istSchalen(w.wildart), fall = w.fallwild != null, bogen = bogenVon(w);
+      const teile = [el('h3', {}, f.art === 'neu' ? (fall ? 'Fallwild melden' : 'Abschuss melden') : f.art === 'aendern' ? 'Meldung korrigieren' : 'Änderung beantragen')];
+      if (f.art === 'antrag') teile.push(el('p', { class: 'leer' }, 'Du kannst die Meldung nicht selbst ändern. Der Admin Revierbogen prüft deinen Vorschlag und nimmt ihn an oder lehnt ihn ab.'));
+      teile.push(wahl([[false, 'Erlegt'], [true, 'Fallwild']], fall, v => { w.fallwild = v ? (w.fallwild ?? '') : null; }, 'Erlegt oder Fallwild'));
+      teile.push(artFeld());
+      if (w.wildart && !f.sucht) {
+        if (schalen) teile.push(el('div', { class: 'feld' }, 'Klasse', wahl(SCHALEN[w.wildart].map(k => [k[0], k[0]]), w.klasse, v => { w.klasse = v; }, 'Klasse')));
+        else teile.push(feld('Anzahl', eingabe('anzahl', { type: 'number', min: 1, max: 500, step: 1, inputmode: 'numeric' }, v => parseInt(v, 10))));
+        const trophaee = schalen && istTrophaee(w.klasse);
+        const alterMuss = trophaee && !fall && geschlechtVon(w.wildart, w.klasse) === 'männlich' && alterPflicht(J.gewicht, bogen, w.wildart);
+        const kgMuss = schalen && !fall && gewichtPflicht(J.gewicht, bogen, w.wildart);
+        if (trophaee) teile.push(feld(`Alter in Jahren${alterMuss ? ' (Pflicht)' : ''}`, eingabe('alter_jahre', { type: 'number', min: 0, max: 20, step: 1, inputmode: 'numeric', 'data-muss': alterMuss ? '1' : '' }, v => parseInt(v, 10))));
+        if (schalen) teile.push(feld(`Gewicht aufgebrochen in kg${kgMuss ? ' (Pflicht)' : ''}`, eingabe('gewicht_kg', { type: 'number', min: 0, step: 0.5, inputmode: 'decimal', 'data-muss': kgMuss ? '1' : '' }, v => parseFloat(String(v).replace(',', '.')))));
+      }
+      if (fall) {
+        teile.push(el('div', { class: 'feld' }, 'Ursache', wahl([['verkehr', 'Verkehr'], ['sonstiges', 'Sonstiges']], w.fallwild, v => { w.fallwild = v; }, 'Ursache')));
+        const ort = knopf(w.lat == null ? 'Fundort auf der Karte' : '✓ Fundort gewählt – ändern', () => { f.ortWahl = true; c.neuZeichnen(); }, 'klein');
+        teile.push(el('div', { class: 'feld' }, 'Fundort (freiwillig)', ort));
+      }
+      teile.push(el('div', { class: 'zeile' },
+        feld(fall ? 'Auffindetag' : 'Datum', eingabe('datum', { type: 'date' })),
+        ...(w.einrichtung_id && !fall ? [feld('Ansitz', auswahlMit('f-slot', [['morgen', 'morgens'], ['abend', 'abends']], w.ansitz || J.slot, v => { w.ansitz = v; }))] : [])));
+      if (!fall) {
+        const orte = sichtbar().filter(belegbar);
+        const alt = J.einr.find(e => e.id === w.einrichtung_id); if (alt && !orte.includes(alt)) orte.push(alt);
+        teile.push(feld('Ansitzeinrichtung', auswahlMit('f-einr', [['', f.abschuss && f.abschuss.einrichtung_id == null && f.abschuss.einrichtung_name ? `${f.abschuss.einrichtung_name} (gelöscht)` : 'ohne Einrichtung'],
+          ...orte.map(e => [e.id, `${e.typ} ${e.name}`])], w.einrichtung_id ?? '', v => { w.einrichtung_id = Number(v) || null; bauen(); })));
+      }
+      if (f.art === 'neu' && !w.einrichtung_id && meldeBoegen().length > 1)
+        teile.push(feld('Bogen', auswahlMit('f-bogen', meldeBoegen().map(id => [id, c.bogenName(id)]), w.bogen_id, v => { w.bogen_id = Number(v); bauen(); })));
+      teile.push(feld('Bemerkung', eingabe('vermerk', { type: 'text', maxlength: 300 })));
+      if (!fall && w.wildart && (f.art === 'neu' || (f.art === 'aendern' && f.abschuss.erleger_id === api.meineId()))) {
+        const muss = fotoPflicht(bogen, w.wildart, schalen ? geschlechtVon(w.wildart, w.klasse) : null);
+        teile.push(el('label', { class: 'feld' }, muss ? 'Foto (Pflicht)' : 'Foto (freiwillig)', datei));
+      }
+      if (f.art === 'antrag') {
+        const bem = el('input', { id: 'f-bem', type: 'text', maxlength: 300, value: f.grund || '' });
+        bem.addEventListener('input', () => { f.grund = bem.value; });
+        const weg = el('input', { id: 'f-loeschen', type: 'checkbox' }); weg.checked = !!f.streichen;
+        weg.addEventListener('change', () => { f.streichen = weg.checked; });
+        teile.push(feld('Begründung für den Admin Revierbogen', bem), el('label', { class: 'chk' }, weg, 'Meldung ganz streichen (zum Beispiel doppelt gemeldet)'));
+      }
+      teile.push(fehler, el('div', { class: 'zeile' },
+        abbruch(() => { J.formular = null; c.neuZeichnen(); }),
+        el('button', { class: 'btn pri' + (f.art === 'antrag' ? '' : ' speichern'), type: 'submit' }, f.art === 'antrag' ? 'Antrag senden' : 'Speichern')));
+      form.replaceChildren(...teile);
+    }
+    bauen();
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const grund = f.art === 'antrag' && f.streichen ? '' : mangel();
+      fehler.textContent = grund; fehler.hidden = !grund;
+      if (grund) return fehler.scrollIntoView({ block: 'nearest' });
+      sendeFormular();
+    });
     p.append(form);
   }
 
-  function sendeFormular() {
-    const f = J.formular, v = id => document.querySelector(id).value;
-    const kg = parseFloat(String(v('#f-kg')).replace(',', '.')), jahre = parseInt(v('#f-alter'), 10);
-    const wert = {
-      einrichtung_id: Number(v('#f-einr')) || null, datum: v('#f-datum'), ansitz: v('#f-slot'), wildart: v('#f-wild'),
-      geschlecht: v('#f-sex'), alter_jahre: isNaN(jahre) ? null : jahre, gewicht_kg: isNaN(kg) ? null : kg,
-    };
-    const fertig = () => { J.formular = null; };
-    const foto = document.querySelector('#f-foto') && document.querySelector('#f-foto').files[0];
-    const hatFoto = !!foto || (f.abschuss && f.abschuss.foto_pfad);
-    if (f.art !== 'antrag' && fotoPflicht(bogenDerEinr(wert.einrichtung_id) || (f.abschuss && f.abschuss.bogen_id), wert.wildart, wert.geschlecht) && !hatFoto && !(f.abschuss && f.abschuss.foto_geloescht) && (f.art === 'neu' || f.abschuss.erleger_id === api.meineId() || !f.abschuss.foto_pfad)) {
-      J.meldung = f.art === 'neu' || f.abschuss.erleger_id === api.meineId()
-        ? 'Für diesen Abschuss ist ein Foto Pflicht. Bitte zuerst ein Foto auswählen.'
-        : 'Dieser Abschuss braucht ein Foto. Das kann nur der Erleger hochladen.';
-      return c.neuZeichnen();
+  // Was fehlt noch? Leer heißt: kann gespeichert werden
+  function mangel() {
+    const f = J.formular, w = f.werte;
+    if (!w.wildart) return 'Bitte die Wildart wählen.';
+    if (istSchalen(w.wildart) && !w.klasse) return 'Bitte die Klasse antippen.';
+    if (w.fallwild === '') return 'Bitte die Ursache antippen.';
+    if (!w.datum) return 'Bitte das Datum angeben.';
+    const fehlt = [...document.querySelectorAll('#jform input[data-muss="1"]')].find(i => i.value === '' || (i.id === 'f-gewicht_kg' && !(parseFloat(i.value) > 0)));
+    if (fehlt) return `Bitte ${fehlt.id === 'f-alter_jahre' ? 'das Alter' : 'das Gewicht'} angeben.`;
+    if (w.fallwild == null && fotoPflicht(bogenVon(w), w.wildart, istSchalen(w.wildart) ? geschlechtVon(w.wildart, w.klasse) : null)) {
+      const hat = f.datei || (f.abschuss && (f.abschuss.foto_pfad || f.abschuss.foto_geloescht));
+      if (!hat && f.art === 'neu') return 'Für diesen Abschuss ist ein Foto Pflicht.';
     }
+    return '';
+  }
+
+  function werteZumSpeichern(w) {
+    const schalen = istSchalen(w.wildart), fall = w.fallwild != null;
+    return {
+      einrichtung_id: fall ? null : w.einrichtung_id, datum: w.datum, ansitz: !fall && w.einrichtung_id ? w.ansitz || J.slot : null,
+      wildart: w.wildart, klasse: schalen ? w.klasse : null, geschlecht: schalen ? geschlechtVon(w.wildart, w.klasse) : null,
+      alter_jahre: schalen ? (istTrophaee(w.klasse) && w.alter_jahre != null ? w.alter_jahre : jugendAlter(w.klasse)) : null,
+      gewicht_kg: schalen ? w.gewicht_kg : null, anzahl: schalen ? 1 : w.anzahl || 1, fallwild: fall ? w.fallwild : null,
+      vermerk: w.vermerk || null, lat: fall ? w.lat : null, lng: fall ? w.lng : null,
+    };
+  }
+
+  function sendeFormular() {
+    const f = J.formular, wert = werteZumSpeichern(f.werte), bogen = bogenVon(f.werte);
+    const fertig = () => { J.formular = null; };
+    const foto = wert.fallwild ? null : f.datei;
     if (f.art === 'neu') {
       aktion(async () => {
         if (foto) wert.foto_pfad = await fotoSpeichern(foto);
-        try { await api.mitBogen(bogenDerEinr(wert.einrichtung_id), () => api.einfuegen('abschuesse', wert)); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
+        try { await api.mitBogen(bogen, () => api.einfuegen('abschuesse', { bogen_id: bogen, ...wert })); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
         fertig();
-      }, 'Abschuss gespeichert. Er erscheint unter „Meine Abschüsse“.');
+      }, `${wert.fallwild ? 'Fallwild' : 'Abschuss'} gespeichert. Zu sehen unter „Meine“.`);
     } else if (f.art === 'aendern') {
       aktion(async () => {
         if (foto) wert.foto_pfad = await fotoSpeichern(foto);
         const r = await api.mitBogen(f.abschuss.bogen_id, () => api.aendern('abschuesse', `id=eq.${f.abschuss.id}`, wert));
         if (!r.length) throw new Error('Änderung nicht erlaubt.');
         fertig();
-      }, 'Abschuss geändert.');
+      }, 'Meldung geändert.');
     } else {
       aktion(async () => {
+        // Beim Streichen bleiben die bisherigen Werte stehen
         await api.mitBogen(f.abschuss.bogen_id, () => api.aufrufen('antrag_stellen', {
-          p_abschuss: f.abschuss.id, p_einrichtung: wert.einrichtung_id, p_datum: wert.datum, p_ansitz: wert.ansitz,
-          p_wildart: wert.wildart, p_geschlecht: wert.geschlecht, p_alter: wert.alter_jahre, p_gewicht: wert.gewicht_kg,
-          p_loeschen: document.querySelector('#f-loeschen').checked, p_bemerkung: v('#f-bem') || null,
+          p_abschuss: f.abschuss.id, p_werte: f.streichen ? f.abschuss : wert, p_loeschen: !!f.streichen, p_bemerkung: f.grund || null,
         }));
         fertig();
       }, 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
@@ -509,7 +603,7 @@ export function erzeugeJagd(c) {
       b.append(zeichen, text);
       b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
     };
-    d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'), legende());
+    d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
     // Bearbeiten und Anlegen sitzen unten rechts
     if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     if (istPlaner()) {
@@ -555,6 +649,13 @@ export function erzeugeJagd(c) {
     c.karte().getContainer().style.cursor = setzt ? 'crosshair' : '';
     p.classList.toggle('zu', J.zu && !setzt); p.classList.remove('setz');
     reiter(); kartenSchalter(); windfahne.zeige(c.karte(), S.revierId, reviermitte());
+    const waehlt = !!(J.formular && J.formular.ortWahl);
+    document.querySelector('.kartenbox').classList.toggle('setzen', setzt || waehlt);
+    if (waehlt) {
+      c.karte().getContainer().style.cursor = 'crosshair';
+      const zurueck = abbruch(() => { J.formular.ortWahl = false; c.neuZeichnen(); });
+      return p.append(el('div', { class: 'zeile fundhinweis' }, el('b', {}, 'Auf die Fundstelle tippen'), zurueck));
+    }
     const modus = istPlaner() && !J.formular && (J.neu || J.pflege);
     if (setzt) return neuPanel(p);
     if (J.meldung) p.append(el('p', { class: 'meldung' }, J.meldung));
@@ -587,10 +688,7 @@ export function erzeugeJagd(c) {
       p.append(el('div', { class: 'slotzeile' }, el('b', {}, ANSITZ[slot]),
         el('span', { class: 'slotstatus ' + (!b ? 'frei' : b.von_mir ? 'ich' : 'belegt') }, belegtText(e, slot)), knopfRechts));
     }
-    if (belegbar(e)) p.append(el('div', { class: 'acts zwei' }, knopf('Abschuss melden', () => {
-      J.formular = { art: 'neu', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot, wildart: 'Rehwild', geschlecht: 'männlich', alter_jahre: null, gewicht_kg: null } };
-      c.neuZeichnen();
-    }), knopf('Beobachtung', () => {
+    if (belegbar(e)) p.append(el('div', { class: 'acts zwei' }, knopf('Abschuss melden', () => melden(leereMeldung({ einrichtung_id: e.id, bogen_id: e.bogen_id }))), knopf('Beobachtung', () => {
       J.formular = { art: 'beob', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot } };
       c.neuZeichnen();
     })));
@@ -709,7 +807,7 @@ export function erzeugeJagd(c) {
   function streckeText(bogenId) {
     const l = J.abs.filter(a => a.bogen_id === bogenId && imZeitraum(a, bogenId)).sort((x, y) => (x.datum < y.datum ? -1 : 1));
     return [`Streckenliste ${bogenTitel(S.boegen, c.bogenName(bogenId))}, ${zeitraumText(bogenId)}`, ...l.map(a =>
-      `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]} – ${a.wildart}, ${a.geschlecht}, ${alterText(a)}, ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'} – ${einrName(a)} – ${wer(a)}`)].join('\n');
+      `${datumKurz(a.datum)} ${ansitzText(a)} – ${abschussText(a)}, ${alterText(a)}, ${kgText(a)} – ${einrName(a)} – ${wer(a)}${a.vermerk ? ` – ${a.vermerk}` : ''}`)].join('\n');
   }
 
 
@@ -735,13 +833,16 @@ export function erzeugeJagd(c) {
     if (await frage('Diesen Abschuss wirklich löschen?', 'Löschen')) aktion(() => api.mitBogen(a.bogen_id, () => api.loeschen('abschuesse', `id=eq.${a.id}`)), 'Abschuss gelöscht.');
   };
   const streichungBeantragen = async a => {
-    if (!await frage(`Streichung beantragen: ${a.wildart}, ${a.geschlecht} vom ${datumKurz(a.datum)}? Der Admin Revierbogen entscheidet.`, 'Beantragen')) return;
+    if (!await frage(`Streichung beantragen: ${abschussText(a)} vom ${datumKurz(a.datum)}? Der Admin Revierbogen entscheidet.`, 'Beantragen')) return;
     aktion(() => api.mitBogen(a.bogen_id, () => api.aufrufen('antrag_stellen', {
-      p_abschuss: a.id, p_einrichtung: a.einrichtung_id, p_datum: a.datum, p_ansitz: a.ansitz, p_wildart: a.wildart,
-      p_geschlecht: a.geschlecht, p_alter: a.alter_jahre, p_gewicht: a.gewicht_kg, p_loeschen: true, p_bemerkung: null,
+      p_abschuss: a.id, p_werte: a, p_loeschen: true, p_bemerkung: null,
     })), 'Antrag gesendet. Der Admin Revierbogen entscheidet darüber.');
   };
   const alterText = a => a.alter_jahre == null ? '–' : `${a.alter_jahre} J.`;
+  const kgText = a => (a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg');
+  const ansitzText = a => ANSITZ[a.ansitz] || '';
+  const ursache = a => (a.fallwild === 'verkehr' ? 'Verkehr' : 'Sonstiges');
+  const klasseText = a => a.klasse || a.geschlecht || (a.anzahl > 1 ? `${a.anzahl} Stück` : '–');
   const datumZwei = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
   // Beobachtungen: je eine Zeile, nach jeder Überschrift sortierbar; Antippen zeigt den ganzen Text
@@ -785,11 +886,13 @@ export function erzeugeJagd(c) {
       const antrag = J.antr.filter(x => x.abschuss_id === a.id).sort((x, y) => (x.id < y.id ? 1 : -1))[0];
       const offen = antrag && antrag.status === 'offen';
       const darf = darfEntscheiden(a.bogen_id), admin = strecke && darf;
-      const paare = [...(strecke ? [['Erleger', wer(a)]] : []), ['Ansitz', ANSITZ[a.ansitz]], ['Einrichtung', einrName(a)], ['Alter', alterText(a)],
-        ['Gewicht', a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'], ...(antrag ? [['Antrag', offen ? 'wartet auf Entscheidung' : antrag.status]] : [])];
+      const paare = [...(strecke ? [['Erleger', wer(a)]] : []), ...(a.fallwild ? [['Fallwild', ursache(a)]] : []), ...(a.anzahl > 1 ? [['Anzahl', String(a.anzahl)]] : []),
+        ...(a.ansitz ? [['Ansitz', ansitzText(a)]] : []), ['Einrichtung', einrName(a)], ...(a.alter_jahre == null ? [] : [['Alter', alterText(a)]]),
+        ...(a.gewicht_kg == null ? [] : [['Gewicht', kgText(a)]]), ...(a.vermerk ? [['Bemerkung', a.vermerk]] : []), ...(antrag ? [['Antrag', offen ? 'wartet auf Entscheidung' : antrag.status]] : [])];
       const inhalt = el('td', { colspan: '4' }, ...paare.map(([k, v]) => el('div', {}, el('span', { class: 'leer' }, k + ': '), v)));
       if (a.foto_pfad && (a.erleger_id === api.meineId() || darfEntscheiden(a.bogen_id)))
-        inhalt.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${a.wildart}, ${a.geschlecht} – ${datumKurz(a.datum)}`), 'klein'));
+        inhalt.append(knopf('Foto', () => fotoZeigen(a.foto_pfad, el, `${abschussText(a)} – ${datumKurz(a.datum)}`), 'klein'));
+      if (a.lat != null) inhalt.append(el('a', { class: 'btn klein', href: hinLink(a), target: '_blank', rel: 'noopener' }, 'Zum Fundort'));
       if (darf) inhalt.append(knopf('Löschen', () => abschussLoeschen(a), 'klein loeschen'));
       const schluessel = (strecke ? 's' : 'm') + a.id;
       const details = el('tr', { class: 'detail' }, inhalt);
@@ -805,14 +908,16 @@ export function erzeugeJagd(c) {
         tasten.append(stift);
       }
       const kurz = new Date(a.datum + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
-      const tr = el('tr', {}, el('td', {}, kurz), el('td', {}, a.wildart), el('td', {}, a.geschlecht), tasten);
+      const tr = el('tr', {}, el('td', {}, kurz), el('td', {}, a.wildart, ...(a.fallwild ? [el('span', { class: 'leer' }, ' Fallwild')] : [])), el('td', {}, klasseText(a)), tasten);
       // Wischen: wer entscheiden darf, löscht; alle anderen beantragen die Streichung ihrer eigenen Meldung
       if (darf) wischen(tr, () => abschussLoeschen(a));
       else if (!strecke && !offen) wischen(tr, () => streichungBeantragen(a));
       tb.append(tr, details);
     }
-    return el('table', { class: 'kurz' }, el('thead', {}, el('tr', {}, ...['Datum', 'Wildart', 'Geschlecht', ''].map(k => el('th', {}, k)))), tb);
+    return el('table', { class: 'kurz' }, el('thead', {}, el('tr', {}, ...['Datum', 'Wildart', 'Klasse', ''].map(k => el('th', {}, k)))), tb);
   };
+
+  const antragText = x => [`${datumKurz(x.datum)} ${ansitzText(x)}`.trim(), einrName(x), abschussText(x), alterText(x), kgText(x), x.vermerk].filter(t => t && t !== '–').join(', ');
 
   function zeichneListen() {
     reiter();
@@ -862,9 +967,9 @@ export function erzeugeJagd(c) {
     plan.append(abschnitt('Offene Änderungsanträge', offen.length ? el('div', { class: 'msgs' }, ...offen.map(x => {
       const a = J.abs.find(y => y.id === x.abschuss_id);
       const neu = x.loeschen ? 'Meldung streichen' :
-        `${datumKurz(x.datum)} ${ANSITZ[x.ansitz]}, ${einrName(x)}, ${x.wildart}, ${x.geschlecht}, ${alterText(x)}, ${x.gewicht_kg == null ? '–' : zahl(x.gewicht_kg, 1) + ' kg'}`;
+        antragText(x);
       return el('div', { class: 'msg' }, el('h3', {}, `Antrag von ${x.antragsteller_name}`),
-        el('p', { class: 'leer' }, 'Bisher: ' + (a ? `${datumKurz(a.datum)} ${ANSITZ[a.ansitz]}, ${einrName(a)}, ${a.wildart}, ${a.geschlecht}, ${alterText(a)}, ${a.gewicht_kg == null ? '–' : zahl(a.gewicht_kg, 1) + ' kg'}` : '–')),
+        el('p', { class: 'leer' }, 'Bisher: ' + (a ? antragText(a) : '–')),
         el('p', {}, 'Vorschlag: ' + neu), x.bemerkung ? el('p', { class: 'leer' }, 'Bemerkung: ' + x.bemerkung) : '',
         el('div', { class: 'zeile' },
           knopf('Annehmen', () => aktion(() => api.mitBogen(x.bogen_id, () => api.aufrufen('antrag_entscheiden', { p_antrag: x.id, p_annehmen: true })), 'Antrag angenommen.'), 'pri'),
@@ -907,21 +1012,28 @@ export function erzeugeJagd(c) {
     return el('div', { class: 'streckenfilter' }, el('label', {}, 'Von', von), el('label', {}, 'Bis', bis), el('div', { class: 'schnell' }, ...tasten));
   }
 
-  // Bis zu vier Kästchen, nur was vorkommt; Haarwild und Federwild zeigen beim Antippen die einzelnen Wildarten
-  const FEDERWILD = ['Stockente', 'Rabenkrähe'];
-  const gruppe = w => (w === 'Rotwild' || w === 'Rehwild' ? w : FEDERWILD.includes(w) ? 'Federwild' : 'Sonstiges Haarwild');
-  const geschlechter = l => { const m = l.filter(a => a.geschlecht === 'männlich').length; return `${m} m, ${l.length - m} w`; };
-  const kaestchen = l => el('div', { class: 'kpis strecke' }, ...['Rotwild', 'Rehwild', 'Sonstiges Haarwild', 'Federwild'].filter(name => l.some(a => gruppe(a.wildart) === name)).map(name => {
-    const seine = l.filter(a => gruppe(a.wildart) === name);
-    const inhalt = [el('b', {}, String(seine.length)), el('span', {}, name), el('span', {}, geschlechter(seine))];
-    if (name === 'Rotwild' || name === 'Rehwild') return el('div', { class: 'kpi' }, ...inhalt);
-    const b = el('button', { class: 'kpi auf', type: 'button', 'aria-label': `${name}: Wildarten anzeigen` }, ...inhalt);
-    b.addEventListener('click', () => {
-      const arten = WILDARTEN.filter(w => seine.some(a => a.wildart === w));
-      hinweis([name, ...arten.map(w => { const x = seine.filter(a => a.wildart === w); return `${w}: ${x.length} (${geschlechter(x)})`; })].join('\n'));
-    });
-    return b;
-  }));
+  // Bis zu vier Kästchen mit den erlegten Stücken; Fallwild steht gesondert darunter
+  const gruppe = w => (w === 'Rotwild' || w === 'Rehwild' ? w : FEDERWILD.includes(w) ? 'Federwild' : 'Sonstiges Wild');
+  const geschlechter = l => {
+    const m = l.filter(a => a.geschlecht === 'männlich').length, w = l.filter(a => a.geschlecht === 'weiblich').length;
+    return m + w ? `${m} m, ${w} w` : '';
+  };
+  const kaestchen = alle => {
+    const l = alle.filter(a => !a.fallwild), fall = alle.filter(a => a.fallwild);
+    const kacheln = el('div', { class: 'kpis strecke' }, ...['Rotwild', 'Rehwild', 'Sonstiges Wild', 'Federwild'].filter(name => l.some(a => gruppe(a.wildart) === name)).map(name => {
+      const seine = l.filter(a => gruppe(a.wildart) === name);
+      const inhalt = [el('b', {}, String(stueck(seine))), el('span', {}, name), el('span', {}, geschlechter(seine))];
+      if (name === 'Rotwild' || name === 'Rehwild') return el('div', { class: 'kpi' }, ...inhalt);
+      const b = el('button', { class: 'kpi auf', type: 'button', 'aria-label': `${name}: Wildarten anzeigen` }, ...inhalt);
+      b.addEventListener('click', () => {
+        const arten = [...new Set(seine.map(a => a.wildart))].sort((x, y) => ALLE.indexOf(x) - ALLE.indexOf(y));
+        hinweis([name, ...arten.map(w => { const x = seine.filter(a => a.wildart === w), g = geschlechter(x); return `${w}: ${stueck(x)}${g ? ` (${g})` : ''}`; })].join('\n'));
+      });
+      return b;
+    }));
+    const verkehr = stueck(fall.filter(a => a.fallwild === 'verkehr'));
+    return el('div', {}, kacheln, ...(fall.length ? [el('p', { class: 'leer' }, `Fallwild: ${stueck(fall)} (Verkehr ${verkehr}, Sonstiges ${stueck(fall) - verkehr})`)] : []));
+  };
 
   // Je Bogen: Summen, darunter der Zeitraum, dann die einzelnen Abschüsse
   function zeichneStrecke(plan) {

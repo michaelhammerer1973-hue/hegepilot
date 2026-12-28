@@ -1011,3 +1011,15 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 #panel .flaecheinfo.verdeckt{visibility:hidden}
 #panel .boxstand{display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap;font-size:14px;color:var(--muted)}
 #panel .boxstand .btn.zurueck{align-self:center}
+/* Abschuss: Klassen zum Antippen, Wildart mit Suche */
+#jform .wahl{display:flex;flex-wrap:wrap;gap:6px}
+#jform .wahl .btn{flex:1 1 auto;min-height:44px}
+#jform .artgewaehlt{text-align:left;font-weight:700}
+#jform .artliste{display:flex;flex-direction:column;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+#jform .artliste .artzeile{display:block;width:100%;flex:0 0 auto;border:0;border-radius:0;text-align:left;min-height:44px}
+#jform .artkopf{padding:6px 10px 2px;font-size:12px;font-weight:700;color:var(--muted)}
+.kschalter.kunten{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.kschalter .fallknopf svg{display:block;width:28px;height:28px}
+.kschalter:has(.kspalte){align-items:flex-start}
+.kschalter .kspalte{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#panel .fundhinweis{justify-content:space-between;align-items:center}

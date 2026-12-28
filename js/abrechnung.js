@@ -98,7 +98,7 @@ export async function fotoExport(revierId, jahr, revierName) {
   const dateien = [];
   for (const [i, f] of liste.entries()) {
     const blob = await api.fotoLaden(f.pfad);
-    dateien.push({ name: `${f.datum}_${sauber(f.wildart)}_${sauber(f.geschlecht)}_${sauber(f.erleger)}_${i + 1}.jpg`, daten: new Uint8Array(await blob.arrayBuffer()) });
+    dateien.push({ name: `${f.datum}_${sauber(f.wildart)}${f.geschlecht ? '_' + sauber(f.geschlecht) : ''}_${sauber(f.erleger)}_${i + 1}.jpg`, daten: new Uint8Array(await blob.arrayBuffer()) });
   }
   if (!dateien.length) throw new Error('In diesem Jagdjahr gibt es keine Fotos.');
   speichern(`HegePilot_Fotos_${sauber(revierName)}_${jahr}.zip`, zip(dateien));

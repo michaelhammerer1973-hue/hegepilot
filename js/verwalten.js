@@ -8,6 +8,7 @@ import { link } from './recht.js';
 import { linkKasten, rolleText, ROLLENTEXT } from './einladung.js';
 import { handyNummer } from './flaechen.js';
 import { WILDARTEN } from './jagd.js';
+import { istSchalen } from './wildarten.js';
 import { sortiere } from './reihenfolge.js';
 import { polygon, ueberlappt, ecken, hektar } from './zeichnen.js';
 import { frage, hinweis, namenFelder, nachNachname } from './dialog.js';
@@ -713,7 +714,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
         }), 'Gespeichert.'));
         return el('label', {}, h);
       };
-      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), regel(w, 'alter_pflicht', 'Alter', alterPflicht), regel(w, 'pflicht', 'Gewicht', gewichtPflicht), ...['männlich', 'weiblich'].map(g => {
+      const zeilen = WILDARTEN.map(w => el('div', { class: 'fotozeile' }, el('span', {}, w), ...(istSchalen(w) ? [regel(w, 'alter_pflicht', 'Alter', alterPflicht), regel(w, 'pflicht', 'Gewicht', gewichtPflicht)] : [el('span'), el('span')]), ...['männlich', 'weiblich'].map(g => {
         const h = el('input', { type: 'checkbox', 'aria-label': `${w} ${g}` });
         h.checked = V.regeln.some(r => r.bogen_id === b.id && r.wildart === w && r.geschlecht === g);
         h.addEventListener('change', () => aktion(async () => {

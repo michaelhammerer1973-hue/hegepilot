@@ -33,7 +33,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
       imGewaehlten(() => alle('kitzfunde', `${rev}&select=maehplan_id,anzahl&order=maehplan_id`)),
     ]);
     let strecke = [];
-    try { strecke = await imGewaehlten(() => alle('abschuesse', `${rev}&datum=gte.${von}&datum=lt.${bis}&select=bogen_id,wildart,geschlecht&order=id`)); } catch { /* ohne Jagdrolle */ }
+    try { strecke = await imGewaehlten(() => alle('abschuesse', `${rev}&datum=gte.${von}&datum=lt.${bis}&select=bogen_id,wildart,anzahl,fallwild&order=id`)); } catch { /* ohne Jagdrolle */ }
     return { flaechen: new Map(flaechen.map(f => [f.id, f])), plan, funde: new Map(funde.map(k => [k.maehplan_id, k.anzahl])), strecke };
   }
 
@@ -48,7 +48,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
       .sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
     const tage = [...je(fertig, p => p.datum)].map(([datum, l]) => ({ datum, n: l.length, ha: ha(l), kitze: kitze(l) })).sort((a, b) => a.datum.localeCompare(b.datum));
     const wild = new Map();
-    for (const a of d.strecke) if (!Z.bogen || a.bogen_id === Z.bogen) { const k = a.wildart; wild.set(k, (wild.get(k) || 0) + 1); }
+    for (const a of d.strecke) if (!a.fallwild && (!Z.bogen || a.bogen_id === Z.bogen)) { const k = a.wildart; wild.set(k, (wild.get(k) || 0) + (a.anzahl || 1)); }
     return {
       geplant: zeilen.length, flaechen: fertig.length, ha: ha(fertig), kitze: kitze(fertig), kitzFlaechen: fertig.filter(p => d.funde.get(p.id)).length,
       tage: tage.length, teams, tage_liste: tage, wild: [...wild].sort((a, b) => b[1] - a[1]),
