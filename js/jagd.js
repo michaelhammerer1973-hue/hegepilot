@@ -103,11 +103,12 @@ export function erzeugeJagd(c) {
   async function ladeAntraege() {
     try { J.antr = await holeAntraege(c.S.revierId); } catch { /* ohne Netz: Zähler bleibt */ }
   }
-  const zugeklappt = new Set();   // Abschnitte der Strecke, die zu bleiben sollen
+  // Strecke und Trophäenschau sind beim Öffnen zu, nur offene Anträge zeigen sich gleich
+  const geklappt = new Map();   // was seither von Hand auf- oder zugeklappt wurde
   const abschnitt = (titel, ...inhalt) => {
     const d = el('details', { class: 'klapp' }, el('summary', {}, el('h2', {}, titel)), ...inhalt);
-    d.open = !zugeklappt.has(titel);
-    d.addEventListener('toggle', () => { if (d.isConnected) zugeklappt[d.open ? 'delete' : 'add'](titel); });
+    d.open = geklappt.get(titel) ?? titel === 'Offene Änderungsanträge';
+    d.addEventListener('toggle', () => { if (d.isConnected) geklappt.set(titel, d.open); });
     return d;
   };
   const istPlaner = () => istAdmin() || c.bogenIds('jagd').some(darfPflegen);
@@ -646,7 +647,7 @@ export function erzeugeJagd(c) {
     if (!darfStrecke() && J.reiter === 'strecke') J.reiter = 'karte';
     return { reiter: J.reiter, strecke: darfStrecke(), offen: offeneAntraege().length };
   }
-  function waehle(k) { J.reiter = k; J.meldung = ''; }
+  function waehle(k) { J.reiter = k; J.meldung = ''; geklappt.clear(); }
   function reiter() {
     c.menue(menueStand());
     document.body.dataset.jr = J.reiter;
