@@ -1057,3 +1057,4 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 body:has(#jform) #assistent.klein{display:none}
 #jagdbereich table.kurz.beob th:nth-child(1){width:66px}#jagdbereich table.kurz.beob th:nth-child(2){width:60px}#jagdbereich table.kurz.beob th:nth-child(3){width:86px}
 #jagdbereich table.kurz.beob th,#jagdbereich table.kurz.beob td{padding-inline:2px;font-size:13px}
+.ringzahl{font-size:11px;font-weight:700;text-align:center;line-height:14px;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff;pointer-events:none}

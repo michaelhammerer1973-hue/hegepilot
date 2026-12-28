@@ -5,6 +5,7 @@ import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js'
 import { nadel } from './hochsitz.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
+import { ringeSichtbar } from './astro.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
@@ -213,6 +214,7 @@ export function erzeugeJagd(c) {
         icon: L.divIcon({ className: 'fundpunkt', iconSize: [24, 24], iconAnchor: [12, 12], html: '<i></i>' }) }).addTo(J.ebene);
     }
     const liste = aufKarte(), benutzt = new Set();
+    ringe(liste);
     const pt = e => karte.latLngToLayerPoint([e.lat, e.lng]);
     for (const e of liste) {
       if (benutzt.has(e.id)) continue;
@@ -237,6 +239,23 @@ export function erzeugeJagd(c) {
       const ansitz = art(weg.typ).belegbar;
       L.marker([weg.lat, weg.lng], { interactive: false, icon: L.divIcon({ className: 'jicon', iconSize: [44, 44], iconAnchor: ansitz ? [22, 36] : [22, 22],
         html: `${ansitz ? `<div class="jn">${nadel('#868e96', '#868e96', { rand: '#14201a', gestrichelt: true })}</div>` : '<div class="jm geloescht rund"></div>'}<div class="jl${ansitz ? ' unter' : ''}">${esc(weg.name)} (gelöscht)</div>` }) }).addTo(J.ebene);
+    }
+  }
+
+  // Entfernungsringe um meinen heute belegten Sitz; wann sie zu sehen sind, steht in astro.js
+  const RINGE = [50, 100, 150, 200];
+  function ringe(liste) {
+    if (S.datum !== c.heute() || c.karte().getZoom() < 15) return;   // herausgezoomt wären sie nur ein Knäuel
+    for (const e of liste.filter(x => art(x.typ).belegbar)) {
+      const belegt = ['morgen', 'abend'].filter(slot => belegung(e, slot)?.von_mir);
+      try { if (!belegt.length || !ringeSichtbar({ lat: e.lat, lng: e.lng }, S.datum, belegt, new Date())) continue; }
+      catch { return; }   // ohne Sonnenrechnung keine Ringe
+      for (const r of RINGE) {
+        const kreis = (farbe, dicke, deckung) => L.circle([e.lat, e.lng], { radius: r, color: farbe, weight: dicke, opacity: deckung, fill: false, interactive: false }).addTo(J.ebene);
+        kreis('#14201a', 3.5, 0.5); kreis('#fff', 1.5, 1);
+        L.marker([e.lat + r / 111320, e.lng], { interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'ringzahl', iconSize: [44, 14], iconAnchor: [22, 7], html: `${r} m` }) }).addTo(J.ebene);
+      }
     }
   }
 
@@ -320,9 +339,13 @@ export function erzeugeJagd(c) {
   function aktivieren() {
     J.aktiv = true;
     c.karte().on('click', bei_kartenklick).on('zoomend', zeichneKarte);
+    // Damit die Ringe zur richtigen Uhrzeit erscheinen und verschwinden
+    clearInterval(J.ringuhr);
+    J.ringuhr = setInterval(() => { if (!J.pflege && !J.namensbox) zeichneKarte(); }, 60000);
   }
   function deaktivieren() {
     J.namensbox?.speichern();
+    clearInterval(J.ringuhr);
     J.aktiv = false; J.pflege = false; J.neu = false; J.loeschFrage = null; kartenhinweis(null);
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);

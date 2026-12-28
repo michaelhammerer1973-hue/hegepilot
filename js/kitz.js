@@ -595,6 +595,10 @@ export function erzeugeKitz(c) {
     if (wer) info.append(el('p', { class: 'kurzinfo' }, eingeplantText(wer, S.datum) + (plan.vom_landwirt ? ' · vom Landwirt gemeldet' : '')));
     else if (plan && plan.vom_landwirt) info.append(el('p', { class: 'kurzinfo' }, 'Vom Landwirt gemeldet'));
     if (plan && plan.wartet) p.append(el('p', { class: 'wartet' }, '⏳ wartet auf Übertragung'));
+    // Amtliche Drohnen-Flugkarte (dipul), geöffnet an der Fläche; die Adresse erwartet erst Länge, dann Breite
+    const mitte = window.L.geoJSON(f.geometrie).getBounds().getCenter();
+    info.append(el('p', {}, el('a', { class: 'btn klein', target: '_blank', rel: 'noopener',
+      href: `https://maptool-dipul.dfs.de/geozones@${mitte.lng.toFixed(5)},${mitte.lat.toFixed(5)}?zoom=15` }, 'Flugkarte')));
     p.append(info);
     queueMicrotask(() => verstecke(p, info));
   }

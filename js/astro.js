@@ -36,6 +36,15 @@ function aufUnter(koerper, ort, datum) {
 }
 
 export const sonne = (ort, datum) => aufUnter(A().Body.Sun, ort, datum);
+// Entfernungsringe am belegten Sitz: morgens ab 1 Stunde vor Sonnenaufgang bis 12 Uhr,
+// abends ab 12 Uhr bis 1 Stunde nach Sonnenuntergang
+export function ringeSichtbar(ort, datum, belegt, zeit) {
+  const s = sonne(ort, datum), mittag = tagesBeginn(datum).getTime() + 12 * 3600000, t = zeit.getTime();
+  if (!s.auf || !s.unter) return false;
+  return (belegt.includes('morgen') && t >= s.auf.getTime() - 3600000 && t < mittag)
+    || (belegt.includes('abend') && t >= mittag && t <= s.unter.getTime() + 3600000);
+}
+
 export const mondAufUnter = (ort, datum) => aufUnter(A().Body.Moon, ort, datum);
 
 // Bürgerliche Dämmerung (Sonne 6 Grad unter dem Horizont)
