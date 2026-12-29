@@ -23,6 +23,8 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
     G.link = { name: `${z.vorname} ${z.nachname}`, link, wa: `https://wa.me/${z.wa || ''}?text=${encodeURIComponent(text)}` };
   };
 
+  const zuKnopf = klick => { const x = knopf('✕', klick, 'zux'); x.title = 'Schließen'; x.setAttribute('aria-label', 'Schließen'); return x; };
+
   async function zeichne() {
     let gaeste, verbraucht;
     try {
@@ -49,7 +51,7 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       const kopieren = knopf('Link kopieren', async () => {
         try { await navigator.clipboard.writeText(l.link); kopieren.textContent = 'Kopiert ✓'; } catch { await hinweis(l.link); }
       });
-      teile.push(el('div', { class: 'msg' }, el('b', {}, `Gast-Link für ${l.name}`), el('p', { class: 'leer' }, 'Den Link jetzt verschicken, er wird nicht noch einmal angezeigt.'),
+      teile.push(el('div', { class: 'msg mitglied offen' }, el('div', { class: 'mkopf' }, el('b', {}, `Gast-Link für ${l.name}`), zuKnopf(() => { G.link = null; zeichne(); })), el('p', { class: 'leer' }, 'Den Link jetzt verschicken, er wird nicht noch einmal angezeigt.'),
         el('div', { class: 'acts' }, el('a', { class: 'btn wazeichen', title: 'Per WhatsApp senden', 'aria-label': 'Per WhatsApp senden', href: l.wa, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden'), kopieren)));
     }
     if (G.offen) teile.push(formular(frei));
@@ -112,10 +114,11 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
     const fuellen = async () => {
       let stand;
       try { stand = await api.aufrufen('gast_plan_lesen', { p_gast: g.id, p_datum: G.plan.datum }); }
-      catch (e) { kasten.replaceChildren(el('p', { class: 'fehler' }, e.message)); return; }
+      catch (e) { kasten.replaceChildren(zuKnopf(() => { G.plan = null; zeichne(); }), el('p', { class: 'fehler' }, e.message)); return; }
       const wahl = el('select', { 'aria-label': 'Jagdtag' }, ...tage.map(t => el('option', { value: t }, datum(t))));
       wahl.value = G.plan.datum; wahl.addEventListener('change', () => { G.plan.datum = wahl.value; fuellen(); });
-      kasten.replaceChildren(el('label', { class: 'feld' }, 'Jagdtag', wahl),
+      kasten.replaceChildren(el('div', { class: 'mkopf' }, el('b', {}, `Tagesplan ${g.vorname} ${g.nachname}`), zuKnopf(() => { G.plan = null; zeichne(); })),
+        el('label', { class: 'feld' }, 'Jagdtag', wahl),
         ...[['morgen', 'Morgens'], ['abend', 'Abends']].map(([slot, titel]) => halbtag(g, stand, slot, titel)));
     };
     fuellen();

@@ -35,7 +35,7 @@ function kontrast(farbe) {
 
 // art: 'leute' (Treffpunkt) oder 'werk' (Arbeitseinsatz). Ohne Uhrzeit bleibt nur der runde Kreis.
 export function kapselIcon(L, art, farbe, zeit) {
-  const uhr = /^\d{1,2}:\d{2}/.exec(zeit || '')?.[0] || '';
+  const uhr = /^\d{1,2}:\d{2}( · \d{1,2}:\d{2})?/.exec(zeit || '')?.[0] || '';   // auch zwei Zeiten
   return L.divIcon({
     className: 'kapselicon', iconSize: [0, 0], popupAnchor: [0, -32],
     html: `<span class="kapsel${uhr ? '' : ' ohne'}"><i style="background:${farbe}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">${linien(art, kontrast(farbe))}</svg></i>${uhr ? `<b>${uhr}</b>` : ''}</span>`

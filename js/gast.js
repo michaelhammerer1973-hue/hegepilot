@@ -88,7 +88,12 @@ function zeichneKarte() {
     if (passen) { karte.fitBounds(g.getBounds(), { padding: [20, 20] }); passen = false; }
   }
   const plan = S.stand.plan || [];
-  for (const t of plan.filter(x => x.lat != null)) {
+  // Liegen beide Treffpunkte übereinander, gibt es ein Zeichen mit beiden Uhrzeiten
+  let punkte = plan.filter(x => x.lat != null);
+  if (punkte.length === 2 && karte._loaded && karte.latLngToContainerPoint(punkte[0]).distanceTo(karte.latLngToContainerPoint(punkte[1])) < 80) {
+    punkte = [{ ...punkte[0], uhrzeit: punkte.map(x => x.uhrzeit).filter(Boolean).join(' · '), ort: punkte.map(x => x.ort).filter(Boolean).join(' · ') }];
+  }
+  for (const t of punkte) {
     L.marker([t.lat, t.lng], { title: t.ort || 'Treffpunkt', icon: kapselIcon(L, 'leute', '#1f4fa3', t.uhrzeit) })
       .on('click', ev => { L.DomEvent.stopPropagation(ev); oeffne('tag'); }).addTo(marken);
   }
