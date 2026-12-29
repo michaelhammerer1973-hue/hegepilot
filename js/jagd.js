@@ -2,7 +2,8 @@
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
 import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
-import { nadel, ringeSichtbar, entfernungsringe } from './hochsitz.js';
+import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
+import { zugWind } from './wind.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
@@ -244,9 +245,12 @@ export function erzeugeJagd(c) {
   // Entfernungsringe um meinen heute belegten Sitz; wann sie zu sehen sind, steht in hochsitz.js
   function ringe(liste) {
     if (c.karte().getZoom() < 15) return;   // herausgezoomt wären sie nur ein Knäuel
+    const wind = zugWind(windfahne.stand());
     for (const e of liste.filter(x => art(x.typ).belegbar)) {
       const belegt = ['morgen', 'abend'].filter(slot => belegung(e, slot)?.von_mir);
-      if (ringeSichtbar(S.datum, belegt, new Date())) entfernungsringe(L, J.ebene, e.lat, e.lng);
+      if (!ringeSichtbar(S.datum, belegt, new Date())) continue;
+      if (wind != null) zugfahne(L, J.ebene, e.lat, e.lng, wind, c.karte().getZoom() >= 16);
+      entfernungsringe(L, J.ebene, e.lat, e.lng);
     }
   }
 
@@ -678,7 +682,7 @@ export function erzeugeJagd(c) {
     document.body.classList.toggle('setzt', setzt);
     c.karte().getContainer().style.cursor = setzt ? 'crosshair' : '';
     p.classList.toggle('zu', J.zu && !setzt); p.classList.remove('setz');
-    reiter(); kartenSchalter(); windfahne.zeige(c.karte(), S.revierId, reviermitte());
+    reiter(); kartenSchalter(); windfahne.zeige(c.karte(), S.revierId, reviermitte(), () => { if (J.aktiv && !J.pflege && !J.namensbox) zeichneKarte(); });
     const waehlt = !!(J.formular && J.formular.ortWahl);
     document.querySelector('.kartenbox').classList.toggle('setzen', setzt || waehlt);
     if (waehlt) {

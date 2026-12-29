@@ -29,3 +29,10 @@ export function eintragFuer(reihe, zeit) {
 
 export const VERALTET_NACH = 6 * 3600000;
 export const veraltet = (abgerufen, jetzt = Date.now()) => jetzt - Date.parse(abgerufen) > VERALTET_NACH;
+
+// Richtung, aus der der Wind für die Zugfahne am belegten Sitz kommt. null: keine brauchbare Vorhersage oder windstill
+export function zugWind(daten, jetzt = Date.now()) {
+  if (!daten || veraltet(daten.abgerufen, jetzt)) return null;
+  const e = eintragFuer(daten.reihe, jetzt);
+  return e && !fiedern(e.ms).still ? e.richtung : null;
+}

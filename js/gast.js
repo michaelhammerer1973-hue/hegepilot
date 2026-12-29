@@ -2,7 +2,9 @@
 // Der Einladungslink wird mit der Handynummer an dieses Gerät gebunden; die Datenbank prüft jeden Aufruf.
 import * as api from './api.js';
 import { kartenwahl, setzeLand } from './karten.js';
-import { nadel, ringeSichtbar, entfernungsringe } from './hochsitz.js';
+import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
+import * as wetter from './wetter.js';
+import { zugWind } from './wind.js';
 import { kapselIcon } from './zeichen.js';
 import { frage, hinweis as fenster } from './dialog.js';
 import { verkleinere } from './fotos.js';
@@ -97,9 +99,12 @@ function zeichneKarte() {
     L.marker([t.lat, t.lng], { title: t.ort || 'Treffpunkt', icon: kapselIcon(L, 'leute', '#1f4fa3', t.uhrzeit) })
       .on('click', ev => { L.DomEvent.stopPropagation(ev); oeffne('tag'); }).addTo(marken);
   }
-  // Entfernungsringe um den heute belegten Sitz
+  // Entfernungsringe und Zugfahne am heute belegten Sitz
+  const wind = zugWind(S.wind);
   if (karte.getZoom() >= 15) for (const s of sitze()) {
-    if (ringeSichtbar(S.datum, ['morgen', 'abend'].filter(slot => s[slot] === 'ich'), new Date())) entfernungsringe(L, marken, s.lat, s.lng);
+    if (!ringeSichtbar(S.datum, ['morgen', 'abend'].filter(slot => s[slot] === 'ich'), new Date())) continue;
+    if (wind != null) zugfahne(L, marken, s.lat, s.lng, wind, karte.getZoom() >= 16);
+    entfernungsringe(L, marken, s.lat, s.lng);
   }
   for (const s of sitze()) {
     const bild = nadel(farbe(s, 'morgen'), farbe(s, 'abend'), { stark: S.sitz === s.id, rand: S.sitz === s.id ? '#14201a' : '#fff' });
@@ -247,7 +252,7 @@ function infoBlatt(p) {
   p.append(kopf('Info'), el('p', {}, `${g.vorname} ${g.nachname} · Jagdgast bis ${datumText(g.bis)}`),
     el('p', {}, 'Nadel antippen: Sitz belegen, aufheben oder dorthin navigieren. Links steht die Farbe für morgens, rechts für abends: grün frei, orange von dir, rot belegt, grau gesperrt.'),
     el('p', {}, 'Den Tag wählst du oben links. Je Ansitz kannst du einen Sitz belegen. „Mein Tag“ zeigt Treffpunkt und Hochsitz.'),
-    el('p', {}, 'Ist ein Sitz heute belegt, zeigt die Karte beim Heranzoomen Entfernungsringe: morgens bis 12 Uhr, abends ab 12 Uhr.'),
+    el('p', {}, 'Ist ein Sitz heute belegt, zeigt die Karte beim Heranzoomen Entfernungsringe und wohin deine Witterung zieht (Wettervorhersage): morgens bis 12 Uhr, abends ab 12 Uhr.'),
     el('p', {}, 'Stimmt an einer Meldung etwas nicht, sag dem Revierinhaber Bescheid.'),
     el('p', { class: 'leer' }, 'Der Zugang gilt nur in diesem Browser. Löschst du die Browserdaten oder wechselst das Handy, brauchst du einen neuen Link.'));
 }
@@ -262,6 +267,13 @@ function zeichneBlatt() {
 }
 
 /* ---------- Laden ---------- */
+// Wind für die Zugfahne, höchstens alle 10 Minuten; ohne Vorhersage fehlt sie einfach
+let windVersucht = 0;
+async function holeWind() {
+  if (Date.now() - windVersucht < 10 * 60000) return;
+  windVersucht = Date.now();
+  try { S.wind = await wetter.ladenGast(gemerkt.geraet); if (S.stand) zeichneKarte(); } catch { /* Karte bleibt ohne Zugfahne */ }
+}
 // Mittags und um Mitternacht wechseln die Ringe
 const ringStunde = () => `${heute()} ${new Date().getHours() < 12}`;
 let passtZurUhr = '';
@@ -276,6 +288,7 @@ async function lade(immer = false) {
     if (neu || immer) { zeichneKarte(); if (immer || S.ansicht !== 'abschuss') zeichneBlatt(); }
     else if (passtZurUhr !== ringStunde()) zeichneKarte();
     passtZurUhr = ringStunde();
+    holeWind();
     return true;
   } catch (e) {
     if (abgelaufen(e)) { beendet(); return false; }

@@ -36,6 +36,7 @@ export function fahne(e, groesse = 56) {
   return svg('svg', { viewBox: '-36 -36 72 72', width: groesse, height: groesse, class: 'fahne', 'aria-hidden': 'true' }, g);
 }
 
+let beiNeu = null;
 let control = null, box = null, karteJetzt = null, ortJetzt = null, revierJetzt = null, daten = null, fehler = '', versucht = 0;
 const QUELLTEXT = `Wetterdaten: <a href="${wetter.QUELLE.link}" target="_blank" rel="noopener">MET Norway, CC BY 4.0</a>`;
 
@@ -58,14 +59,18 @@ async function hole() {
   const fuer = revierJetzt;
   try {
     const neu = await wetter.laden(fuer);
-    if (fuer === revierJetzt) { daten = neu; fehler = ''; }
+    if (fuer === revierJetzt) { daten = neu; fehler = ''; beiNeu?.(); }
   } catch (e) {
     fehler = e.message;
   }
   male();
 }
 
-export function zeige(karte, revierId, ort) {
+// Letzter bekannter Stand, z. B. für die Zugfahne am belegten Sitz
+export const stand = () => daten;
+
+export function zeige(karte, revierId, ort, neuGeladen = null) {
+  beiNeu = neuGeladen;
   if (revierId !== revierJetzt) { revierJetzt = revierId; daten = wetter.letzter(revierId); fehler = ''; versucht = 0; }
   ortJetzt = ort; karteJetzt = karte;
   if (!control) {

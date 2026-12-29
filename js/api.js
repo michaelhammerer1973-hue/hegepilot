@@ -290,6 +290,7 @@ export const aufrufen = (funktion, parameter = {}, { zeit: hoechstens = 0 } = {}
 
 // Server-Funktion aufrufen (Edge Function, z. B. die Wettervorhersage)
 export const funktion = (name, parameter = {}) => authed('POST', `/functions/v1/${name}`, parameter);
+export const anonymeFunktion = (name, parameter = {}) => call('POST', `/functions/v1/${name}`, { body: parameter, auth: false });
 
 // Schreiben. Antwort ist die Liste der betroffenen Zeilen (leer = nichts geändert, z. B. nicht erlaubt).
 const ZEILEN = { Prefer: 'return=representation' };

@@ -14,3 +14,10 @@ export async function laden(revierId) {
   localStorage.setItem(ablage(revierId), JSON.stringify(daten));
   return daten;
 }
+
+// Jagdgast ohne Konto: Die Server-Funktion prüft sein Gerät
+export async function ladenGast(geraet) {
+  const daten = await api.anonymeFunktion('wetter', { geraet });
+  localStorage.setItem(ablage('gast'), JSON.stringify(daten));
+  return daten;
+}
