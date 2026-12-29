@@ -16,6 +16,7 @@ import * as abr from './abrechnung.js';
 import { uebergabeFragen } from './abrechnung.js';
 import { kartenwahl, setzeLand } from './karten.js';
 import * as api from './api.js';
+import './neuversion.js';
 import { erzeugeJagd } from './jagd.js';
 import { importKasten } from './ibalis.js';
 import { erzeugeKitz } from './kitz.js';

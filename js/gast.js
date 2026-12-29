@@ -12,6 +12,7 @@ import { SCHALEN, HAARWILD, FEDERWILD, istSchalen, istTrophaee, geschlechtVon, j
 import { alterPflicht, gewichtPflicht, fotoPflicht } from './pflicht.js';
 import { gilt, status, statusText, zeitraumText } from './jzregeln.js';
 import './darstellung.js';
+import './neuversion.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kinder) => {

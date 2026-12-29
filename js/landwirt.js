@@ -6,6 +6,7 @@ import * as recht from './recht.js';
 import * as push from './push.js';
 import { frage } from './dialog.js';
 import './darstellung.js';
+import './neuversion.js';
 import { willkommen } from './installieren.js';
 import { ortLink } from './kitz.js';
 import { tropfen, tropfenIcon, ROT, GRUEN, siegel, siegelIcon, siegelZoom, STROH } from './zeichen.js';
