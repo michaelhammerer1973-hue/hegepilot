@@ -258,15 +258,15 @@ export function erzeugeJagd(c) {
   }
 
   /* ---------- Ansitzplanung ---------- */
-  // Runder Knopf unten auf der Karte: Morgens oder Abends wählen, dann bekommt jeder Sitz seine Zugfahne
-  // nach der Vorhersage zum Sonnenaufgang bzw. -untergang des gewählten Tages. Ein weiterer Tipp blendet alles aus.
+  // Runder Knopf unten auf der Karte: sofort bekommt jeder Sitz seine Zugfahne für die anstehende Tageszeit
+  // (Vorhersage zum Sonnenaufgang bzw. -untergang), darüber lässt sich die andere wählen. Ein weiterer Tipp blendet aus.
   const PLAN_BILD = '<svg viewBox="0 0 34 30" width="34" height="30" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path stroke="currentColor" stroke-width="2" d="M2 8L17 4M4 8v7h11V6M4 15h11M6 15l-3 11M13 15l3 11M5 21h9"/>'
     + '<g class="planwind" stroke-width="2.2"><path d="M20 9q6-4 12 0"/><path d="M21 16q6-4 12 0"/><path d="M20 23q6-4 12 0"/></g></svg>';
 
-  function planZeit(slot) {
-    const ort = reviermitte(), s = ort && astro.sonne(ort, S.datum);
-    return s ? (slot === 'morgen' ? s.auf : s.unter) : null;
+  function planZeit(wahl) {
+    const ort = reviermitte(), s = ort && astro.sonne(ort, wahl.tag);
+    return s ? (wahl.slot === 'morgen' ? s.auf : s.unter) : null;
   }
 
   function ansitzplanung(liste) {
@@ -279,13 +279,16 @@ export function erzeugeJagd(c) {
     kasten.replaceChildren();
     kasten.hidden = !!(J.pflege || J.neu);
     if (kasten.hidden) return;
-    const an = J.plan?.slot;
+    let an = null;
     if (J.plan) {
+      const wahlen = astro.planWahlen();
+      an = wahlen.find(x => x.slot === J.plan.slot) || wahlen[0];
+      J.plan.slot = an.slot;
       const wahl = el('div', { class: 'planwahl' });
-      for (const [slot, titel] of [['morgen', 'Morgens'], ['abend', 'Abends']]) {
-        const zeit = an === slot && planZeit(slot);
-        const b = knopf(zeit ? `${titel} ${astro.uhrzeit(zeit)}` : titel, () => { J.plan = { slot }; zeichneKarte(); }, 'klein');
-        b.setAttribute('aria-pressed', String(an === slot));
+      for (const x of wahlen) {
+        const zeit = x === an && planZeit(x);
+        const b = knopf(zeit ? `${x.titel} ${astro.uhrzeit(zeit)}` : x.titel, () => { J.plan = { slot: x.slot }; zeichneKarte(); }, 'klein');
+        b.setAttribute('aria-pressed', String(x === an));
         wahl.append(b);
       }
       kasten.append(wahl);
@@ -329,6 +332,8 @@ export function erzeugeJagd(c) {
   function bei_kartenklick(ev) {
     // Steht noch ein Namensfeld offen, speichert der Tipp nur: so entsteht nichts aus Versehen
     if (J.namensbox) return J.namensbox.speichern();
+    // Ein Tipp auf die Karte beendet die Ansitzplanung
+    if (J.plan) { J.plan = null; zeichneKarte(); }
     if (J.formular && J.formular.ortWahl) return fundort(ev.latlng.lat, ev.latlng.lng);
     if (J.neu) {
       const { lat, lng } = ev.latlng;
@@ -688,7 +693,11 @@ export function erzeugeJagd(c) {
       b.append(zeichen, text);
       b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
     };
-    d.append(fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
+    // Ist nicht heute gewählt, steht der Tag durchscheinend unter „Ansitz“
+    const anderer = S.datum !== astro.datumText(new Date());
+    d.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'),
+      anderer ? el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, '')) : null),
+      fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
     // Bearbeiten und Anlegen sitzen unten rechts
     if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     if (istPlaner()) {

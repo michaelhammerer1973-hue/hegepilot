@@ -20,7 +20,7 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
   const linkZeigen = (code, z) => {
     const link = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}gast.html#g=${code}`;
     const text = `Waidmannsheil ${z.vorname}! 🦌\ndu bist als Jagdgast im Revier ${revierName} eingeladen, ${datum(z.von)} bis ${datum(z.bis)} Hochsitz belegen und Abschuss melden kannst du hier:\n${link}\nZum Aktivieren gibst du deine Handynummer ein. Der Link gilt nur auf dem ersten Gerät.`;
-    G.link = { name: `${z.vorname} ${z.nachname}`, link, wa: `https://wa.me/${z.wa || ''}?text=${encodeURIComponent(text)}` };
+    G.link = { id: z.id ?? null, neu: true, name: `${z.vorname} ${z.nachname}`, link, wa: `https://wa.me/${z.wa || ''}?text=${encodeURIComponent(text)}` };
   };
 
   const zuKnopf = klick => { const x = knopf('✕', klick, 'zux'); x.title = 'Schließen'; x.setAttribute('aria-label', 'Schließen'); return x; };
@@ -36,6 +36,7 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       G.neuerGast = false;
       const g = gaeste.filter(x => x.bogen_id === G.bogen).sort((a, b) => b.id - a.id)[0];
       if (g) G.plan = { id: g.id, datum: g.von > heute() ? g.von : heute() };
+      if (g && G.link) G.link.id = g.id;
     }
     // null: kostenlos oder Probezeit, ohne Begrenzung
     const unbegrenzt = verbraucht == null, frei = unbegrenzt ? 14 : Math.max(0, 14 - verbraucht);
@@ -46,14 +47,6 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       teile.push(el('label', { class: 'feld' }, 'Bogen', s));
     }
     if (!unbegrenzt) teile.push(el('p', { class: 'leer' }, `${verbraucht} von 14 Gasttagen in diesem Jagdjahr verbraucht.`));
-    if (G.link) {
-      const l = G.link;
-      const kopieren = knopf('Link kopieren', async () => {
-        try { await navigator.clipboard.writeText(l.link); kopieren.textContent = 'Kopiert ✓'; } catch { await hinweis(l.link); }
-      });
-      teile.push(el('div', { class: 'msg mitglied offen' }, el('div', { class: 'mkopf' }, el('b', {}, `Gast-Link für ${l.name}`), zuKnopf(() => { G.link = null; zeichne(); })), el('p', { class: 'leer' }, 'Den Link jetzt verschicken, er wird nicht noch einmal angezeigt.'),
-        el('div', { class: 'acts' }, el('a', { class: 'btn wazeichen', title: 'Per WhatsApp senden', 'aria-label': 'Per WhatsApp senden', href: l.wa, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden'), kopieren)));
-    }
     if (G.offen) teile.push(formular(frei));
     else teile.push(knopf('＋ Jagdgast einladen', () => {
       if (!frei) return hinweis('Gast-Kontingent ausgeschöpft, bitte als Benutzer einladen.');
@@ -72,13 +65,17 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
           zeichne();
         }, 'klein loeschen');
         weg.title = 'Zugang beenden'; weg.setAttribute('aria-label', 'Zugang beenden');
+        const offen = G.plan?.id === g.id;
+        const sichern = offen ? knopf('Speichern', () => {}, 'speichern') : null;
+        if (sichern) { sichern.disabled = true; sichern.title = 'Tagesplan speichern'; sichern.setAttribute('aria-label', 'Tagesplan speichern'); }
         z.append(el('div', { class: 'acts' }, knopf('Tagesplan', () => {
           G.plan = G.plan?.id === g.id ? null : { id: g.id, datum: g.von > heute() ? g.von : heute() }; zeichne();
         }, 'klein'), knopf('Neuer Link', async () => {
           try { linkZeigen(await api.aufrufen('gast_neuer_link', { p_id: g.id }), { ...g, wa: g.handy.replace(/^0/, '49') }); } catch (e) { await hinweis(e.message); }
           zeichne();
-        }, 'klein'), weg));
-        if (G.plan?.id === g.id) z.append(tagesplan(g));
+        }, 'klein'), ...(sichern ? [sichern] : []), weg));
+        if (G.link?.id === g.id) z.append(linkKasten());
+        if (offen) z.append(tagesplan(g, sichern));
       }
       else {
         const weg = knopf('Löschen', async () => {
@@ -100,10 +97,22 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       teile.push(d);
     }
     box.replaceChildren(...teile);
+    // Ein frischer Link rückt einmal ins Bild
+    if (G.link?.neu) { G.link.neu = false; box.querySelector('.gastlink')?.scrollIntoView({ block: 'center' }); }
+  }
+
+  function linkKasten() {
+    const l = G.link;
+    const kopieren = knopf('Link kopieren', async () => {
+      try { await navigator.clipboard.writeText(l.link); kopieren.textContent = 'Kopiert ✓'; } catch { await hinweis(l.link); }
+    });
+    return el('div', { class: 'gastlink' }, el('div', { class: 'gastlinkkopf' }, el('b', {}, 'Einladung verschicken'), zuKnopf(() => { G.link = null; zeichne(); })),
+      el('p', { class: 'leer' }, 'Jetzt senden, der Link wird nicht noch einmal angezeigt.'),
+      el('div', { class: 'acts' }, el('a', { class: 'btn wazeichen', title: 'Per WhatsApp senden', 'aria-label': 'Per WhatsApp senden', href: l.wa, target: '_blank', rel: 'noopener' }, 'Per WhatsApp senden'), kopieren));
   }
 
   // Je Jagdtag morgens und abends: Treffpunkt (Uhrzeit, Ort, auf Wunsch Punkt auf der Karte) und Hochsitz
-  function tagesplan(g) {
+  function tagesplan(g, sichern) {
     const kasten = el('div', { class: 'gastplan' }, el('p', { class: 'leer' }, 'Wird geladen …'));
     const tage = [];
     for (let d = new Date((g.von > heute() ? g.von : heute()) + 'T12:00:00'); tage.length < 14; d.setDate(d.getDate() + 1)) {
@@ -112,14 +121,26 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       tage.push(t);
     }
     const fuellen = async () => {
+      sichern.disabled = true;
       let stand;
       try { stand = await api.aufrufen('gast_plan_lesen', { p_gast: g.id, p_datum: G.plan.datum }); }
       catch (e) { kasten.replaceChildren(zuKnopf(() => { G.plan = null; zeichne(); }), el('p', { class: 'fehler' }, e.message)); return; }
       const wahl = el('select', { 'aria-label': 'Jagdtag' }, ...tage.map(t => el('option', { value: t }, datum(t))));
       wahl.value = G.plan.datum; wahl.addEventListener('change', () => { G.plan.datum = wahl.value; fuellen(); });
+      const halbe = [['morgen', '☀️ Morgens'], ['abend', '🌙 Abends']].map(([slot, titel]) => halbtag(g, stand, slot, titel));
+      sichern.disabled = false;
+      sichern.onclick = async () => {
+        sichern.disabled = true;
+        try {
+          for (const h of halbe) await h.speichern();
+          sichern.textContent = 'Gespeichert ✓';
+          setTimeout(() => { sichern.textContent = 'Speichern'; }, 2000);
+        } catch (e) { await hinweis(e.message); }
+        sichern.disabled = false;
+      };
       kasten.replaceChildren(el('div', { class: 'mkopf' }, el('b', {}, `Tagesplan ${g.vorname} ${g.nachname}`), zuKnopf(() => { G.plan = null; zeichne(); })),
         el('label', { class: 'feld' }, 'Jagdtag', wahl),
-        ...[['morgen', 'Morgens'], ['abend', 'Abends']].map(([slot, titel]) => halbtag(g, stand, slot, titel)));
+        ...halbe.map(h => h.knoten));
     };
     fuellen();
     return kasten;
@@ -163,18 +184,17 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       karte.on('click', ev => { punkt = { lat: ev.latlng.lat, lng: ev.latlng.lng }; setze(); });
       setze();
     }, 'klein');
-    const sichern = el('button', { class: 'btn speichern', type: 'button' }, 'Speichern');
-    sichern.addEventListener('click', async () => {
-      sichern.disabled = true;
-      try {
-        await api.aufrufen('gast_plan_speichern', { p_gast: g.id, p_datum: G.plan.datum, p_ansitz: slot, p_uhrzeit: uhr.value, p_ort: ort.value,
-          p_lat: punkt ? punkt.lat : null, p_lng: punkt ? punkt.lng : null, p_einr: Number(sitz.value) || null });
-        sichern.textContent = 'Gespeichert ✓';
-      } catch (e) { await hinweis(e.message); }
-      sichern.disabled = false;
-    });
-    return el('fieldset', {}, el('legend', {}, titel), el('div', { class: 'gastzeit' }, feld('Uhrzeit', uhr), feld('Hochsitz', sitz)),
-      feld('Treffpunkt', ort), karteKnopf, flaeche, sichern);
+    // Gespeichert wird nur ein Halbtag, an dem sich etwas geändert hat
+    const werte = () => ({ p_uhrzeit: uhr.value, p_ort: ort.value, p_lat: punkt ? punkt.lat : null, p_lng: punkt ? punkt.lng : null, p_einr: Number(sitz.value) || null });
+    let vorher = JSON.stringify(werte());
+    const speichern = async () => {
+      const w = werte(), neu = JSON.stringify(w);
+      if (neu === vorher) return;
+      await api.aufrufen('gast_plan_speichern', { p_gast: g.id, p_datum: G.plan.datum, p_ansitz: slot, ...w });
+      vorher = neu;
+    };
+    return { speichern, knoten: el('div', { class: 'halbtag ' + slot }, el('h4', {}, titel), el('div', { class: 'hinhalt' },
+      el('div', { class: 'gastzeit' }, feld('Uhrzeit', uhr), feld('Hochsitz', sitz)), feld('Treffpunkt', ort), karteKnopf, flaeche)) };
   }
 
   function formular(frei) {

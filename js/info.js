@@ -35,7 +35,7 @@ const BEREICHE = [
     ['Benachrichtigungen', 'Mit der Glocke im Benutzermenü je Gerät ein- und ausschalten (iPhone: nur in der installierten App). Planer senden mit 🔔. Ein grünes Häkchen zeigt, dass schon eingeladen wurde.'],
     ['Karte', 'Grüne Nadel mit Hochsitz = Ansitz (rot belegt, orange von dir, grau gesperrt), brauner Kreis = Sonstiges.'],
     ['Jagdgäste', 'Admin Revierbogen und Revieradmin laden unter „Revier verwalten → Mitglieder“ Gäste ein: Name, Handynummer, Dauer. Der Link gilt nur auf dem ersten Gerät. Der Gast sieht nur die Hochsitze, belegt sie, meldet Abschüsse und liest die Jagdzeiten. Bezahlte Reviere haben 14 Gasttage je Bogen und Jagdjahr; kostenlose Reviere und die Probezeit sind unbegrenzt.'],
-    ['Ansitzplanung', 'Der runde Knopf mit Hochsitz und Wind unten auf der Karte: Morgens oder Abends wählen, dann siehst du an jedem Sitz, wohin deine Witterung zum Sonnenauf- bzw. -untergang des gewählten Tages zieht. Ein weiterer Tipp blendet es aus.'],
+    ['Ansitzplanung', 'Der runde Knopf mit Hochsitz und Wind unten auf der Karte: Ein Tipp, und du siehst an jedem Sitz, wohin deine Witterung heute zieht: bis 12 Uhr für morgens, danach für abends (jeweils zum Sonnenauf- bzw. -untergang). Darüber wählst du abends bzw. morgen früh. Ein Tipp auf die Karte blendet es wieder aus.'],
     ['Entfernungsringe und Zugfahne', 'Hast du heute einen Sitz belegt, zeigt die Karte Ringe mit 50 bis 200 m und in Rot, wohin deine Witterung laut Wettervorhersage zieht: morgens von 0 bis 12 Uhr, abends von 12 bis 24 Uhr. Bitte nah heranzoomen.'],
     ['Antippen', 'Morgens oder abends belegen, Abschuss melden, Beobachtung notieren.'],
     ['Beobachtungen', 'Unter „Meine“: Überschrift antippen sortiert, nach links wischen löscht.'],

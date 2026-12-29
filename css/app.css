@@ -363,6 +363,8 @@ html,body{overscroll-behavior-y:none}
 .kschalter .btn[aria-pressed=false]{opacity:.55;text-decoration:line-through}
 .kschalter .sw{display:inline-block;width:14px;height:14px}
 .kschalter .kpflege{display:flex;gap:6px}
+.kschalter .ansitzspalte{display:flex;flex-direction:column;align-items:center;gap:3px;align-self:flex-start}
+.kschalter .jdatum{background:rgba(255,255,255,.55);color:#14201a;border-radius:8px;padding:0 7px;font-size:12px;font-weight:700;line-height:1.6;white-space:nowrap}
 .kschalter .btn.icon{min-width:44px;justify-content:center;font-size:20px}
 #jagdbereich [data-reiter] h2:first-child{margin-top:6px}
 @media(max-width:880px){
@@ -1075,7 +1077,7 @@ body:has(#jform) #assistent.klein{display:none}
 body.zeichnet #flugknopf,body.setzt #flugknopf{display:none}
 #karte .gastname{visibility:hidden;background:none;border:none;box-shadow:none;padding:0 2px;font-size:12px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 0 7px #fff}#karte.mitnamen .gastname{visibility:visible}#karte .gastname::before{display:none}
 .gastzeit{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gastzeit .feld{min-width:0}.gastzeit input{width:100%;min-width:0;box-sizing:border-box}
-.gastplan fieldset{border:1px solid var(--line);border-radius:10px;margin:8px 0 0;display:grid;gap:8px;min-width:0}.gastplan .feld{min-width:0}.gastplan input,.gastplan select{width:100%;min-width:0;box-sizing:border-box;min-height:44px}.gastkarte{height:min(60vh,420px);border-radius:10px}.gastkarte .planname{visibility:hidden;background:none;border:none;box-shadow:none;padding:0 2px;font-size:11px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}.gastkarte.mitnamen .planname{visibility:visible}.gastkarte .planname::before{display:none}.gastleiste{flex-wrap:wrap}.gastblatt h4{margin:10px 0 0}.gastblatt .gastslot b{width:92px;flex:none}
+.gastplan .halbtag{border:2px solid var(--k);border-radius:12px;overflow:hidden;margin-top:16px;min-width:0}.gastplan .halbtag.morgen{--k:#f4c430}.gastplan .halbtag.abend{--k:#7fa8e6}.gastplan .halbtag h4{margin:0;padding:8px 12px;background:var(--k);color:#14201a;font-size:17px}.gastplan .hinhalt{display:grid;gap:8px;padding:10px;background:color-mix(in srgb,var(--k) 14%,transparent)}.gastplan .feld{min-width:0}.gastplan input,.gastplan select{width:100%;min-width:0;box-sizing:border-box;min-height:44px}.gastkarte{height:min(60vh,420px);border-radius:10px}.gastkarte .planname{visibility:hidden;background:none;border:none;box-shadow:none;padding:0 2px;font-size:11px;font-weight:700;color:#14201a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}.gastkarte.mitnamen .planname{visibility:visible}.gastkarte .planname::before{display:none}.gastleiste{flex-wrap:wrap}.gastblatt h4{margin:10px 0 0}.gastblatt .gastslot b{width:92px;flex:none}
 .gastplan .gastzeit{grid-template-columns:2fr 3fr}
 .gastplan .mkopf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
 /* Zugfahne: die Streifen ziehen vom Sitz weg */
@@ -1098,3 +1100,4 @@ body.zeichnet #flugknopf,body.setzt #flugknopf{display:none}
 .ansitzplan .planwahl .btn{border:none;border-radius:999px;background:transparent;color:#14201a;min-height:40px}
 .ansitzplan .planwahl .btn[aria-pressed="true"]{background:#17201b;color:#fff}
 .planinfo{background:#fff;color:#14201a;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.gastlink{border:2px solid var(--gelb);border-radius:12px;padding:6px 10px 10px;margin-top:10px}.gastlinkkopf{display:flex;justify-content:space-between;align-items:center;gap:8px}.gastlink .leer{margin:2px 0 8px}

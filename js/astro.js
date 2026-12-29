@@ -11,6 +11,14 @@ const versatz = d => { const t = teile(d); return Date.UTC(t.year, t.month - 1, 
 export const datumText = d => { const t = teile(d); return `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`; };
 export const plusTage = (datum, n) => new Date(Date.parse(datum + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 
+// Ansitzplanung: immer für heute, egal welches Datum gerade eingestellt ist. Die erste Wahl gilt ohne Tippen:
+// bis 12 Uhr morgens und abends, danach abends und morgen früh.
+export function planWahlen(jetzt = new Date()) {
+  const heute = datumText(jetzt), abends = { slot: 'abend', titel: 'Abends', tag: heute };
+  return teile(jetzt).hour % 24 < 12 ? [{ slot: 'morgen', titel: 'Morgens', tag: heute }, abends]
+    : [abends, { slot: 'morgen', titel: 'Morgen früh', tag: plusTage(heute, 1) }];
+}
+
 // Mitternacht in Deutschland als Zeitpunkt
 export function tagesBeginn(datum) {
   const utc = Date.parse(datum + 'T00:00:00Z');
