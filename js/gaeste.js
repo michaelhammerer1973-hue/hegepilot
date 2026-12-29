@@ -4,6 +4,7 @@ import * as api from './api.js';
 import { frage, hinweis, namenFelder } from './dialog.js';
 import { handyNummer } from './flaechen.js';
 import { kartenwahl } from './karten.js';
+import { nadel } from './hochsitz.js';
 
 const pad = n => String(n).padStart(2, '0');
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -28,6 +29,12 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       gaeste = await api.abfragen('gast_zugaenge', `revier_id=eq.${revierId}&select=*&order=von.desc,id.desc`);
       verbraucht = await api.aufrufen('gast_kontingent', { p_revier: revierId, p_bogen: G.bogen, p_tag: heute() });
     } catch { box.replaceChildren(); return; }
+    // Gleich nach dem Einladen steht der Tagesplan des neuen Gastes offen
+    if (G.neuerGast) {
+      G.neuerGast = false;
+      const g = gaeste.filter(x => x.bogen_id === G.bogen).sort((a, b) => b.id - a.id)[0];
+      if (g) G.plan = { id: g.id, datum: g.von > heute() ? g.von : heute() };
+    }
     // null: kostenlos oder Probezeit, ohne Begrenzung
     const unbegrenzt = verbraucht == null, frei = unbegrenzt ? 14 : Math.max(0, 14 - verbraucht);
     const teile = [el('h3', {}, 'Jagdgäste')];
@@ -133,8 +140,22 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       if (flaeche.hidden || karte) return;
       karte = L.map(flaeche, { zoomControl: false, maxZoom: 20 });
       kartenwahl(karte);
+      // Zur Orientierung: die Reviergrenze im Sichtfenster und die Hochsitze mit Namen
+      const b = boegen.find(x => x.id === g.bogen_id);
+      const grenze = b?.geometrie ? L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 3, fill: false }, interactive: false }).addTo(karte) : null;
+      for (const s of stand.sitze) {
+        L.marker([s.lat, s.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'gastsitz', html: nadel('#2f9e44', '#2f9e44', { breite: 18 }), iconSize: [30, 30], iconAnchor: [15, 26], tooltipAnchor: [0, 0] }) })
+          .bindTooltip(Object.assign(document.createElement('span'), { textContent: s.name }), { permanent: true, direction: 'bottom', className: 'planname' }).addTo(karte);
+      }
       const orte = stand.sitze.map(s => [s.lat, s.lng]);
-      if (punkt) karte.setView([punkt.lat, punkt.lng], 16); else if (orte.length) karte.fitBounds(orte, { padding: [20, 20], maxZoom: 16 }); else karte.setView([48.1, 10.16], 13);
+      if (punkt) karte.setView([punkt.lat, punkt.lng], 16);
+      else if (grenze?.getBounds().isValid()) karte.fitBounds(grenze.getBounds(), { padding: [10, 10] });
+      else if (orte.length) karte.fitBounds(orte, { padding: [20, 20], maxZoom: 16 });
+      else karte.setView([48.1, 10.16], 13);
+      // Namen erst beim Heranzoomen, sonst überdecken sie sich
+      const namen = () => flaeche.classList.toggle('mitnamen', karte.getZoom() >= 14);
+      karte.on('zoomend', namen); namen();
+      flaeche.scrollIntoView({ block: 'center' });
       const setze = () => { nadelchen?.remove(); if (punkt) nadelchen = L.circleMarker([punkt.lat, punkt.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1f4fa3', fillOpacity: 1 }).addTo(karte); karteKnopf.textContent = text(); };
       karte.on('click', ev => { punkt = { lat: ev.latlng.lat, lng: ev.latlng.lng }; setze(); });
       setze();
@@ -171,7 +192,7 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
     const los = el('button', { class: 'btn pri', type: 'submit' }, 'Einladungslink erstellen');
     const form = el('form', { class: 'msg mitglied offen' }, el('div', { class: 'mkopf' }, el('b', {}, 'Neuer Jagdgast'), zu),
       ...namen.knoten, feld('Handynummer', handy), el('div', { class: 'gastzeit' }, feld('Von', von), feld('Bis', bis)),
-      el('p', { class: 'leer' }, 'Der Gast sieht nur die Hochsitze dieses Bogens, kann sie belegen, Abschüsse melden und die Jagdzeiten lesen.'), los);
+      el('p', { class: 'leer' }, 'Der Gast sieht nur die Hochsitze dieses Bogens, kann sie belegen, Abschüsse melden und die Jagdzeiten lesen. Hochsitz und Treffpunkt trägst du gleich im nächsten Schritt ein.'), los);
     form.addEventListener('submit', async ev => {
       ev.preventDefault();
       let nr;
@@ -182,7 +203,7 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
         const w = namen.werte(), n = Math.round((new Date(bis.value + 'T12:00:00') - new Date(von.value + 'T12:00:00')) / 864e5) + 1;
         const code = await api.aufrufen('gast_einladen', { p_revier: revierId, p_bogen: G.bogen, p_vorname: w.vorname, p_nachname: w.nachname, p_handy: handy.value, p_von: von.value, p_tage: n });
         linkZeigen(code, { ...w, von: von.value, bis: bis.value, wa: nr });
-        G.offen = false; zeichne();
+        G.offen = false; G.neuerGast = true; zeichne();
       } catch (e) { los.disabled = false; hinweis(e.message); }
     });
     return form;
