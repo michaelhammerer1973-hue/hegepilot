@@ -209,11 +209,12 @@ function formular(e, bereich, ort, pflege) {
 }
 
 /* ---------- „Heute frei“ für die Jagduhr ---------- */
-export async function heuteFrei(ort) {
-  const box = el('div', { class: 'jz-heute' }, el('h4', {}, 'Heute frei'));
+export async function heuteFrei(ort, datum = heute()) {
+  const anderer = datum !== heute();
+  const box = el('div', { class: 'jz-heute' }, el('h4', {}, anderer ? `Frei am ${datum.slice(8)}.${datum.slice(5, 7)}.${datum.slice(0, 4)}` : 'Heute frei'));
   try { await laden(); } catch { /* gemerkten Stand zeigen */ }
   if (!J.geladen) { box.append(el('p', { class: 'leer' }, 'Die Jagdzeiten sind noch nicht geladen.')); return box; }
-  const tag = heute(), nacht = nachts(ort), gruppen = new Map();
+  const tag = datum, nacht = !anderer && nachts(ort), gruppen = new Map();
   for (const e of aktuelle()) {
     if (R.status(e, tag).art !== 'frei') continue;
     const g = gruppen.get(e.wildart) || { klassen: [], ruht: false };

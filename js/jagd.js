@@ -330,6 +330,8 @@ export function erzeugeJagd(c) {
   }
 
   function bei_kartenklick(ev) {
+    // Ein Knopf auf der Karte, der sich beim Antippen neu zeichnet, meldet sich auch als Kartentipp: nicht mitzählen
+    if (ev.originalEvent?.target?.isConnected === false) return;
     // Steht noch ein Namensfeld offen, speichert der Tipp nur: so entsteht nichts aus Versehen
     if (J.namensbox) return J.namensbox.speichern();
     // Ein Tipp auf die Karte beendet die Ansitzplanung
@@ -732,7 +734,7 @@ export function erzeugeJagd(c) {
   function reiter() {
     c.menue(menueStand());
     document.body.dataset.jr = J.reiter;
-    jagduhr.leiste(document.querySelector('#juhr'), reviermitte(), S.revierId);
+    jagduhr.leiste(document.querySelector('#juhr'), reviermitte(), S.revierId, S.datum, c.datumSetzen);
     for (const teil of document.querySelectorAll('#jagdbereich [data-reiter]')) teil.hidden = teil.dataset.reiter !== J.reiter;
   }
 

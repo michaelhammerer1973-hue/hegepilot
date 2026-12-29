@@ -32,13 +32,15 @@ export function mondBild(m, groesse = 18) {
 }
 
 /* ---------- Leiste ---------- */
-export function leiste(ziel, ort, revierId) {
+// „datum“ ist der in der App gewählte Tag, „waehle“ stellt ihn überall um
+export function leiste(ziel, ort, revierId, datum, waehle) {
   if (!ziel || !ort || !globalThis.Astronomy) return;
-  const jetzt = new Date(), heute = astro.datumText(jetzt), s = astro.sonne(ort, heute), m = astro.mond(jetzt);
+  const jetzt = new Date(), anderer = datum !== astro.datumText(jetzt), s = astro.sonne(ort, datum);
+  const m = astro.mond(anderer ? new Date(astro.tagesBeginn(datum).getTime() + 21 * 3600000) : jetzt);
   const b = el('button', { type: 'button', class: 'juhr-leiste', 'aria-label': 'Jagduhr öffnen' },
-    el('b', {}, 'Jagduhr'), el('span', {}, '☀↑ ' + astro.uhrzeit(s.auf)), el('span', {}, '☀↓ ' + astro.uhrzeit(s.unter)),
+    el('b', {}, anderer ? `${datum.slice(8)}.${datum.slice(5, 7)}.` : 'Jagduhr'), el('span', {}, '☀↑ ' + astro.uhrzeit(s.auf)), el('span', {}, '☀↓ ' + astro.uhrzeit(s.unter)),
     el('span', { class: 'juhr-mond' }, mondBild(m, 16), prozent(m)), el('span', { class: 'juhr-pfeil' }, '›'));
-  b.addEventListener('click', () => oeffnen(ort, revierId));
+  b.addEventListener('click', () => oeffnen(ort, revierId, datum, waehle));
   ziel.hidden = false;
   ziel.replaceChildren(b);
 }
@@ -88,8 +90,9 @@ function ring(ort, datum) {
   return { bild, stellen };
 }
 
-export function oeffnen(ort, revierId) {
-  let datum = astro.datumText(new Date()), monatOffen = false, uhr = null;
+export function oeffnen(ort, revierId, start, waehle) {
+  let datum = start || astro.datumText(new Date()), monatOffen = false, uhr = null;
+  const stelle = neu => { datum = neu; zeichne(); waehle?.(neu); };
   const dlg = el('dialog', { class: 'feedback juhr', 'aria-label': 'Jagduhr' }), inhalt = el('div', {});
   const takt = setInterval(() => uhr && uhr.stellen(), 20000);
   dlg.addEventListener('close', () => { clearInterval(takt); dlg.remove(); });
@@ -109,7 +112,7 @@ export function oeffnen(ort, revierId) {
     for (let i = 0; i < versatz; i++) gitter.append(el('span', {}));
     for (let tag = erster; tag.slice(0, 7) === erster.slice(0, 7); tag = astro.plusTage(tag, 1)) {
       const abend = new Date(astro.tagesBeginn(tag).getTime() + 21 * 3600000), m = astro.mond(abend);
-      const b = knopf('', () => { datum = tag; zeichne(); }, 'juhr-tag');
+      const b = knopf('', () => stelle(tag), 'juhr-tag');
       b.title = `${lang(tag)}: ${m.name}, ${prozent(m)}`;
       b.setAttribute('aria-pressed', String(tag === datum));
       b.append(el('span', {}, String(Number(tag.slice(8)))), mondBild(m, 18));
@@ -125,7 +128,7 @@ export function oeffnen(ort, revierId) {
     const stichzeit = heute ? new Date() : new Date(astro.tagesBeginn(datum).getTime() + 21 * 3600000);
     const m = astro.mond(stichzeit), keiner = d => (d ? astro.uhrzeit(d) : 'heute keiner');
     const feld = el('input', { type: 'date', value: datum, 'aria-label': 'Datum' });
-    feld.addEventListener('change', () => { if (feld.value) { datum = feld.value; zeichne(); } });
+    feld.addEventListener('change', () => { if (feld.value) stelle(feld.value); });
     uhr = ring(ort, datum);
     const liste = el('dl', { class: 'facts' },
       ...zeile('Sonnenaufgang', astro.uhrzeit(s.auf)), ...zeile('Sonnenuntergang', astro.uhrzeit(s.unter)),
@@ -139,17 +142,19 @@ export function oeffnen(ort, revierId) {
     const schliessen = knopf('✕', () => dlg.close(), 'zux');
     schliessen.setAttribute('aria-label', 'Schließen'); schliessen.setAttribute('autofocus', '');
     inhalt.replaceChildren(
-      el('div', { class: 'juhr-kopf' }, knopf('‹', () => { datum = astro.plusTage(datum, -1); zeichne(); }, 'klein icon'), feld,
-        knopf('›', () => { datum = astro.plusTage(datum, 1); zeichne(); }, 'klein icon'), schliessen),
+      el('div', { class: 'juhr-kopf' }, knopf('‹', () => stelle(astro.plusTage(datum, -1)), 'klein icon'), feld,
+        knopf('›', () => stelle(astro.plusTage(datum, 1)), 'klein icon'), schliessen),
       uhr.bild,
       el('div', { class: 'juhr-legende' }, ...[['tag', 'Tag'], ['daemmerung', 'Dämmerung'], ['dunkel', 'Dunkel'], ['nacht', 'Nachtzeit'], ['mond', 'Mond am Himmel']]
         .map(([k, t]) => el('span', {}, el('i', { class: 'sw', style: 'background:' + FARBEN[k] }), t))),
       liste, monat());
+    // Die freien Wildarten gehören zum selben Tag
+    const tag = datum;
+    heuteFrei(ort, tag).then(box => { if (tag === datum) frei.replaceChildren(box); });
   }
-  zeichne();
   const frei = el('div', {});
+  zeichne();
   dlg.append(inhalt, frei);
-  heuteFrei(ort).then(box => frei.replaceWith(box));
   document.body.append(dlg);
   dlg.showModal();
   dlg.querySelector('.zu-x').focus();
