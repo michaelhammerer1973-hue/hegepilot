@@ -39,12 +39,12 @@ export function punkt(lat, lng, meter, grad) {
 }
 
 // Zugfahne am belegten Sitz: Der Wind kommt aus "aus", die Witterung zieht in die Gegenrichtung
-export function zugfahne(L, ebene, lat, lng, aus, beschriftet = true) {
+export function zugfahne(L, ebene, lat, lng, aus, beschriftet = true, fein = false) {
   const hin = (aus + 180) % 360, p = (m, ab = 0) => punkt(lat, lng, m, hin + ab);
   const fest = { interactive: false };
   L.polygon([[lat, lng], ...[-33, -22, -11, 0, 11, 22, 33].map(ab => p(200, ab))], { ...fest, stroke: false, fillColor: '#e03131', fillOpacity: 0.28 }).addTo(ebene);
   for (const ab of [-24, -8, 8, 24]) {
-    L.polyline([p(30, ab * 0.3), p(110, ab), p(190, ab * 0.85)], { ...fest, color: '#fff', weight: 3, opacity: 0.95, className: 'zugstreifen' }).addTo(ebene);
+    L.polyline([p(30, ab * 0.3), p(110, ab), p(190, ab * 0.85)], { ...fest, color: '#fff', weight: fein ? 1.5 : 3, opacity: 0.95, className: 'zugstreifen' }).addTo(ebene);
   }
   L.polygon([p(232), p(198, -6), p(198, 6)], { ...fest, color: '#fff', weight: 1.5, fillColor: '#e03131', fillOpacity: 1 }).addTo(ebene);
   if (beschriftet) L.marker(p(125), { interactive: false, keyboard: false, icon: L.divIcon({ className: 'ringzahl', iconSize: [70, 14], iconAnchor: [35, 7], html: 'Witterung' }) }).addTo(ebene);

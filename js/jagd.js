@@ -3,7 +3,8 @@
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
 import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
 import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
-import { zugWind } from './wind.js';
+import { zugWind, planWind, kmh, richtung } from './wind.js';
+import * as astro from './astro.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
@@ -214,6 +215,7 @@ export function erzeugeJagd(c) {
         icon: L.divIcon({ className: 'fundpunkt', iconSize: [24, 24], iconAnchor: [12, 12], html: '<i></i>' }) }).addTo(J.ebene);
     }
     const liste = aufKarte(), benutzt = new Set();
+    ansitzplanung(liste);
     ringe(liste);
     const pt = e => karte.latLngToLayerPoint([e.lat, e.lng]);
     for (const e of liste) {
@@ -249,9 +251,57 @@ export function erzeugeJagd(c) {
     for (const e of liste.filter(x => art(x.typ).belegbar)) {
       const belegt = ['morgen', 'abend'].filter(slot => belegung(e, slot)?.von_mir);
       if (!ringeSichtbar(S.datum, belegt, new Date())) continue;
-      if (wind != null) zugfahne(L, J.ebene, e.lat, e.lng, wind, c.karte().getZoom() >= 16);
+      // In der Ansitzplanung liegt schon an jedem Sitz eine Fahne
+      if (wind != null && !J.plan?.slot) zugfahne(L, J.ebene, e.lat, e.lng, wind, c.karte().getZoom() >= 16);
       entfernungsringe(L, J.ebene, e.lat, e.lng);
     }
+  }
+
+  /* ---------- Ansitzplanung ---------- */
+  // Runder Knopf unten auf der Karte: Morgens oder Abends wählen, dann bekommt jeder Sitz seine Zugfahne
+  // nach der Vorhersage zum Sonnenaufgang bzw. -untergang des gewählten Tages. Ein weiterer Tipp blendet alles aus.
+  const PLAN_BILD = '<svg viewBox="0 0 34 30" width="34" height="30" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path stroke="currentColor" stroke-width="2" d="M2 8L17 4M4 8v7h11V6M4 15h11M6 15l-3 11M13 15l3 11M5 21h9"/>'
+    + '<g class="planwind" stroke-width="2.2"><path d="M20 9q6-4 12 0"/><path d="M21 16q6-4 12 0"/><path d="M20 23q6-4 12 0"/></g></svg>';
+
+  function planZeit(slot) {
+    const ort = reviermitte(), s = ort && astro.sonne(ort, S.datum);
+    return s ? (slot === 'morgen' ? s.auf : s.unter) : null;
+  }
+
+  function ansitzplanung(liste) {
+    let kasten = J.planKasten;
+    if (!kasten) {
+      kasten = J.planKasten = el('div', { class: 'ansitzplan' });
+      L.DomEvent.disableClickPropagation(kasten); L.DomEvent.disableScrollPropagation(kasten);
+      c.karte().getContainer().append(kasten);
+    }
+    kasten.replaceChildren();
+    kasten.hidden = !!(J.pflege || J.neu);
+    if (kasten.hidden) return;
+    const an = J.plan?.slot;
+    if (J.plan) {
+      const wahl = el('div', { class: 'planwahl' });
+      for (const [slot, titel] of [['morgen', 'Morgens'], ['abend', 'Abends']]) {
+        const zeit = an === slot && planZeit(slot);
+        const b = knopf(zeit ? `${titel} ${astro.uhrzeit(zeit)}` : titel, () => { J.plan = { slot }; zeichneKarte(); }, 'klein');
+        b.setAttribute('aria-pressed', String(an === slot));
+        wahl.append(b);
+      }
+      kasten.append(wahl);
+    }
+    if (an) {
+      const w = planWind(windfahne.stand(), planZeit(an));
+      kasten.append(el('div', { class: 'planinfo', role: 'status' }, w.grund || `${richtung(w.richtung)} ${kmh(w.ms)} km/h`));
+      if (!w.grund) {
+        const nah = c.karte().getZoom() >= 16;
+        for (const e of liste.filter(x => art(x.typ).belegbar && !x.gesperrt)) zugfahne(L, J.ebene, e.lat, e.lng, w.richtung, false, !nah);
+      }
+    }
+    const k = knopf('', () => { J.plan = J.plan ? null : {}; zeichneKarte(); }, 'planknopf' + (an ? ' an' : ''));
+    k.innerHTML = PLAN_BILD;
+    k.title = 'Ansitzplanung'; k.setAttribute('aria-label', 'Ansitzplanung'); k.setAttribute('aria-pressed', String(!!J.plan));
+    kasten.append(k);
   }
 
   // In welchem Bogen liegt die Stelle, und darf ich dort etwas anlegen? (sonst Meldung und null)
@@ -347,6 +397,8 @@ export function erzeugeJagd(c) {
     if (J.schalter) { J.schalter.remove(); J.schalter = null; }
     if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     windfahne.weg();
+    if (J.planKasten) { J.planKasten.remove(); J.planKasten = null; }
+    J.plan = null;
     J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#juhr').hidden = true;
     if (J.ebene) J.ebene.remove();
   }

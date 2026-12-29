@@ -36,3 +36,12 @@ export function zugWind(daten, jetzt = Date.now()) {
   const e = eintragFuer(daten.reihe, jetzt);
   return e && !fiedern(e.ms).still ? e.richtung : null;
 }
+
+// Ansitzplanung: Wind zu einer gewählten Zeit (Sonnenauf- oder -untergang). Mit "grund", wenn es nichts zu zeigen gibt
+export function planWind(daten, zeit, jetzt = Date.now()) {
+  if (!daten) return { grund: 'keine Wetterdaten' };
+  if (veraltet(daten.abgerufen, jetzt)) return { grund: 'Wetterdaten veraltet' };
+  const e = zeit != null && eintragFuer(daten.reihe, +zeit);
+  if (!e) return { grund: 'keine Vorhersage für diese Zeit' };
+  return fiedern(e.ms).still ? { grund: 'fast windstill' } : { richtung: e.richtung, ms: e.ms };
+}
