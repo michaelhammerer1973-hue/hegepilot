@@ -2,7 +2,8 @@
 // Der Einladungslink wird mit der Handynummer an dieses Gerät gebunden; die Datenbank prüft jeden Aufruf.
 import * as api from './api.js';
 import { kartenwahl, setzeLand } from './karten.js';
-import { nadel } from './hochsitz.js';
+import { nadel, ringeSichtbar, entfernungsringe } from './hochsitz.js';
+import { kapselIcon } from './zeichen.js';
 import { frage, hinweis as fenster } from './dialog.js';
 import { verkleinere } from './fotos.js';
 import { SCHALEN, HAARWILD, FEDERWILD, istSchalen, istTrophaee, geschlechtVon, jugendAlter } from './wildarten.js';
@@ -23,13 +24,14 @@ const tagText = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const heute = () => tagText(new Date());
 const datumText = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+const hinLink = z => `https://www.google.com/maps/dir/?api=1&destination=${z.lat},${z.lng}`;
 const MERKEN = 'hegepilot.gast';
 let gemerkt = null;
 try { gemerkt = JSON.parse(localStorage.getItem(MERKEN) || 'null'); } catch { gemerkt = null; }
 const codeAusLink = () => (location.hash.match(/^#g=([0-9a-f]{32})$/) || [])[1] || null;
 
 const S = { datum: heute(), stand: null, roh: '', sitz: null, ansicht: null, werte: null, datei: null, laeuft: false };
-let karte = null, marken = null, passen = true;
+let karte = null, marken = null, passen = true, gezeigt = '';
 
 const meldung = t => { $('#hinweis').textContent = t || ''; $('#hinweis').hidden = !t; };
 const abgelaufen = e => e.status === 401 || e.status === 403 || /abgelaufen oder wurde beendet/.test(e.message);
@@ -85,6 +87,15 @@ function zeichneKarte() {
     const g = L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 4, fill: false }, interactive: false }).addTo(marken);
     if (passen) { karte.fitBounds(g.getBounds(), { padding: [20, 20] }); passen = false; }
   }
+  const plan = S.stand.plan || [];
+  for (const t of plan.filter(x => x.lat != null)) {
+    L.marker([t.lat, t.lng], { title: t.ort || 'Treffpunkt', icon: kapselIcon(L, 'leute', '#1f4fa3', t.uhrzeit) })
+      .on('click', ev => { L.DomEvent.stopPropagation(ev); oeffne('tag'); }).addTo(marken);
+  }
+  // Entfernungsringe um den heute belegten Sitz
+  if (karte.getZoom() >= 15) for (const s of sitze()) {
+    if (ringeSichtbar(S.datum, ['morgen', 'abend'].filter(slot => s[slot] === 'ich'), new Date())) entfernungsringe(L, marken, s.lat, s.lng);
+  }
   for (const s of sitze()) {
     const bild = nadel(farbe(s, 'morgen'), farbe(s, 'abend'), { stark: S.sitz === s.id, rand: S.sitz === s.id ? '#14201a' : '#fff' });
     L.marker([s.lat, s.lng], { title: s.name, icon: L.divIcon({ className: 'gastsitz', html: bild, iconSize: [44, 44], iconAnchor: [22, 37], tooltipAnchor: [0, 0] }) })
@@ -126,8 +137,25 @@ function sitzBlatt(p) {
       : wer || s.gesperrt || !darf ? '' : knopf('Belegen', () => setze(true), 'klein pri');
     p.append(el('div', { class: 'gastslot' }, el('b', {}, text), el('span', {}, wer === 'ich' ? 'belegt von dir' : wer ? 'belegt' : 'frei'), k));
   }
-  const nav = el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}` }, 'Navigieren');
+  const nav = el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: hinLink(s) }, 'Navigieren');
   p.append(el('div', { class: 'zeile' }, knopf('Abschuss melden', () => oeffne('abschuss', s.id), 'pri'), nav));
+}
+
+// Mein Tag: Treffpunkt und Hochsitz, morgens und abends, jeweils mit Navigation
+function tagBlatt(p) {
+  p.append(kopf(datumText(S.datum)));
+  const hin = ziel => el('a', { class: 'btn klein', target: '_blank', rel: 'noopener', href: hinLink(ziel) }, 'Navigieren');
+  let etwas = false;
+  for (const [slot, text] of [['morgen', 'Morgens'], ['abend', 'Abends']]) {
+    const t = (S.stand.plan || []).find(x => x.ansitz === slot), s = sitze().find(x => x[slot] === 'ich');
+    if (!t && !s) continue;
+    etwas = true;
+    p.append(el('h4', {}, text));
+    if (t) p.append(el('div', { class: 'gastslot' }, el('b', {}, 'Treffpunkt'),
+      el('span', {}, [t.uhrzeit && `${t.uhrzeit} Uhr`, t.ort].filter(Boolean).join(' · ') || 'auf der Karte'), t.lat != null ? hin(t) : ''));
+    if (s) p.append(el('div', { class: 'gastslot' }, el('b', {}, 'Hochsitz'), el('span', {}, `${s.typ} ${s.name}`), hin(s)));
+  }
+  if (!etwas) p.append(el('p', { class: 'leer' }, 'Für diesen Tag ist noch nichts eingetragen.'));
 }
 
 function abschussBlatt(p) {
@@ -213,12 +241,13 @@ function infoBlatt(p) {
   const g = S.stand.gast;
   p.append(kopf('Info'), el('p', {}, `${g.vorname} ${g.nachname} · Jagdgast bis ${datumText(g.bis)}`),
     el('p', {}, 'Nadel antippen: Sitz belegen, aufheben oder dorthin navigieren. Links steht die Farbe für morgens, rechts für abends: grün frei, orange von dir, rot belegt, grau gesperrt.'),
-    el('p', {}, 'Den Tag wählst du oben links. Je Ansitz kannst du einen Sitz belegen.'),
+    el('p', {}, 'Den Tag wählst du oben links. Je Ansitz kannst du einen Sitz belegen. „Mein Tag“ zeigt Treffpunkt und Hochsitz.'),
+    el('p', {}, 'Ist ein Sitz heute belegt, zeigt die Karte beim Heranzoomen Entfernungsringe: morgens bis 12 Uhr, abends ab 12 Uhr.'),
     el('p', {}, 'Stimmt an einer Meldung etwas nicht, sag dem Revierinhaber Bescheid.'),
     el('p', { class: 'leer' }, 'Der Zugang gilt nur in diesem Browser. Löschst du die Browserdaten oder wechselst das Handy, brauchst du einen neuen Link.'));
 }
 
-const BLAETTER = { sitz: sitzBlatt, abschuss: abschussBlatt, zeiten: zeitenBlatt, info: infoBlatt };
+const BLAETTER = { tag: tagBlatt, sitz: sitzBlatt, abschuss: abschussBlatt, zeiten: zeitenBlatt, info: infoBlatt };
 function zeichneBlatt() {
   const p = $('#blatt'), oben = p.scrollTop;
   p.hidden = !S.ansicht; p.replaceChildren();
@@ -228,13 +257,20 @@ function zeichneBlatt() {
 }
 
 /* ---------- Laden ---------- */
+// Mittags und um Mitternacht wechseln die Ringe
+const ringStunde = () => `${heute()} ${new Date().getHours() < 12}`;
+let passtZurUhr = '';
 async function lade(immer = false) {
   try {
     const stand = await api.anonym('gast_stand', { p_geraet: gemerkt.geraet, p_datum: S.datum });
     const roh = JSON.stringify(stand), neu = roh !== S.roh;
     S.stand = stand; S.roh = roh; S.datum = stand.datum; meldung('');
     const d = $('#datum'); d.min = stand.gast.von > heute() ? stand.gast.von : heute(); d.max = stand.gast.bis; d.value = S.datum;
+    // Gibt es für den Tag einen Treffpunkt, öffnet sich „Mein Tag“ einmal von selbst
+    if ((stand.plan || []).length && gezeigt !== S.datum) { gezeigt = S.datum; if (!S.ansicht) { S.ansicht = 'tag'; immer = true; } }
     if (neu || immer) { zeichneKarte(); if (immer || S.ansicht !== 'abschuss') zeichneBlatt(); }
+    else if (passtZurUhr !== ringStunde()) zeichneKarte();
+    passtZurUhr = ringStunde();
     return true;
   } catch (e) {
     if (abgelaufen(e)) { beendet(); return false; }
@@ -255,10 +291,11 @@ async function start() {
     marken = L.layerGroup().addTo(karte);
     kartenwahl(karte);
     // Namen der Sitze erst ab Zoom 14, weiter draußen würden sie sich überdecken
-    karte.on('zoomend', () => $('#karte').classList.toggle('mitnamen', karte.getZoom() >= 14));
+    karte.on('zoomend', () => { $('#karte').classList.toggle('mitnamen', karte.getZoom() >= 14); if (S.stand) zeichneKarte(); });
     $('#karte').classList.toggle('mitnamen', karte.getZoom() >= 14);
     karte.on('click', () => { if (S.ansicht && S.ansicht !== 'abschuss') zu(); });
     $('#datum').addEventListener('change', ev => { if (ev.target.value) { S.datum = ev.target.value; lade(true); } });
+    $('#gtag').addEventListener('click', () => S.stand && oeffne('tag'));
     $('#gmelden').addEventListener('click', () => S.stand && oeffne('abschuss'));
     $('#gzeiten').addEventListener('click', () => S.stand && oeffne('zeiten'));
     $('#ginfo').addEventListener('click', () => S.stand && oeffne('info'));

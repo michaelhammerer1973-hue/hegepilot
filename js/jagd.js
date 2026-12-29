@@ -2,10 +2,9 @@
 // Alle Rechte setzt die Datenbank durch; die Oberfläche blendet nur aus, was ohnehin nicht erlaubt wäre.
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
 import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
-import { nadel } from './hochsitz.js';
+import { nadel, ringeSichtbar, entfernungsringe } from './hochsitz.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
-import { ringeSichtbar } from './astro.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
@@ -242,20 +241,12 @@ export function erzeugeJagd(c) {
     }
   }
 
-  // Entfernungsringe um meinen heute belegten Sitz; wann sie zu sehen sind, steht in astro.js
-  const RINGE = [50, 100, 150, 200];
+  // Entfernungsringe um meinen heute belegten Sitz; wann sie zu sehen sind, steht in hochsitz.js
   function ringe(liste) {
-    if (S.datum !== c.heute() || c.karte().getZoom() < 15) return;   // herausgezoomt wären sie nur ein Knäuel
+    if (c.karte().getZoom() < 15) return;   // herausgezoomt wären sie nur ein Knäuel
     for (const e of liste.filter(x => art(x.typ).belegbar)) {
       const belegt = ['morgen', 'abend'].filter(slot => belegung(e, slot)?.von_mir);
-      try { if (!belegt.length || !ringeSichtbar({ lat: e.lat, lng: e.lng }, S.datum, belegt, new Date())) continue; }
-      catch { return; }   // ohne Sonnenrechnung keine Ringe
-      for (const r of RINGE) {
-        const kreis = (farbe, dicke, deckung) => L.circle([e.lat, e.lng], { radius: r, color: farbe, weight: dicke, opacity: deckung, fill: false, interactive: false }).addTo(J.ebene);
-        kreis('#14201a', 3.5, 0.5); kreis('#fff', 1.5, 1);
-        L.marker([e.lat + r / 111320, e.lng], { interactive: false, keyboard: false,
-          icon: L.divIcon({ className: 'ringzahl', iconSize: [44, 14], iconAnchor: [22, 7], html: `${r} m` }) }).addTo(J.ebene);
-      }
+      if (ringeSichtbar(S.datum, belegt, new Date())) entfernungsringe(L, J.ebene, e.lat, e.lng);
     }
   }
 

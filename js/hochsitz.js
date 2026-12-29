@@ -15,3 +15,19 @@ export function nadel(links, rechts = links, { rand = '#fff', stark = false, ges
   return `<svg viewBox="0 0 64 80" width="${breite}" height="${breite * 1.25}" overflow="visible" aria-hidden="true">${verlauf}`
     + `<path d="${FORM}" fill="${fuellung}" stroke="${rand}" stroke-width="${stark ? 8 : 4}" stroke-linejoin="round"${gestrichelt ? ' stroke-dasharray="11 7"' : ''}/>${BILD}</svg>`;
 }
+
+// Entfernungsringe um den heute belegten Sitz: morgens von 0 bis 12 Uhr, abends von 12 bis 24 Uhr
+export function ringeSichtbar(datum, belegt, jetzt) {
+  const pad = n => String(n).padStart(2, '0');
+  if (datum !== `${jetzt.getFullYear()}-${pad(jetzt.getMonth() + 1)}-${pad(jetzt.getDate())}`) return false;
+  return belegt.includes(jetzt.getHours() < 12 ? 'morgen' : 'abend');
+}
+
+export function entfernungsringe(L, ebene, lat, lng) {
+  for (const r of [50, 100, 150, 200]) {
+    const kreis = (farbe, dicke, deckung) => L.circle([lat, lng], { radius: r, color: farbe, weight: dicke, opacity: deckung, fill: false, interactive: false }).addTo(ebene);
+    kreis('#14201a', 3.5, 0.5); kreis('#fff', 1.5, 1);
+    L.marker([lat + r / 111320, lng], { interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'ringzahl', iconSize: [44, 14], iconAnchor: [22, 7], html: `${r} m` }) }).addTo(ebene);
+  }
+}

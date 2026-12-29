@@ -8,7 +8,7 @@
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=191">
+<link rel="stylesheet" href="css/app.css?v=192">
 </head>
 <body>
 <main id="eingang" class="login" hidden></main>
@@ -25,6 +25,7 @@
     <div id="karte" aria-label="Karte der Hochsitze"></div>
     <div class="kartendatum"><input type="date" id="datum" aria-label="Tag"></div>
     <nav class="gastleiste" aria-label="Aktionen">
+      <button class="btn" type="button" id="gtag">Mein Tag</button>
       <button class="btn pri" type="button" id="gmelden">Abschuss melden</button>
       <button class="btn" type="button" id="gzeiten">Jagdzeiten</button>
       <button class="btn" type="button" id="ginfo" aria-label="Info" title="Info">ⓘ</button>
@@ -35,7 +36,7 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script type="importmap">{"imports":{"./config.js":"./config.js?v=191","./js/api.js":"./js/api.js?v=191","./js/gemarkung.js":"./js/gemarkung.js?v=191","./js/aufgaben.js":"./js/aufgaben.js?v=191","./js/neu.js":"./js/neu.js?v=191","./js/assistent.js":"./js/assistent.js?v=191","./js/captcha.js":"./js/captcha.js?v=191","./js/arbeit.js":"./js/arbeit.js?v=191","./js/push.js":"./js/push.js?v=191","./js/dialog.js":"./js/dialog.js?v=191","./js/teams.js":"./js/teams.js?v=191","./js/installieren.js":"./js/installieren.js?v=191","./js/recht.js":"./js/recht.js?v=191","./js/abrechnung.js":"./js/abrechnung.js?v=191","./js/darstellung.js":"./js/darstellung.js?v=191","./js/astro.js":"./js/astro.js?v=191","./js/bericht.js":"./js/bericht.js?v=191","./js/einladung.js":"./js/einladung.js?v=191","./js/feedback.js":"./js/feedback.js?v=191","./js/flaechen.js":"./js/flaechen.js?v=191","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=191","./js/fotos.js":"./js/fotos.js?v=191","./js/ibalis.js":"./js/ibalis.js?v=191","./js/jagd.js":"./js/jagd.js?v=191","./js/jagduhr.js":"./js/jagduhr.js?v=191","./js/karten.js":"./js/karten.js?v=191","./js/kasse.js":"./js/kasse.js?v=191","./js/kitz.js":"./js/kitz.js?v=191","./js/landwirt.js":"./js/landwirt.js?v=191","./js/main.js":"./js/main.js?v=191","./js/offline.js":"./js/offline.js?v=191","./js/statistik.js":"./js/statistik.js?v=191","./js/uvv.js":"./js/uvv.js?v=191","./js/verwalten.js":"./js/verwalten.js?v=191","./js/verwaltung.js":"./js/verwaltung.js?v=191","./js/zeichnen.js":"./js/zeichnen.js?v=191","./js/wind.js":"./js/wind.js?v=191","./js/info.js":"./js/info.js?v=191","./js/hochsitz.js":"./js/hochsitz.js?v=191","./js/zeichen.js":"./js/zeichen.js?v=191","./js/drohne.js":"./js/drohne.js?v=191","./js/passwort.js":"./js/passwort.js?v=191","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=191","./js/jzregeln.js":"./js/jzregeln.js?v=191","./js/windfahne.js":"./js/windfahne.js?v=191","./js/wetter.js":"./js/wetter.js?v=191","./js/gaeste.js":"./js/gaeste.js?v=191","./js/pflicht.js":"./js/pflicht.js?v=191","./js/wildarten.js":"./js/wildarten.js?v=191","./js/gast.js":"./js/gast.js?v=191"}}</script>
-<script type="module" src="js/gast.js?v=191"></script>
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=192","./js/api.js":"./js/api.js?v=192","./js/gemarkung.js":"./js/gemarkung.js?v=192","./js/aufgaben.js":"./js/aufgaben.js?v=192","./js/neu.js":"./js/neu.js?v=192","./js/assistent.js":"./js/assistent.js?v=192","./js/captcha.js":"./js/captcha.js?v=192","./js/arbeit.js":"./js/arbeit.js?v=192","./js/push.js":"./js/push.js?v=192","./js/dialog.js":"./js/dialog.js?v=192","./js/teams.js":"./js/teams.js?v=192","./js/installieren.js":"./js/installieren.js?v=192","./js/recht.js":"./js/recht.js?v=192","./js/abrechnung.js":"./js/abrechnung.js?v=192","./js/darstellung.js":"./js/darstellung.js?v=192","./js/astro.js":"./js/astro.js?v=192","./js/bericht.js":"./js/bericht.js?v=192","./js/einladung.js":"./js/einladung.js?v=192","./js/feedback.js":"./js/feedback.js?v=192","./js/flaechen.js":"./js/flaechen.js?v=192","./js/flaechenkarte.js":"./js/flaechenkarte.js?v=192","./js/fotos.js":"./js/fotos.js?v=192","./js/ibalis.js":"./js/ibalis.js?v=192","./js/jagd.js":"./js/jagd.js?v=192","./js/jagduhr.js":"./js/jagduhr.js?v=192","./js/karten.js":"./js/karten.js?v=192","./js/kasse.js":"./js/kasse.js?v=192","./js/kitz.js":"./js/kitz.js?v=192","./js/landwirt.js":"./js/landwirt.js?v=192","./js/main.js":"./js/main.js?v=192","./js/offline.js":"./js/offline.js?v=192","./js/statistik.js":"./js/statistik.js?v=192","./js/uvv.js":"./js/uvv.js?v=192","./js/verwalten.js":"./js/verwalten.js?v=192","./js/verwaltung.js":"./js/verwaltung.js?v=192","./js/zeichnen.js":"./js/zeichnen.js?v=192","./js/wind.js":"./js/wind.js?v=192","./js/info.js":"./js/info.js?v=192","./js/hochsitz.js":"./js/hochsitz.js?v=192","./js/zeichen.js":"./js/zeichen.js?v=192","./js/drohne.js":"./js/drohne.js?v=192","./js/passwort.js":"./js/passwort.js?v=192","./js/jagdzeiten.js":"./js/jagdzeiten.js?v=192","./js/jzregeln.js":"./js/jzregeln.js?v=192","./js/windfahne.js":"./js/windfahne.js?v=192","./js/wetter.js":"./js/wetter.js?v=192","./js/gaeste.js":"./js/gaeste.js?v=192","./js/pflicht.js":"./js/pflicht.js?v=192","./js/wildarten.js":"./js/wildarten.js?v=192","./js/gast.js":"./js/gast.js?v=192"}}</script>
+<script type="module" src="js/gast.js?v=192"></script>
 </body>
 </html>

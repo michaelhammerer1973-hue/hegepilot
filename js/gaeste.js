@@ -3,11 +3,12 @@
 import * as api from './api.js';
 import { frage, hinweis, namenFelder } from './dialog.js';
 import { handyNummer } from './flaechen.js';
+import { kartenwahl } from './karten.js';
 
 const pad = n => String(n).padStart(2, '0');
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const datum = s => new Date(s + 'T12:00:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-const G = { offen: false, auf: false, link: null, bogen: null };
+const G = { offen: false, auf: false, link: null, bogen: null, plan: null };
 
 export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName }) {
   const box = el('div', { class: 'gaeste' });
@@ -62,10 +63,13 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
           zeichne();
         }, 'klein loeschen');
         weg.title = 'Zugang beenden'; weg.setAttribute('aria-label', 'Zugang beenden');
-        z.append(el('div', { class: 'acts' }, knopf('Neuer Link', async () => {
+        z.append(el('div', { class: 'acts' }, knopf('Tagesplan', () => {
+          G.plan = G.plan?.id === g.id ? null : { id: g.id, datum: g.von > heute() ? g.von : heute() }; zeichne();
+        }, 'klein'), knopf('Neuer Link', async () => {
           try { linkZeigen(await api.aufrufen('gast_neuer_link', { p_id: g.id }), { ...g, wa: g.handy.replace(/^0/, '49') }); } catch (e) { await hinweis(e.message); }
           zeichne();
         }, 'klein'), weg));
+        if (G.plan?.id === g.id) z.append(tagesplan(g));
       }
       else {
         const weg = knopf('Löschen', async () => {
@@ -87,6 +91,66 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
       teile.push(d);
     }
     box.replaceChildren(...teile);
+  }
+
+  // Je Jagdtag morgens und abends: Treffpunkt (Uhrzeit, Ort, auf Wunsch Punkt auf der Karte) und Hochsitz
+  function tagesplan(g) {
+    const kasten = el('div', { class: 'gastplan' }, el('p', { class: 'leer' }, 'Wird geladen …'));
+    const tage = [];
+    for (let d = new Date((g.von > heute() ? g.von : heute()) + 'T12:00:00'); tage.length < 14; d.setDate(d.getDate() + 1)) {
+      const t = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      if (t > g.bis) break;
+      tage.push(t);
+    }
+    const fuellen = async () => {
+      let stand;
+      try { stand = await api.aufrufen('gast_plan_lesen', { p_gast: g.id, p_datum: G.plan.datum }); }
+      catch (e) { kasten.replaceChildren(el('p', { class: 'fehler' }, e.message)); return; }
+      const wahl = el('select', { 'aria-label': 'Jagdtag' }, ...tage.map(t => el('option', { value: t }, datum(t))));
+      wahl.value = G.plan.datum; wahl.addEventListener('change', () => { G.plan.datum = wahl.value; fuellen(); });
+      kasten.replaceChildren(el('label', { class: 'feld' }, 'Jagdtag', wahl),
+        ...[['morgen', 'Morgens'], ['abend', 'Abends']].map(([slot, titel]) => halbtag(g, stand, slot, titel)));
+    };
+    fuellen();
+    return kasten;
+  }
+
+  function halbtag(g, stand, slot, titel) {
+    const t = stand.plan.find(x => x.ansitz === slot) || {};
+    let punkt = t.lat != null ? { lat: t.lat, lng: t.lng } : null;
+    const uhr = el('input', { type: 'time' }); uhr.value = t.uhrzeit || '';
+    const ort = el('input', { type: 'text', maxlength: 120, placeholder: 'z. B. Parkplatz am Waldeck' }); ort.value = t.ort || '';
+    const meiner = stand.sitze.find(s => s[slot] === 'gast');
+    const sitz = el('select', {}, el('option', { value: '' }, 'kein Hochsitz'), ...stand.sitze
+      .filter(s => s === meiner || (!s[slot] && !s.gesperrt)).map(s => el('option', { value: s.id }, `${s.typ} ${s.name}`)));
+    sitz.value = meiner ? String(meiner.id) : '';
+    const feld = (n, x) => el('label', { class: 'feld' }, n, x);
+    const flaeche = el('div', { class: 'gastkarte', hidden: '' });
+    const text = () => (punkt ? '✓ Punkt auf der Karte' : 'Punkt auf der Karte (freiwillig)');
+    let karte = null, nadelchen = null;
+    const karteKnopf = knopf(text(), () => {
+      flaeche.hidden = !flaeche.hidden;
+      if (flaeche.hidden || karte) return;
+      karte = L.map(flaeche, { zoomControl: false, maxZoom: 20 });
+      kartenwahl(karte);
+      const orte = stand.sitze.map(s => [s.lat, s.lng]);
+      if (punkt) karte.setView([punkt.lat, punkt.lng], 16); else if (orte.length) karte.fitBounds(orte, { padding: [20, 20], maxZoom: 16 }); else karte.setView([48.1, 10.16], 13);
+      const setze = () => { nadelchen?.remove(); if (punkt) nadelchen = L.circleMarker([punkt.lat, punkt.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1f4fa3', fillOpacity: 1 }).addTo(karte); karteKnopf.textContent = text(); };
+      karte.on('click', ev => { punkt = { lat: ev.latlng.lat, lng: ev.latlng.lng }; setze(); });
+      setze();
+    }, 'klein');
+    const sichern = el('button', { class: 'btn speichern', type: 'button' }, 'Speichern');
+    sichern.addEventListener('click', async () => {
+      sichern.disabled = true;
+      try {
+        await api.aufrufen('gast_plan_speichern', { p_gast: g.id, p_datum: G.plan.datum, p_ansitz: slot, p_uhrzeit: uhr.value, p_ort: ort.value,
+          p_lat: punkt ? punkt.lat : null, p_lng: punkt ? punkt.lng : null, p_einr: Number(sitz.value) || null });
+        sichern.textContent = 'Gespeichert ✓';
+      } catch (e) { await hinweis(e.message); }
+      sichern.disabled = false;
+    });
+    return el('fieldset', {}, el('legend', {}, titel), el('div', { class: 'gastzeit' }, feld('Uhrzeit', uhr), feld('Hochsitz', sitz)),
+      feld('Treffpunkt', ort), karteKnopf, flaeche, sichern);
   }
 
   function formular(frei) {
