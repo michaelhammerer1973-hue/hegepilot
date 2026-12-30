@@ -16,10 +16,13 @@ async function alle(tabelle, query) {
   }
 }
 
+// Von Januar bis März läuft noch das Jagdjahr des Vorjahres und die Kitzsuche hat noch nicht begonnen
+export const vorgabeJahr = (jetzt = new Date()) => jetzt.getFullYear() - (jetzt.getMonth() < 3 ? 1 : 0);
+
 export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }) {
   const dialog = el('dialog', { class: 'feedback statistik', 'aria-labelledby': 'sttitel' });
   document.body.append(dialog);
-  const Z = { jahr: new Date().getFullYear(), bogen: null, text: '' };
+  const Z = { jahr: vorgabeJahr(), bogen: null, text: '' };
 
   // Wählbare Bögen: der Admin im Admin-Modus alle (und das Gesamtrevier), der Bogen-Admin nur seinen
   const waehlbar = () => adminModus() ? [{ id: 0, name: 'Gesamtrevier' }, ...S.boegen] : S.boegen.filter(b => adminBogenIds().includes(b.id));
@@ -230,5 +233,6 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     }
   }
 
-  return { darf, oeffnen: async () => { if (!darf()) return; dialog.showModal(); await zeichne(); } };
+  // Bei jedem Öffnen neu vorbelegen: die installierte App bleibt oft über den Jahreswechsel offen
+  return { darf, oeffnen: async () => { if (!darf()) return; Z.jahr = vorgabeJahr(); dialog.showModal(); await zeichne(); } };
 }
