@@ -1123,7 +1123,7 @@ body.setzt .panel:empty{display:none!important}
 body.zieht #kartenhinweis{top:28%;font-size:18px;padding:12px 20px}
 body.zieht.gesetzt #kartenhinweis{top:auto;bottom:96px}
 /* Rotfilter nach Sonnenuntergang (Jagd): Schleier über allem, auch über Fenstern; Tippen geht durch */
-html.rot::after,html.rot dialog::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:#e0200c;mix-blend-mode:multiply}
+html.rot::after,html.rot dialog::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:#f4705a;mix-blend-mode:multiply}
 .kschalter .rotknopf,.kschalter .rotknopf[aria-pressed="false"]{color:#ff8787;background:#17201b;opacity:1}
 .kschalter .rotknopf[aria-pressed="true"]{background:#c92a2a;color:#fff}
 /* To-do-Liste und Arbeitspaket */
