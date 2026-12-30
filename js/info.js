@@ -31,7 +31,7 @@ const BEREICHE = [
     ['Drohne', 'Symbol mit dem Pfeil oben rechts auf der Karte: Flächen als KML-Dateien (Admin Revierbogen).'],
   ]],
   ['jagd', 'Jagd', [
-    ['Arbeitseinsätze', 'Im Menü ☰: ausschreiben (Planer), per WhatsApp einladen, mit „Bin am Start“ zusagen. In der Statistik stehen für Admins die Teilnahme je Person und die Ansitze je Einrichtung. In der To-do-Liste sammelt jeder, was zu tun ist; der Planer nimmt Aufgaben in einen Einsatz. Nach links wischen löscht (Planer).'],
+    ['Arbeitseinsätze', 'Im Menü ☰: ausschreiben (Planer), per WhatsApp einladen, mit „Bin am Start“ zusagen. In der Statistik stehen für Admins die Teilnahme je Person und die Ansitze je Einrichtung. In der To-do-Liste sammelt jeder, was zu tun ist; antippen ändert oder ergänzt den Text (Verfasser und Planer); der Planer nimmt Aufgaben in einen Einsatz. Die Statistik zählt alles im Jagdjahr (1.4. bis 31.3.). Admins sehen beim Antippen eines Sitzes die Erfolgsquote in Grün (ab 5 Ansitzen). Nach links wischen löscht (Planer).'],
     ['Benachrichtigungen', 'Mit der Glocke im Benutzermenü je Gerät ein- und ausschalten (iPhone: nur in der installierten App). Planer senden mit 🔔. Ein grünes Häkchen zeigt, dass schon eingeladen wurde.'],
     ['Karte', 'Grüne Nadel mit Hochsitz = Ansitz (rot belegt, orange von dir, grau gesperrt), brauner Kreis = Sonstiges.'],
     ['Rotfilter', 'Färbt die Jagd von Sonnenuntergang bis Sonnenaufgang rot. Mit dem Mond-Knopf rechts auf der Karte jederzeit aus- und einschalten.'],

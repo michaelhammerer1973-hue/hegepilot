@@ -19,6 +19,8 @@ async function alle(tabelle, query) {
 // Von Januar bis März läuft noch das Jagdjahr des Vorjahres und die Kitzsuche hat noch nicht begonnen
 export const vorgabeJahr = (jetzt = new Date()) => jetzt.getFullYear() - (jetzt.getMonth() < 3 ? 1 : 0);
 
+const jahrName = j => `${j}/${String(j + 1).slice(2)}`;
+
 export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }) {
   const dialog = el('dialog', { class: 'feedback statistik', 'aria-labelledby': 'sttitel' });
   document.body.append(dialog);
@@ -29,8 +31,8 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
   const darf = () => adminModus() || adminBogenIds().length > 0;
 
   async function daten() {
-    // Kitzsuche zählt im Kalenderjahr, die Strecke im Jagdjahr ab 1.4. des gewählten Jahres
-    const von = `${Z.jahr}-01-01`, bis = `${Z.jahr + 1}-01-01`, rev = `revier_id=eq.${S.revierId}`;
+    // Alles zählt im Jagdjahr: 1.4. des gewählten Jahres bis 31.3. des nächsten
+    const von = `${Z.jahr}-04-01`, bis = `${Z.jahr + 1}-04-01`, rev = `revier_id=eq.${S.revierId}`;
     const imGewaehlten = fn => api.mitBogen(Z.bogen, fn);   // Kitzfunde und Strecke liefert die Datenbank je Bogen
     const [flaechen, plan, funde] = await Promise.all([
       alle('feldstuecke', `${rev}&select=id,bogen_id,ha&order=id`),
@@ -38,7 +40,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
       imGewaehlten(() => alle('kitzfunde', `${rev}&select=maehplan_id,anzahl&order=maehplan_id`)),
     ]);
     let strecke = [];
-    try { strecke = await imGewaehlten(() => alle('abschuesse', `${rev}&datum=gte.${Z.jahr}-04-01&datum=lt.${Z.jahr + 1}-04-01&select=bogen_id,wildart,anzahl,fallwild&order=id`)); } catch { /* ohne Jagdrolle */ }
+    try { strecke = await imGewaehlten(() => alle('abschuesse', `${rev}&datum=gte.${von}&datum=lt.${bis}&select=bogen_id,wildart,anzahl,fallwild&order=id`)); } catch { /* ohne Jagdrolle */ }
     return { flaechen: new Map(flaechen.map(f => [f.id, f])), plan, funde: new Map(funde.map(k => [k.maehplan_id, k.anzahl])), strecke };
   }
 
@@ -149,7 +151,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     if (d.ansitze.length) {
       const summe = k => d.ansitze.reduce((s, a) => s + Number(a[k]), 0);
       const quote = (erfolg, n) => n >= AB_ANSITZEN ? `${Math.round(100 * erfolg / n)} %` : '–';
-      teile.push(klappe('ansitze', `Ansitze je Einrichtung · Jagdjahr ${jahr}/${String(jahr + 1).slice(2)}`,
+      teile.push(klappe('ansitze', `Ansitze je Einrichtung · Jagdjahr ${jahrName(jahr)}`,
         tabelle(['Einrichtung', 'Ansitze', 'Abschüsse', 'Erfolg'], [...d.ansitze.map(a => [a.name, String(a.ansitze), String(a.abschuesse), quote(a.erfolg, a.ansitze)]),
           ['Alle', String(summe('ansitze')), String(summe('abschuesse')), quote(summe('erfolg'), summe('ansitze'))]]),
         el('p', { class: 'leer' }, `Erfolg: Ansitze mit Abschuss, ab ${AB_ANSITZEN} Ansitzen. Ein Ansitz ist eine Belegung oder ein gemeldeter Abschuss.`)));
@@ -189,8 +191,8 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     const bogenWahl = el('select', { 'aria-label': 'Revierbogen' });
     for (const b of opt) bogenWahl.append(el('option', { value: b.id }, b.name));
     bogenWahl.value = Z.bogen || 0;
-    const jahre = []; for (let j = new Date().getFullYear(); j >= new Date().getFullYear() - 4; j--) jahre.push(j);
-    const jahrWahl = el('select', { 'aria-label': 'Jahr' }, ...jahre.map(j => el('option', { value: j }, String(j))));
+    const jahre = []; for (let j = vorgabeJahr(); j >= vorgabeJahr() - 4; j--) jahre.push(j);
+    const jahrWahl = el('select', { 'aria-label': 'Jagdjahr' }, ...jahre.map(j => el('option', { value: j }, jahrName(j))));
     jahrWahl.value = Z.jahr;
     const neu = () => { Z.bogen = Number(bogenWahl.value) || null; Z.jahr = Number(jahrWahl.value); merkeBogen(S.revierId, Z.bogen); zeichne(); };
     bogenWahl.addEventListener('change', neu); jahrWahl.addEventListener('change', neu);
@@ -200,7 +202,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     try { r = rechne(await daten()); } catch (e) { dialog.querySelector('.meldung').textContent = e.message; return; }
     dialog.querySelector('.meldung').remove();
 
-    const jagdjahr = `Jagdjahr ${Z.jahr}/${String(Z.jahr + 1).slice(2)}`;
+    const jagdjahr = `Jagdjahr ${jahrName(Z.jahr)}`;
     const kpi = (wert, text) => el('div', { class: 'kpi' }, el('b', {}, wert), el('span', {}, text));
     const kitzeUnbekannt = !adminModus() && Z.bogen && !adminBogenIds().includes(Z.bogen);
     dialog.append(el('div', { class: 'kpis' },
@@ -213,7 +215,7 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     if (r.wild.length) dialog.append(el('h3', {}, `Strecke ${jagdjahr}`), tabelle(['Wildart', 'Anzahl'], r.wild.map(([w, n]) => [w, String(n)])));
     if (!r.geplant && !r.wild.length) dialog.append(el('p', { class: 'leer' }, 'In diesem Jahr gibt es noch keine Daten.'));
 
-    const titel = (Z.bogen ? bogenName(Z.bogen) : 'Gesamtrevier') + ` – Saison ${Z.jahr}`;
+    const titel = (Z.bogen ? bogenName(Z.bogen) : 'Gesamtrevier') + ` – ${jagdjahr}`;
     const zeilen = [`Bilanz Kitzrettung ${titel}`, `Einsatztage: ${r.tage}`, `Abgesuchte Flächen: ${r.flaechen} (${zahl(r.ha)} ha)`,
       kitzeUnbekannt ? '' : `Gefundene Kitze: ${r.kitze} auf ${r.kitzFlaechen} Flächen`,
       ...r.teams.map(t => `  ${t.name}: ${t.n} Flächen, ${zahl(t.ha)} ha${kitzeUnbekannt ? '' : ', ' + t.kitze + ' Kitze'}`),

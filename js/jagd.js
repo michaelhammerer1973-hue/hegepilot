@@ -4,6 +4,7 @@ import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
 import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
 import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
 import { sitzblick } from './sitzblick.js';
+import { vorgabeJahr } from './statistik.js';
 const AUGE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 import { rotfilter, rotAus, rotKnopf } from './rotfilter.js';
 import { zugWind, planWind, kmh, richtung } from './wind.js';
@@ -84,7 +85,7 @@ const PFEILE = '<svg viewBox="-11 -11 22 22" width="20" height="20" fill="none" 
 export function erzeugeJagd(c) {
   const { S, el } = c;
   const J = {
-    einr: [], arten: STANDARD_ARTEN, haeufig: new Map(), bel: [], abs: [], antr: [], regeln: [], gewicht: [], beob: [], sel: null, formular: null,
+    einr: [], arten: STANDARD_ARTEN, haeufig: new Map(), quote: new Map(), bel: [], abs: [], antr: [], regeln: [], gewicht: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
     filter: filterLaden(), zeitraum: new Map(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
   };
@@ -809,6 +810,25 @@ export function erzeugeJagd(c) {
     for (const teil of document.querySelectorAll('#jagdbereich [data-reiter]')) teil.hidden = teil.dataset.reiter !== J.reiter;
   }
 
+  // Erfolg je Sitz im laufenden Jagdjahr (Ansitze mit Abschuss), nur für den Admin des Bogens. Leer unter 5 Ansitzen.
+  function erfolg(e) {
+    if (!darfEntscheiden(e.bogen_id)) return '';
+    const jahr = vorgabeJahr(), schluessel = `${e.bogen_id} ${jahr}`;
+    const alt = J.quote.get(schluessel) || { zeit: 0, je: new Map() };
+    if (Date.now() - alt.zeit > 60000) {
+      const neu = { zeit: Date.now(), je: alt.je };
+      J.quote.set(schluessel, neu);
+      api.mitBogen(e.bogen_id, () => api.aufrufen('statistik_personen_ansitze', { p_revier: S.revierId, p_bogen: e.bogen_id, p_jahr: jahr })).then(d => {
+        neu.je = new Map((d?.ansitze || []).map(a => [a.einrichtung_id, a]));
+        if (J.aktiv && J.sel === e.id && !J.formular && !J.pflege && !J.neu) zeichnePanel();
+      }, () => {});   // ohne Netz oder ohne Recht: keine Zahl
+    }
+    const a = J.quote.get(schluessel).je.get(e.id);
+    if (!a || a.ansitze < 5) return '';
+    const text = `Erfolg im Jagdjahr: ${a.erfolg} von ${a.ansitze} Ansitzen mit Abschuss`;
+    return el('b', { class: 'quote', title: text, 'aria-label': text }, `${Math.round(100 * a.erfolg / a.ansitze)} %`);
+  }
+
   function zeichnePanel() {
     const p = document.querySelector('#panel'); p.replaceChildren();
     if (J.umzug && (J.sel !== J.umzug.id || J.neu || J.pflege || J.formular)) { J.umzug = null; kartenhinweis(null); }
@@ -850,7 +870,7 @@ export function erzeugeJagd(c) {
     // Stecknadel führt per Google Maps zur Einrichtung: in der Datumszeile, sonst unter dem ✕
     const hin = el('a', { class: 'btn symbol', href: hinLink(e), target: '_blank', rel: 'noopener', 'aria-label': `Zu ${e.name} navigieren`, title: 'Navigieren' }, symbol(NADEL));
     p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, e.name),
-      el('p', { class: 'status' }, `${e.typ} · ${bogenTitel(S.boegen, c.bogenName(e.bogen_id))}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), el('div', { class: 'kopfknoepfe' }, zu, t.belegbar && !e.gesperrt ? '' : hin)));
+      el('p', { class: 'status' }, `${e.typ} · ${bogenTitel(S.boegen, c.bogenName(e.bogen_id))}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), t.belegbar ? erfolg(e) : '', el('div', { class: 'kopfknoepfe' }, zu, t.belegbar && !e.gesperrt ? '' : hin)));
     if (!t.belegbar) return;
     const versetzen = () => {
       const b = knopf('', () => umzugBeginnen(e), 'versetzen');

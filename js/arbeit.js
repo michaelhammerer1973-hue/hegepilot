@@ -25,6 +25,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
   let dlg = null, daten = null, form = null, meldung = '', karte = null, punkte = [], ebene = null;
   const klappe = new Map();   // auf- und zugeklappte Einsätze
   let listeOffen = false;
+  let bearbeite = null;   // To-do, dessen Text gerade geändert wird: { id, text }
 
   // Welche Einsätze diese Person schon aufgeklappt hat, merkt sich das Gerät
   const ablage = () => 'hegewerk.arbeit.gesehen.' + api.meineId();
@@ -201,13 +202,14 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     });
     const setze = (t, ziel, erledigt) => aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_aufgabe_setzen', { p_id: t.id, p_einsatz: ziel, p_erledigt: erledigt })));
     for (const t of e.aufgaben || []) {
-      if (!planen) { kasten.append(el('p', { class: 'todo' + (t.erledigt ? ' fertig' : '') }, (t.erledigt ? '✓ ' : '• ') + t.text)); continue; }
+      if (!planen) { kasten.append(el('p', { class: 'todo todotext' + (t.erledigt ? ' fertig' : '') }, (t.erledigt ? '✓ ' : '• ') + t.text)); continue; }
       const h = el('input', { type: 'checkbox', 'aria-label': `${t.text} erledigt` });
       h.checked = t.erledigt;
       h.addEventListener('change', () => setze(t, e.id, h.checked));
       const zurueck = knopf('✕', () => setze(t, null, false), 'klein icon');
       zurueck.title = 'Zurück auf die To-do-Liste'; zurueck.setAttribute('aria-label', `${t.text} zurück auf die To-do-Liste`);
-      kasten.append(el('div', { class: 'todozeile' }, el('label', { class: 'haken todo' + (t.erledigt ? ' fertig' : '') }, h, ' ' + t.text), zurueck));
+      kasten.append(el('div', { class: 'todozeile haekchen' }, el('label', { class: 'haken' }, h),
+        todoText(t, e.bogen_id, true, t.text, 'todo' + (t.erledigt ? ' fertig' : '')), bearbeite?.id === t.id ? '' : zurueck));
     }
     const frei = daten.aufgaben.filter(t => t.bogen_id === e.bogen_id);
     if (planen && frei.length) {
@@ -243,6 +245,31 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     return kasten;
   }
 
+  // Text eines To-dos: antippen öffnet ihn zum Weiterschreiben
+  function todoText(t, bogen, darf, anzeige = t.text, klasse = '') {
+    if (!darf) return el('span', { class: 'todotext ' + klasse }, anzeige);
+    if (bearbeite?.id !== t.id) {
+      const b = knopf(anzeige, () => { bearbeite = { id: t.id, text: t.text }; zeichne(); dlg.querySelector('.todofeld')?.focus(); }, 'todotext aenderbar ' + klasse);
+      b.title = 'Antippen zum Ändern';
+      return b;
+    }
+    const feldText = el('textarea', { class: 'todofeld', rows: '3', maxlength: '1000', 'aria-label': 'Aufgabe ändern' });
+    feldText.value = bearbeite.text;
+    feldText.addEventListener('input', () => { bearbeite.text = feldText.value; });
+    const sichern = knopf('Speichern', () => {
+      const text = bearbeite.text.trim();
+      if (!text) return;
+      aktion(async () => {
+        await api.mitBogen(bogen, () => api.aufrufen('arbeit_aufgabe_aendern', { p_id: t.id, p_text: text }));
+        bearbeite = null;
+      });
+    }, 'speichern');
+    sichern.title = 'Speichern'; sichern.setAttribute('aria-label', 'Speichern');
+    const lassen = knopf('✕', () => { bearbeite = null; zeichne(); }, 'zux');
+    lassen.title = 'Abbrechen'; lassen.setAttribute('aria-label', 'Abbrechen');
+    return el('div', { class: 'todobearbeiten' }, feldText, el('div', {}, sichern, lassen));
+  }
+
   // To-do-Liste: sammeln, was noch keinem Einsatz zugeordnet ist
   function todoListe() {
     const eigene = bogenIds('jagd');
@@ -251,8 +278,9 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     liste.open = listeOffen;
     liste.addEventListener('toggle', () => { if (liste.isConnected) listeOffen = liste.open; });
     for (const t of daten.aufgaben) {
-      const zeile = el('div', { class: 'todozeile' }, el('span', {}, t.text + (boegen.length > 1 ? ` · ${bogenName(t.bogen_id)}` : '')));
-      if (t.meine || daten.planen.includes(t.bogen_id)) {
+      const darf = t.meine || daten.planen.includes(t.bogen_id);
+      const zeile = el('div', { class: 'todozeile' }, todoText(t, t.bogen_id, darf, t.text + (boegen.length > 1 ? ` · ${bogenName(t.bogen_id)}` : '')));
+      if (darf && bearbeite?.id !== t.id) {
         const weg = knopf('Löschen', async () => {
           if (await frage(`„${t.text}“ von der Liste löschen?`, 'Löschen')) aktion(() => api.mitBogen(t.bogen_id, () => api.aufrufen('arbeit_aufgabe_loeschen', { p_id: t.id })));
         }, 'klein loeschen');
@@ -262,7 +290,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
       liste.append(zeile);
     }
     if (boegen.length) {
-      const text = el('input', { type: 'text', maxlength: '300', required: '', placeholder: 'z. B. Leiter am Weiher ausbessern', 'aria-label': 'Neue Aufgabe' });
+      const text = el('input', { type: 'text', maxlength: '1000', required: '', placeholder: 'z. B. Leiter am Weiher ausbessern', 'aria-label': 'Neue Aufgabe' });
       const wahl = el('select', { 'aria-label': 'Revierbogen' }, ...boegen.map(id => el('option', { value: id }, bogenName(id))));
       wahl.value = String(vorgabeBogen(S.revierId, boegen));
       const neuForm = el('form', { class: 'todoneu' }, ...(boegen.length > 1 ? [wahl] : []), text, el('button', { class: 'btn pri', type: 'submit', title: 'Aufschreiben', 'aria-label': 'Aufschreiben' }, '＋'));
