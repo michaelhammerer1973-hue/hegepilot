@@ -1123,3 +1123,12 @@ body.zieht.gesetzt #kartenhinweis{top:auto;bottom:96px}
 html.rot::after,html.rot dialog::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:#e0200c;mix-blend-mode:multiply}
 .kschalter .rotknopf,.kschalter .rotknopf[aria-pressed="false"]{color:#ff8787;background:#17201b;opacity:1}
 .kschalter .rotknopf[aria-pressed="true"]{background:#c92a2a;color:#fff}
+/* To-do-Liste und Arbeitspaket */
+.arbeit .todoliste{margin-bottom:12px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.arbeit .todoliste>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.todozeile{display:flex;align-items:center;gap:8px;min-height:44px}.todozeile>:first-child{flex:1;min-width:0;margin:0}
+.todoneu{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:10px}.todoneu input{flex:1;min-width:0;min-height:44px}.todoneu select{width:100%;min-height:44px}.todoneu .btn{min-width:48px;justify-content:center}
+.arbeit .paket{border:1px solid var(--line);border-radius:12px;margin:0 0 10px}.arbeit .paket .haken{display:flex;align-items:center;gap:8px;min-height:44px}
+.todo.fertig{text-decoration:line-through;color:var(--muted)}
+.arbeit select{width:100%;max-width:100%;min-width:0;min-height:44px}.arbeit .einsatz,.arbeit .todoliste,.arbeit fieldset{min-width:0;max-width:100%}
+.arbeit .paket input,.arbeit .todozeile input{flex:none}

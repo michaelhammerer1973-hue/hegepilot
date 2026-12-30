@@ -488,6 +488,13 @@ async function oeffneAufgabe(name) {
   zeichneAlles();
 }
 
+// Aus der Nachricht „Abschuss gemeldet“ direkt in die Streckenliste
+async function zeigeStrecke() {
+  if (!verfuegbareAnsichten().jagd) return;
+  S.fenster = null; jagd.waehle('strecke');
+  if (S.ansicht !== 'jagd') await wechsleAnsicht('jagd'); else { await jagd.laden(); zeichneAlles(); }
+}
+
 function zeichneAlles() {
   zeichneKopf();
   if (S.ansicht !== 'jagdzeiten') { zeichneKarte(); zeichneLegende(); zeichnePanel(); }
@@ -869,6 +876,7 @@ async function start() {
   // Mit einer angetippten Nachricht zuerst diese zeigen, die Einsätze öffnet dann „Ansehen“
   if (arbeitAusLink()) { history.replaceState(null, '', location.pathname); if (!nachricht && verfuegbareAnsichten().jagd) arbeit.oeffnen(); }
   if (location.hash === '#meldungen') { history.replaceState(null, '', location.pathname); if (!nachricht) meldungen.oeffnen(); }
+  if (location.hash === '#strecke') { history.replaceState(null, '', location.pathname); if (!nachricht) zeigeStrecke(); }
   if (location.hash === '#feedback') { history.replaceState(null, '', location.pathname); if (!nachricht) feedback.oeffnen(); }
   if (nachricht) push.zeigeNachricht(nachricht, nachrichtAnsehen);
   if (verfuegbareAnsichten().jagd) {
@@ -896,6 +904,7 @@ async function speicherMelden() {
 function nachrichtAnsehen(ziel) {
   if (ziel === '#feedback') return feedback.oeffnen();
   if (ziel === '#meldungen') return meldungen.oeffnen();
+  if (ziel === '#strecke') return zeigeStrecke();
   if (arbeitAusLink(ziel)) { if (verfuegbareAnsichten().jagd) arbeit.oeffnen(); } else location.hash = ziel;
 }
 // Die App war schon offen: angetippte Nachricht sofort zeigen (auch beim Zurückkehren)

@@ -237,6 +237,7 @@ function abschussBlatt(p) {
         await api.gastFoto(werte.foto_pfad, await verkleinere(S.datei));
       }
       await api.anonym('gast_abschuss', { p_geraet: gemerkt.geraet, p_werte: werte });
+      api.anonymeFunktion('push', { aktion: 'ausgang' }).catch(() => {});   // Admin Revierbogen benachrichtigen
       S.ansicht = null; S.sitz = null;
       await fenster('Abschuss gemeldet. Waidmannsheil! 🦌');
     });

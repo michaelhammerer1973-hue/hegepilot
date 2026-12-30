@@ -14,6 +14,7 @@ export const arbeitAusLink = (hash = location.hash) => hash === '#arbeit';
 export function einladungsText(e, bogen, link) {
   return ['Waidmannsheil! 🦌',
     `Am ${tagText(e.datum)}${e.uhrzeit ? `, ${e.uhrzeit} Uhr,` : ''} haben wir einen Revier-Arbeitseinsatz${bogen ? ` (${bogen})` : ''}: ${e.aufgabe}`,
+    ...(e.aufgaben || []).filter(t => !t.erledigt).map(t => `• ${t.text}`),
     e.personen ? `Wir sollten mindestens ${e.personen} ${e.personen === 1 ? 'Person' : 'Personen'} sein.` : '',
     e.treffpunkt ? `Treffpunkt: ${e.treffpunkt}` : '',
     'Wäre schön, wenn wir ein schlagkräftiges Team wären. Bitte um Rückmeldung:',
@@ -23,6 +24,7 @@ export function einladungsText(e, bogen, link) {
 export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, neuZeichnen, zaehlerNeu = () => {} }) {
   let dlg = null, daten = null, form = null, meldung = '', karte = null, punkte = [], ebene = null;
   const klappe = new Map();   // auf- und zugeklappte Einsätze
+  let listeOffen = false;
 
   // Welche Einsätze diese Person schon aufgeklappt hat, merkt sich das Gerät
   const ablage = () => 'hegewerk.arbeit.gesehen.' + api.meineId();
@@ -56,12 +58,14 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     if (!alle.every(d => d && d.einsaetze)) throw new Error('Noch nicht eingerichtet.');
     const einsaetze = [...new Map(alle.flatMap(d => d.einsaetze).map(e => [e.id, e])).values()];
     einsaetze.sort((a, b) => a.datum.localeCompare(b.datum) || String(a.uhrzeit || '~').localeCompare(String(b.uhrzeit || '~')) || a.id - b.id);
-    return { planen: [...new Set(alle.flatMap(d => d.planen))], einsaetze };
+    const aufgaben = [...new Map(alle.flatMap(d => d.aufgaben || []).map(t => [t.id, t])).values()].sort((a, b) => a.id - b.id);
+    // „mitListe“: erst mit SQL 86 liefert die Datenbank die To-do-Liste
+    return { planen: [...new Set(alle.flatMap(d => d.planen))], einsaetze, aufgaben, mitListe: alle.every(d => d.aufgaben) };
   }
 
   async function laden() {
     try { daten = await stand(); }
-    catch (e) { daten = { planen: [], einsaetze: [] }; meldung = e.message; }
+    catch (e) { daten = { planen: [], einsaetze: [], aufgaben: [] }; meldung = e.message; }
     daten.einsaetze.reverse();   // spätestes Datum zuoberst (Auftraggeber)
     punkte = daten.einsaetze;
     zaehlerNeu();
@@ -108,6 +112,19 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     const personen = el('input', { type: 'number', min: '1', max: '200', inputmode: 'numeric' });
     const ort = el('input', { type: 'text', maxlength: '120', placeholder: 'z. B. Jagdhütte' });
     datum.value = e.datum || ''; uhr.value = e.uhrzeit || ''; personen.value = e.personen || ''; ort.value = e.treffpunkt || '';
+    // Arbeitspaket: offene Aufgaben dieses Bogens und die schon zugeordneten
+    const schon = (e.aufgaben || []).map(t => t.id);
+    if (!e.paket) e.paket = new Set(schon);
+    const moeglich = [...(e.aufgaben || []), ...daten.aufgaben.filter(t => t.bogen_id === Number(bogen.value) && !schon.includes(t.id))];
+    const pflicht = () => { aufgabe.required = !e.paket.size; };
+    const paket = moeglich.length ? el('fieldset', { class: 'paket' }, el('legend', {}, 'Aus der To-do-Liste'), ...moeglich.map(t => {
+      const h = el('input', { type: 'checkbox' });
+      h.checked = e.paket.has(t.id);
+      h.addEventListener('change', () => { if (h.checked) e.paket.add(t.id); else e.paket.delete(t.id); pflicht(); });
+      return el('label', { class: 'haken' }, h, ' ' + t.text);
+    })) : null;
+    pflicht();
+    bogen.addEventListener('change', () => { merke(); e.paket = new Set(); zeichne(); });
     const merke = () => Object.assign(e, { bogen_id: Number(bogen.value), aufgabe: aufgabe.value, datum: datum.value, uhrzeit: uhr.value, personen: personen.value, treffpunkt: ort.value });
     const platz = el('div', { class: 'arbeitkarte' });
     const kartenKnopf = knopf(e.karteOffen || e.lat != null ? 'Karte ausblenden' : 'Treffpunkt auf der Karte wählen', () => {
@@ -115,15 +132,19 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     });
     const f = el('form', { class: 'tool' },
       ...(boegen.length > 1 ? [feld('Revierbogen', bogen)] : []),
-      feld('Was ist zu tun?', aufgabe), feld('Datum', datum), feld('Uhrzeit', uhr), feld('Wie viele Personen?', personen), feld('Treffpunkt', ort),
+      ...(paket ? [paket] : []), feld(paket ? 'Was ist sonst zu tun?' : 'Was ist zu tun?', aufgabe), feld('Datum', datum), feld('Uhrzeit', uhr), feld('Wie viele Personen?', personen), feld('Treffpunkt', ort),
       kartenKnopf, ...(e.karteOffen || e.lat != null ? [platz] : []),
       el('button', { class: 'btn pri speichern', type: 'submit' }, 'Speichern'));
     f.addEventListener('submit', ev => {
       ev.preventDefault(); merke();
       aktion(async () => {
         const id = await api.aufrufen('arbeit_speichern', { p_id: e.id || null, p_revier: S.revierId, p_bogen: e.bogen_id, p_datum: e.datum, p_uhrzeit: e.uhrzeit || null,
-          p_aufgabe: e.aufgabe, p_personen: e.personen ? Number(e.personen) : null, p_treffpunkt: e.treffpunkt, p_lat: e.lat ?? null, p_lng: e.lng ?? null });
-        merkeGesehen(typeof id === 'number' ? id : e.id);   // eigene Einträge zählen nicht als neu
+          p_aufgabe: e.aufgabe.trim() || 'Arbeitspaket', p_personen: e.personen ? Number(e.personen) : null, p_treffpunkt: e.treffpunkt, p_lat: e.lat ?? null, p_lng: e.lng ?? null });
+        const einsatzId = typeof id === 'number' ? id : e.id;
+        merkeGesehen(einsatzId);   // eigene Einträge zählen nicht als neu
+        const setze = (t, ziel, erledigt) => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_aufgabe_setzen', { p_id: t, p_einsatz: ziel, p_erledigt: erledigt }));
+        for (const t of e.paket) if (!schon.includes(t)) await setze(t, einsatzId, false);
+        for (const t of schon) if (!e.paket.has(t)) await setze(t, null, false);
         form = null;
       });
     });
@@ -178,6 +199,23 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
       klappe.set(e.id, kasten.open);
       if (kasten.open) merkeGesehen(e.id);
     });
+    const setze = (t, ziel, erledigt) => aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_aufgabe_setzen', { p_id: t.id, p_einsatz: ziel, p_erledigt: erledigt })));
+    for (const t of e.aufgaben || []) {
+      if (!planen) { kasten.append(el('p', { class: 'todo' + (t.erledigt ? ' fertig' : '') }, (t.erledigt ? '✓ ' : '• ') + t.text)); continue; }
+      const h = el('input', { type: 'checkbox', 'aria-label': `${t.text} erledigt` });
+      h.checked = t.erledigt;
+      h.addEventListener('change', () => setze(t, e.id, h.checked));
+      const zurueck = knopf('✕', () => setze(t, null, false), 'klein icon');
+      zurueck.title = 'Zurück auf die To-do-Liste'; zurueck.setAttribute('aria-label', `${t.text} zurück auf die To-do-Liste`);
+      kasten.append(el('div', { class: 'todozeile' }, el('label', { class: 'haken todo' + (t.erledigt ? ' fertig' : '') }, h, ' ' + t.text), zurueck));
+    }
+    const frei = daten.aufgaben.filter(t => t.bogen_id === e.bogen_id);
+    if (planen && frei.length) {
+      const dazu = el('select', { 'aria-label': 'Aufgabe dazunehmen' }, el('option', { value: '' }, 'Aufgabe von der Liste dazunehmen …'),
+        ...frei.map(t => el('option', { value: t.id }, t.text)));
+      dazu.addEventListener('change', () => { if (dazu.value) setze({ id: Number(dazu.value) }, e.id, false); });
+      kasten.append(dazu);
+    }
     if (e.treffpunkt || e.lat != null) kasten.append(el('p', {}, `Treffpunkt: ${e.treffpunkt || 'siehe Karte'} `,
       ...(e.lat != null ? [navKnopf(e)] : [])));
     if (dabei.length) kasten.append(el('div', { class: 'namen' }, el('b', {}, 'Dabei:'), ...dabei.map((l, i) => {
@@ -205,6 +243,41 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
     return kasten;
   }
 
+  // To-do-Liste: sammeln, was noch keinem Einsatz zugeordnet ist
+  function todoListe() {
+    const eigene = bogenIds('jagd');
+    const boegen = S.boegen.map(b => b.id).filter(id => eigene.includes(id) || daten.planen.includes(id));
+    const liste = el('details', { class: 'mehr todoliste' }, el('summary', {}, `To-do-Liste (${daten.aufgaben.length})`));
+    liste.open = listeOffen;
+    liste.addEventListener('toggle', () => { if (liste.isConnected) listeOffen = liste.open; });
+    for (const t of daten.aufgaben) {
+      const zeile = el('div', { class: 'todozeile' }, el('span', {}, t.text + (boegen.length > 1 ? ` · ${bogenName(t.bogen_id)}` : '')));
+      if (t.meine || daten.planen.includes(t.bogen_id)) {
+        const weg = knopf('Löschen', async () => {
+          if (await frage(`„${t.text}“ von der Liste löschen?`, 'Löschen')) aktion(() => api.mitBogen(t.bogen_id, () => api.aufrufen('arbeit_aufgabe_loeschen', { p_id: t.id })));
+        }, 'klein loeschen');
+        weg.title = 'Löschen'; weg.setAttribute('aria-label', `${t.text} löschen`);
+        zeile.append(weg);
+      }
+      liste.append(zeile);
+    }
+    if (boegen.length) {
+      const text = el('input', { type: 'text', maxlength: '300', required: '', placeholder: 'z. B. Leiter am Weiher ausbessern', 'aria-label': 'Neue Aufgabe' });
+      const wahl = el('select', { 'aria-label': 'Revierbogen' }, ...boegen.map(id => el('option', { value: id }, bogenName(id))));
+      wahl.value = String(vorgabeBogen(S.revierId, boegen));
+      const neuForm = el('form', { class: 'todoneu' }, ...(boegen.length > 1 ? [wahl] : []), text, el('button', { class: 'btn pri', type: 'submit', title: 'Aufschreiben', 'aria-label': 'Aufschreiben' }, '＋'));
+      neuForm.addEventListener('submit', ev => {
+        ev.preventDefault();
+        if (!text.value.trim()) return;
+        const bogen = Number(wahl.value);
+        listeOffen = true; merkeBogen(S.revierId, bogen);
+        aktion(() => api.mitBogen(bogen, () => api.aufrufen('arbeit_aufgabe_neu', { p_revier: S.revierId, p_bogen: bogen, p_text: text.value })));
+      });
+      liste.append(neuForm);
+    }
+    return liste;
+  }
+
   function zeichne() {
     if (!dlg) return;
     karteWeg();
@@ -218,6 +291,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
       dlg.append(f.node, knopf('‹ Zurück', () => { form = null; meldung = ''; zeichne(); }));
       return f.danach();
     }
+    if (daten.mitListe) dlg.append(todoListe());
     if (daten.planen.length) dlg.append(knopf('＋ Arbeitseinsatz', () => {
       const bogen = vorgabeBogen(S.revierId, S.boegen.map(b => b.id).filter(id => daten.planen.includes(id)));
       form = { bogen_id: bogen, lat: null, lng: null }; meldung = ''; zeichne();

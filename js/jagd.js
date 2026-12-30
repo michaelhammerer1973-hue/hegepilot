@@ -11,6 +11,7 @@ import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
 import { fotoSpeichern, fotoZeigen } from './fotos.js';
 import { hinLink, symbol, NADEL } from './teams.js';
+import { ausgang } from './push.js';
 import { frage, hinweis, kartenhinweis, bogenTitel, vorgabeBogen, merkeBogen } from './dialog.js';
 import { ARBEIT } from './zeichen.js';
 import { SCHALEN, ALLE, WILDARTEN, FEDERWILD, istSchalen, geschlechtVon, istTrophaee, jugendAlter, haeufige, suche, klasseVorschlag, stueck, abschussText } from './wildarten.js';
@@ -703,6 +704,7 @@ export function erzeugeJagd(c) {
       aktion(async () => {
         if (foto) wert.foto_pfad = await fotoSpeichern(foto);
         try { await api.mitBogen(bogen, () => api.einfuegen('abschuesse', { bogen_id: bogen, ...wert })); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
+        ausgang(500);   // Admin Revierbogen benachrichtigen
         merkeBogen(c.S.revierId, bogen);
         fertig();
       }, `${wert.fallwild ? 'Fallwild' : 'Abschuss'} gespeichert. Zu sehen unter „Meine“.`);
@@ -865,11 +867,11 @@ export function erzeugeJagd(c) {
       p.append(el('div', { class: 'slotzeile' }, el('b', {}, ANSITZ[slot]),
         el('span', { class: 'slotstatus ' + (!b ? 'frei' : b.von_mir ? 'ich' : 'belegt') }, belegtText(e, slot)), knopfRechts));
     }
-    if (versetzbar(e)) p.append(versetzen());
     if (belegbar(e)) p.append(el('div', { class: 'acts zwei' }, knopf('Abschuss melden', () => melden(leereMeldung({ einrichtung_id: e.id, bogen_id: e.bogen_id }))), knopf('Beobachtung', () => {
       J.formular = { art: 'beob', werte: { einrichtung_id: e.id, datum: S.datum, ansitz: J.slot } };
       c.neuZeichnen();
     })));
+    if (versetzbar(e)) p.append(versetzen());
   }
 
   /* ---------- ＋ Neue Einrichtung: Art antippen, auf die Karte tippen ---------- */
