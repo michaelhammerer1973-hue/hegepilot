@@ -3,6 +3,8 @@
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
 import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
 import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
+import { sitzblick } from './sitzblick.js';
+const AUGE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 import { rotfilter, rotAus, rotKnopf } from './rotfilter.js';
 import { zugWind, planWind, kmh, richtung } from './wind.js';
 import * as astro from './astro.js';
@@ -856,7 +858,9 @@ export function erzeugeJagd(c) {
       return b;
     };
     if (e.gesperrt) { p.append(el('p', { class: 'meldung' }, `Gesperrt (UVV) – darf nicht besetzt werden.${e.sperrgrund ? ' ' + e.sperrgrund : ''}`)); if (versetzbar(e)) p.append(versetzen()); return; }
-    const zeileDatum = datumZeile(); zeileDatum.append(hin); p.append(zeileDatum);
+    const blick = knopf('', () => sitzblick(e, aufKarte().filter(o => art(o.typ).belegbar)), 'symbol blickknopf');
+    blick.innerHTML = AUGE; blick.title = 'Blick vom Sitz'; blick.setAttribute('aria-label', `Blick von ${e.name}`);
+    const zeileDatum = datumZeile(); zeileDatum.append(blick, hin); p.append(zeileDatum);
     for (const slot of ['morgen', 'abend']) {
       const b = belegung(e, slot);
       let knopfRechts = '';

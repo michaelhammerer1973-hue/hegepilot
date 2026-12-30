@@ -22,7 +22,7 @@ export function setzeLand(neu) {
 }
 
 const optionen = { version: '1.3.0', tileSize: 512, zoomOffset: -1, crossOrigin: 'anonymous', maxZoom: 20 };
-function luftbild() {
+export function luftbild() {
   const eigen = LAENDER[land], neben = LAENDER[nachbar(land)];
   const haupt = L.tileLayer.wms(eigen.wms, { ...optionen, layers: eigen.ebene, format: 'image/jpeg', zIndex: 1, attribution: '© ' + eigen.quelle });
   const rand = L.tileLayer.wms(neben.wms, { ...optionen, layers: neben.ebene, format: 'image/png', transparent: true, zIndex: 2,
