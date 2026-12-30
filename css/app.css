@@ -1110,6 +1110,15 @@ body.zeichnet #flugknopf,body.setzt #flugknopf{display:none}
 #umzugleiste .btn.ok{color:#69db7c;font-size:24px}
 .jzeichen .pfeilkreis{background:#17201b;color:#fff;display:grid;place-items:center;width:16px;height:16px;border-radius:50%}.jzeichen .pfeilkreis svg{width:11px;height:11px}
 body.setzt .panel:empty{display:none!important}
+/* Versetzen mit dem Finger: große Nadel, Hinweis mitten im Bild; steht der neue Platz, rückt er über die Knöpfe */
+.jn.zieht{display:flex;justify-content:center;align-items:flex-end;height:76px}
+.jn.zieht>svg{transform:scale(1.6);transform-origin:bottom center}
+.jn.zieht .vpfeile{display:none}
+.jn.zieht.beweglich{outline:none}
+.jn.zieht+.jl{display:none}
+.jn.zieht>svg{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 4px 6px #000a)}
+body.zieht #kartenhinweis{top:28%;font-size:18px;padding:12px 20px}
+body.zieht.gesetzt #kartenhinweis{top:auto;bottom:96px}
 /* Rotfilter nach Sonnenuntergang (Jagd): Schleier über allem, auch über Fenstern; Tippen geht durch */
 html.rot::after,html.rot dialog::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:#e0200c;mix-blend-mode:multiply}
 .kschalter .rotknopf,.kschalter .rotknopf[aria-pressed="false"]{color:#ff8787;background:#17201b;opacity:1}

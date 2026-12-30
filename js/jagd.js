@@ -183,16 +183,19 @@ export function erzeugeJagd(c) {
     // linke Hälfte = Morgen, rechte = Abend
     const rand = J.sel === e.id ? '#14201a' : '#fff';
     const stil = `background:${FARBE.futter};border:${J.sel === e.id ? 3 : 1.5}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
-    const beweglich = J.pflege && pflegen(e);
+    const zieht = J.umzug?.id === e.id;
+    const beweglich = zieht || (J.pflege && pflegen(e));
     // Ansitz: Nadel mit Hochsitz (Spitze = Standort), Sonstiges: kleiner brauner Kreis
     const zeichen = t.belegbar
-      ? `<div class="jn${beweglich ? ' beweglich' : ''}${eigen(e) ? '' : ' nachbar'}">${nadel(e.gesperrt ? '#495057' : fm, e.gesperrt ? '#495057' : fa, { rand, stark: J.sel === e.id })}${mobil(e) ? `<span class="vpfeile">${PFEILE}</span>` : ''}</div>`
+      ? `<div class="jn${zieht ? ' zieht' : ''}${beweglich ? ' beweglich' : ''}${eigen(e) ? '' : ' nachbar'}">${nadel(e.gesperrt ? '#495057' : fm, e.gesperrt ? '#495057' : fa, { rand, stark: J.sel === e.id })}${mobil(e) ? `<span class="vpfeile">${PFEILE}</span>` : ''}</div>`
       : `<div class="jm rund${beweglich ? ' beweglich' : ''}" style="${stil}"></div>`;
     const icon = L.divIcon({
       className: 'jicon', iconSize: [44, 44], iconAnchor: t.belegbar ? [22, 36] : [22, 22],
       html: `${zeichen}<div class="jl${t.belegbar ? ' unter' : ''}">${esc(e.name)}</div>`,
     });
-    const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich });
+    // Die Einrichtung, die gerade versetzt wird, hat eine größere Fläche zum Anfassen
+    if (zieht) Object.assign(icon.options, { iconSize: [76, 76], iconAnchor: [38, 68] });
+    const m = L.marker(pos, { icon, title: `${e.typ} ${e.name}`, keyboard: true, draggable: beweglich, autoPan: zieht, zIndexOffset: zieht ? 2000 : 0 });
     m.on('click', () => {
       if (J.formular && J.formular.ortWahl) return fundort(e.lat, e.lng);
       if (J.umzug) return umzugZiel(e.lat, e.lng);
@@ -206,7 +209,7 @@ export function erzeugeJagd(c) {
         if (pt.y > h * 0.3) k.panBy([0, pt.y - h * 0.2]);
       }
     });
-    if (beweglich) m.on('dragend', () => { const { lat, lng } = m.getLatLng(); verschiebe(e, lat, lng); });
+    if (beweglich) m.on('dragend', () => { const { lat, lng } = m.getLatLng(); if (zieht) umzugZiel(lat, lng); else verschiebe(e, lat, lng); });
     return m;
   }
 
@@ -232,6 +235,9 @@ export function erzeugeJagd(c) {
     ansitzplanung(liste);
     ringe(liste);
     const pt = e => karte.latLngToLayerPoint([e.lat, e.lng]);
+    // Beim Versetzen bleibt die gewählte Nadel einzeln, sie wird nicht mit anderen aufgefächert
+    const gezogen = J.umzug && liste.find(e => e.id === J.umzug.id);
+    if (gezogen) { benutzt.add(gezogen.id); marker(gezogen, [gezogen.lat, gezogen.lng]).addTo(J.ebene); }
     for (const e of liste) {
       if (benutzt.has(e.id)) continue;
       const p = pt(e);
@@ -322,9 +328,10 @@ export function erzeugeJagd(c) {
     if (J.umzug) kasten.hidden = true;
   }
 
-  /* ---------- Mobile Einrichtung versetzen: Platz antippen, dann ✓ ---------- */
+  /* ---------- Mobile Einrichtung versetzen: ziehen (oder Platz antippen), dann ✓ ---------- */
   function umzugBeginnen(e) {
     J.umzug = { id: e.id, ziel: null }; J.meldung = ''; c.neuZeichnen();
+    c.karte().panTo([e.lat, e.lng]);   // die Nadel liegt dann in der Mitte, gut erreichbar
   }
   function umzugEnde(meldung = '') {
     J.umzug = null; J.meldung = meldung; c.neuZeichnen();
@@ -356,7 +363,7 @@ export function erzeugeJagd(c) {
       kasten.append(ok);
     }
     document.querySelector('.kartenbox').append(kasten);
-    kartenhinweis(J.umzug.fehler || (J.umzug.ziel ? `${e.name}: passt der Platz?` : `${e.name}: neuen Platz antippen`));
+    kartenhinweis(J.umzug.fehler || (J.umzug.ziel ? `${e.name}: passt der Platz?` : `${e.name}: mit dem Finger verschieben`));
   }
 
   // In welchem Bogen liegt die Stelle, und darf ich dort etwas anlegen? (sonst Meldung und null)
@@ -456,6 +463,7 @@ export function erzeugeJagd(c) {
     rotAus();
     J.aktiv = false; J.pflege = false; J.neu = false; J.loeschFrage = null; J.umzug = null; kartenhinweis(null);
     document.querySelector('#umzugleiste')?.remove();
+    document.body.classList.remove('zieht', 'gesetzt');
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
     if (J.schalter) { J.schalter.remove(); J.schalter = null; }
@@ -498,7 +506,7 @@ export function erzeugeJagd(c) {
         zeile(hs(FARBE.frei, FARBE.belegt), 'links morgens, rechts abends'), zeile(hs('#495057'), 'gesperrt (UVV)'),
         zeile(`<b class="nachbar">${hs(FARBE.frei)}</b>`, 'Nachbarsitz'),
         zeile(`<b class="kreis pfeilkreis">${PFEILE}</b>`, 'mit Pfeilen: mobil, versetzbar'),
-        zeile(kreis(FARBE.futter), 'Sonstiges (Fütterung, Kirrung …)'), zeile(kreis(ARBEIT), 'Arbeitseinsatz')));
+        zeile(kreis(FARBE.futter), 'Sonstiges (Fütterung, Kirrung …)'), zeile(kreis(ARBEIT), 'Arbeitseinsatz'), zeile(kreis('#1f4fa3'), 'Treffpunkt Jagdgast')));
     d.open = !!J.legendeOffen;
     d.addEventListener('toggle', () => { if (d.isConnected) J.legendeOffen = d.open; });
     return d;
@@ -757,7 +765,7 @@ export function erzeugeJagd(c) {
     // Ist nicht heute gewählt, steht der Tag durchscheinend unter „Ansitz“
     const anderer = S.datum !== astro.datumText(new Date());
     d.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'),
-      anderer ? el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, '')) : null),
+      ...(anderer ? [el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, ''))] : [])),
       fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
     // Bearbeiten und Anlegen sitzen unten rechts
     if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
@@ -804,6 +812,8 @@ export function erzeugeJagd(c) {
     const zieht = !!J.umzug;
     document.querySelector('.kartenbox').classList.toggle('setzen', setzt);
     document.body.classList.toggle('setzt', setzt || zieht);
+    document.body.classList.toggle('zieht', zieht);
+    document.body.classList.toggle('gesetzt', !!J.umzug?.ziel);
     c.karte().getContainer().style.cursor = setzt ? 'crosshair' : '';
     p.classList.toggle('zu', J.zu && !setzt); p.classList.remove('setz');
     reiter(); kartenSchalter(); if (J.aktiv) rotfilter(reviermitte()); windfahne.zeige(c.karte(), S.revierId, reviermitte(), () => { if (J.aktiv && !J.pflege && !J.namensbox) zeichneKarte(); });

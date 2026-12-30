@@ -55,6 +55,13 @@ function bogenPfad(r, von, bis) {
   return `M${x1} ${y1} A${r} ${r} 0 ${bis - von > 12 ? 1 : 0} 1 ${x2} ${y2}`;
 }
 
+// Fadenkreuz: Beginn und Ende des Büchsenlichts auf dem Ring
+function fadenkreuz(x, y) {
+  const strich = d => svg('path', { d, stroke: '#14201a', 'stroke-width': 1.6, fill: 'none' });
+  return svg('g', { transform: `translate(${x} ${y})` }, svg('circle', { r: 7.5, fill: '#fff', stroke: '#14201a', 'stroke-width': 1.6 }),
+    strich('M0 -10V-3M0 3V10M-10 0H-3M3 0H10'), svg('circle', { r: 1.3, fill: '#e03131' }));
+}
+
 function ring(ort, datum) {
   const beginn = astro.tagesBeginn(datum);
   // Stunden auf der Uhr: nach der Ortszeit, damit die Umstellungstage stimmen
@@ -76,6 +83,7 @@ function ring(ort, datum) {
     bild.append(svg('line', { x1, y1, x2, y2, stroke: 'currentColor', 'stroke-width': i % 6 ? 0.8 : 1.6 }));
   }
   for (const i of [0, 6, 12, 18]) { const [x, y] = punkt(105, i), t = svg('text', { x, y: y + 3.5, 'text-anchor': 'middle', 'font-size': 10, fill: 'currentColor' }); t.textContent = i; bild.append(t); }
+  for (const t of [d.beginn, d.ende]) if (t) bild.append(fadenkreuz(...punkt(80, h(t))));
   const zeiger = svg('g', { class: 'juhr-zeiger' }), mitte = svg('text', { y: 6, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: 'currentColor' });
   bild.append(zeiger, mitte);
   const stellen = () => {
@@ -130,7 +138,10 @@ export function oeffnen(ort, revierId, start, waehle) {
     const feld = el('input', { type: 'date', value: datum, 'aria-label': 'Datum' });
     feld.addEventListener('change', () => { if (feld.value) stelle(feld.value); });
     uhr = ring(ort, datum);
+    // Richtwert aus der bürgerlichen Dämmerung: ab dann kann man meist sehen und ansprechen
+    const licht = astro.daemmerung(ort, datum);
     const liste = el('dl', { class: 'facts' },
+      ...zeile('⌖ Büchsenlicht', `${astro.uhrzeit(licht.beginn)} bis ${astro.uhrzeit(licht.ende)}`),
       ...zeile('Sonnenaufgang', astro.uhrzeit(s.auf)), ...zeile('Sonnenuntergang', astro.uhrzeit(s.unter)),
       ...zeile('Nachtzeit', `ab ${astro.uhrzeit(n.ab)} bis ${astro.uhrzeit(n.bis)} am ${new Date(astro.plusTage(datum, 1) + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}`),
       ...zeile('Mondaufgang', keiner(ma.auf)), ...zeile('Monduntergang', keiner(ma.unter)),

@@ -5,6 +5,7 @@ import { frage, hinweis, namenFelder, waLink } from './dialog.js';
 import { handyNummer } from './flaechen.js';
 import { kartenwahl } from './karten.js';
 import { nadel } from './hochsitz.js';
+import { kapselIcon } from './zeichen.js';
 
 const pad = n => String(n).padStart(2, '0');
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -62,6 +63,7 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
         const weg = knopf('Beenden', async () => {
           if (!await frage(`Den Gast-Zugang von ${g.vorname} ${g.nachname} beenden? Künftige Belegungen werden frei.`, 'Beenden')) return;
           try { await api.aufrufen('gast_beenden', { p_id: g.id }); } catch (e) { await hinweis(e.message); }
+          neueTreffen();
           zeichne();
         }, 'klein loeschen');
         weg.title = 'Zugang beenden'; weg.setAttribute('aria-label', 'Zugang beenden');
@@ -133,6 +135,7 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
         sichern.disabled = true;
         try {
           for (const h of halbe) await h.speichern();
+          neueTreffen();
           sichern.textContent = 'Gespeichert ✓';
           setTimeout(() => { sichern.textContent = 'Speichern'; }, 2000);
         } catch (e) { await hinweis(e.message); }
@@ -233,4 +236,52 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
   }
   zeichne();
   return box;
+}
+
+// Treffpunkte mit Jagdgästen auf der Jagdkarte des Gastgebers, am gewählten Tag.
+// Nur wer Gäste einladen darf, bekommt die Zeilen von der Datenbank.
+const neueTreffen = () => document.dispatchEvent(new Event('treffen-neu'));
+const GASTFARBE = '#1f4fa3';
+
+export function erzeugeTreffen({ S, el }) {
+  let punkte = [], ebene = null;
+
+  async function laden() {
+    const revier = S.revierId;
+    try {
+      const zeilen = await api.jeBogen(S.boegen.map(b => b.id), () => api.abfragen('gast_plan',
+        `revier_id=eq.${revier}&datum=gte.${heute()}&select=gast_id,datum,ansitz,uhrzeit,ort,lat,lng,gast_zugaenge(vorname,nachname,beendet_am,geloescht_am)`),
+        z => `${z.gast_id}|${z.datum}|${z.ansitz}`);
+      punkte = zeilen.filter(z => z.lat != null && z.gast_zugaenge && !z.gast_zugaenge.beendet_am && !z.gast_zugaenge.geloescht_am);
+    } catch { /* ohne Netz oder noch nicht eingerichtet: nichts Neues */ }
+  }
+
+  function zeigeKarte(landkarte, an) {
+    const L = window.L;
+    if (!ebene) ebene = L.layerGroup();
+    ebene.clearLayers();
+    if (!an) return ebene.remove();
+    ebene.addTo(landkarte);
+    // Liegen morgens und abends (oder zwei Gäste) am selben Ort, teilen sie sich ein Zeichen
+    const orte = new Map();
+    for (const p of punkte.filter(p => p.datum === S.datum)) {
+      const k = `${p.lat.toFixed(4)}|${p.lng.toFixed(4)}`;
+      orte.set(k, [...(orte.get(k) || []), p]);
+    }
+    for (const liste of orte.values()) {
+      liste.sort((a, b) => (b.ansitz === 'morgen') - (a.ansitz === 'morgen'));
+      const zeit = liste.map(p => (p.uhrzeit || '').slice(0, 5)).filter(Boolean).join(' · ');
+      L.marker([liste[0].lat, liste[0].lng], { keyboard: false, zIndexOffset: 600, title: 'Treffpunkt Jagdgast',
+        icon: kapselIcon(L, 'leute', GASTFARBE, zeit) })
+        .bindPopup(() => {
+          const nav = el('a', { class: 'btn', href: `https://www.google.com/maps/dir/?api=1&destination=${liste[0].lat},${liste[0].lng}`, target: '_blank', rel: 'noopener' }, 'Navigieren');
+          return el('div', { class: 'ortpopup' }, el('b', {}, 'Treffpunkt Jagdgast'),
+            ...liste.map(p => el('span', {}, [`${p.gast_zugaenge.vorname} ${p.gast_zugaenge.nachname}`,
+              p.ansitz === 'morgen' ? 'morgens' : 'abends', p.uhrzeit ? `${p.uhrzeit.slice(0, 5)} Uhr` : '', p.ort || ''].filter(Boolean).join(' · '))), nav);
+        }, { minWidth: 200 })
+        .addTo(ebene);
+    }
+  }
+
+  return { laden, zeigeKarte };
 }

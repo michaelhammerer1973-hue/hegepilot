@@ -5,6 +5,7 @@ import { ausMail, vergessenKnopf, zeigeNeuesPasswort } from './passwort.js';
 import { oeffneExport } from './drohne.js';
 import { zeigeInfo } from './info.js';
 import { erzeugeArbeit, arbeitAusLink } from './arbeit.js';
+import { erzeugeTreffen } from './gaeste.js';
 import { erzeugeScheine } from './scheine.js';
 import { mondKnopf } from './darstellung.js';
 import { willkommen } from './installieren.js';
@@ -41,7 +42,7 @@ const el = (tag, attrs = {}, ...kinder) => {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'style') e.style.cssText = v; else if (k === 'class') e.className = v; else e.setAttribute(k, v);
   }
-  for (const c of kinder) e.append(c);
+  for (const c of kinder) if (c != null && c !== false) e.append(c);
   return e;
 };
 
@@ -284,7 +285,7 @@ function zeigeMenue({ reiter, strecke, offen }) {
 // Arbeitseinsätze auch außerhalb der Jagd holen, damit der rote Zähler stimmt
 async function ladeEinsaetze() {
   if (!verfuegbareAnsichten().jagd) return;
-  await arbeit.ladeKarte();
+  await ladeZeichen();
   zeigeMenue(jagd.menueStand());
 }
 // Runder Kreis mit Ziffer: hier wartet etwas auf eine Entscheidung
@@ -373,7 +374,7 @@ function zeichneKarte() {
   }
   setTimeout(() => karte.invalidateSize(), 0);
   if (S.ansicht === 'jagd') jagd.zeichneKarte();
-  arbeit.zeigeKarte(karte, S.ansicht === 'jagd');
+  zeigeZeichen();
   zeichner.zeichneKarte();
 }
 
@@ -501,7 +502,7 @@ async function wechsleAnsicht(neu) {
   if (S.ansicht === 'jagd' && karte) jagd.deaktivieren();
   S.ansicht = neu; S.fenster = null;
   try { localStorage.setItem('hegewerk.ansicht', neu); } catch { /* egal */ }
-  if (neu === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (karte) jagd.aktivieren(); }
+  if (neu === 'jagd') { await Promise.all([jagd.laden(), ladeZeichen()]); if (karte) jagd.aktivieren(); }
   else if (neu === 'jagdzeiten') await jagdzeiten.laden().catch(e => zeigeHinweis(e.message));
   else await kitz.laden();
   zeichneAlles();
@@ -621,7 +622,7 @@ const scheine = erzeugeScheine({ S, el, adminModus, bogenAdminVon, bogenName, je
 const verwaltung = erzeugeVerwaltung({
   S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine, waehleBogen,
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
-  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), arbeit.ladeKarte()]); else await ladeEinsaetze(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
+  neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), ladeZeichen()]); else await ladeEinsaetze(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });
 $('#verwaltenknopf').addEventListener('click', () => { usrToggle(false); verwaltung.oeffnen(); });
 // Führt den neuen Revieradmin durch die Einrichtung (wird nach kitz und jagd angelegt)
@@ -648,6 +649,11 @@ angetippt = () => (document.querySelector('dialog[open]:not(#aufgabe)') ? null
   : S.ansicht === 'jagd' ? jagd.gewaehlterBogen() : S.ansicht === 'kitz' ? kitz.gewaehlterBogen() : null);
 const mehrere = () => meineBogenIds().length > 1;
 api.setzeHandlungsBogen(() => (mehrere() ? geltenderBogen() : null), () => (mehrere() ? jetzigerBogen() : null));
+// Zeichen auf der Jagdkarte neben den Einrichtungen: Arbeitseinsätze und Treffpunkte mit Jagdgästen
+const treffen = erzeugeTreffen({ S, el });
+const ladeZeichen = () => Promise.all([arbeit.ladeKarte(), treffen.laden()]);
+const zeigeZeichen = () => { arbeit.zeigeKarte(karte, S.ansicht === 'jagd'); treffen.zeigeKarte(karte, S.ansicht === 'jagd'); };
+document.addEventListener('treffen-neu', async () => { await treffen.laden(); if (karte) zeigeZeichen(); });
 $('#arbeitknopf').addEventListener('click', () => { navToggle(false); arbeit.oeffnen(); });
 // Meldungen: für alle mit einer Rolle im Revier, auch ohne Jagd oder Kitzsuche im selben Bogen
 const meldungen = erzeugeMeldungen({ S, el, bogenName, adminModus, istBogenAdmin: id => !!istBogenAdmin(id), karte: () => karte,
@@ -824,7 +830,7 @@ async function ladeStand(erster) {
     }
   }
   zeichneAlles();
-  if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), arbeit.ladeKarte()]); if (erster) jagd.aktivieren(); } else await Promise.all([ansichtLaden(), ladeEinsaetze()]);
+  if (S.ansicht === 'jagd') { await Promise.all([jagd.laden(), ladeZeichen()]); if (erster) jagd.aktivieren(); } else await Promise.all([ansichtLaden(), ladeEinsaetze()]);
   meldungen.laden();   // nebenher, der Start wartet nicht darauf
   zeichneAlles();
   return true;
