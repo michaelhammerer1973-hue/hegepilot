@@ -470,7 +470,7 @@ export function erzeugeJagd(c) {
     document.body.classList.remove('zieht', 'gesetzt');
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
-    if (J.schalter) { J.schalter.remove(); J.schalter = null; }
+    if (J.schalter) { J.schalter.remove(); J.schalter = null; J.ansitz.remove(); J.ansitz = null; }
     if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     windfahne.weg();
     if (J.planKasten) { J.planKasten.remove(); J.planKasten = null; }
@@ -754,8 +754,14 @@ export function erzeugeJagd(c) {
         return d;
       };
       J.schalter.addTo(c.karte());
+      // „Ansitz“ steht links von der Jagduhr, über dem Wind
+      J.ansitz = L.control({ position: 'topleft' });
+      J.ansitz.onAdd = J.schalter.onAdd;
+      J.ansitz.addTo(c.karte());
+      J.ansitz.getContainer().parentNode.prepend(J.ansitz.getContainer());
     }
     const d = J.schalter.getContainer(); d.replaceChildren();
+    const links = J.ansitz.getContainer(); links.replaceChildren();
     const fb = (schluessel, text, klasse) => {
       const b = knopf('', () => {
         J.filter[schluessel] = !J.filter[schluessel];
@@ -769,9 +775,9 @@ export function erzeugeJagd(c) {
     };
     // Ist nicht heute gewählt, steht der Tag durchscheinend unter „Ansitz“
     const anderer = S.datum !== astro.datumText(new Date());
-    d.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'),
-      ...(anderer ? [el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, ''))] : [])),
-      fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
+    links.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'),
+      ...(anderer ? [el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, ''))] : [])));
+    d.append(fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
     // Bearbeiten und Anlegen sitzen unten rechts
     if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     if (istPlaner()) {

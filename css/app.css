@@ -374,7 +374,7 @@ html,body{overscroll-behavior-y:none}
   .blatt[data-jr] #karte{height:calc(100dvh - 72px)}
   .nurpc{display:none}
 }
-.kschalter{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 80px)}
+.kschalter{flex-direction:column;align-items:flex-end}
 .msg.beleg .acts.zwei{margin:0}.msg.beleg .slot{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center}
 #jbel .datumzeile input{flex:1;max-width:220px;min-height:44px}
 @media(max-width:880px){
@@ -675,10 +675,12 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .knopfzeilen textarea{box-sizing:border-box;width:100%;min-width:0;height:52px;padding:7px 8px;resize:none;font:14px/18px system-ui,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px}
 .knopfzeilen .leer{margin:0;font-size:14px;line-height:18px}
 .navgruppe[data-aktiv]{background:light-dark(#e4ebdd,#2b3b30)}
-/* Jagduhr: runde Uhr links oben auf der Karte, der Wind rückt darunter */
-.kartenbox #juhr{position:absolute;left:10px;top:10px;z-index:1100}
+/* Jagduhr: oben in der Mitte der Karte, „Ansitz“ links und „Sonstiges“ rechts davon */
+.kartenbox #juhr{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:1100}
+.juhr-klein:not(.offen){display:grid;justify-items:center;gap:3px}
+.juhr-bl{display:flex;gap:10px;align-items:center;min-height:32px;padding:0 10px;border:0;border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 1px 5px #0006;font:700 13px system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.juhr-bl span{display:inline-flex;gap:3px;align-items:center}.juhr-bl svg{width:15px;height:15px}
 .kartenbox #juhr[hidden]{display:none}
-.kartenbox:has(#juhr:not([hidden])) .leaflet-top.leaflet-left{top:80px}
 .juhr-rund{display:grid;justify-items:center;padding:0;border:0;background:none;cursor:pointer;font:inherit;border-radius:50%;width:76px;height:76px}
 .juhr-rund svg{display:block;border-radius:50%;box-shadow:0 1px 5px #0006}
 .juhr-datum{margin-top:-14px;z-index:1;background:#14201a;color:#fff;border-radius:8px;padding:0 6px;font-size:12px;font-weight:700;line-height:1.5}
@@ -1032,7 +1034,6 @@ dialog.aufgabe.voll #jplaner{padding-bottom:70dvh}
 #jform .artkopf{padding:6px 10px 2px;font-size:12px;font-weight:700;color:var(--muted)}
 .kschalter.kunten{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .kschalter .fallknopf svg{display:block;width:28px;height:28px}
-.kschalter:has(.kspalte){align-items:flex-start}
 .kschalter .kspalte{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #panel .fundhinweis{justify-content:space-between;align-items:center}
 

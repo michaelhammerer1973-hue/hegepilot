@@ -99,8 +99,17 @@ export function leiste(ziel, ort, revierId, datum, waehle) {
     if (gross) oeffnen(ort, revierId, datum, waehle);
   });
   ziel.hidden = false;
-  if (!offen) { ziel.replaceChildren(el('div', { class: 'juhr-klein' }, rund)); return; }
-  const s = astro.sonne(ort, datum), licht = astro.daemmerung(ort, datum), ma = astro.mondAufUnter(ort, datum);
+  const licht = astro.daemmerung(ort, datum);
+  if (!offen) {
+    // Büchsenlicht steht immer unter der Uhr
+    const zeit = d => el('span', {}, zielBild(), astro.uhrzeit(d));
+    const leisteUnten = el('button', { type: 'button', class: 'juhr-bl', title: 'Büchsenlicht (Richtwert)',
+      'aria-label': `Büchsenlicht ${astro.uhrzeit(licht.beginn)} bis ${astro.uhrzeit(licht.ende)}, alle Zeiten zeigen` }, zeit(licht.beginn), zeit(licht.ende));
+    leisteUnten.addEventListener('click', () => { offen = true; leiste(...gezeigt); });
+    ziel.replaceChildren(el('div', { class: 'juhr-klein' }, rund, leisteUnten));
+    return;
+  }
+  const s = astro.sonne(ort, datum), ma = astro.mondAufUnter(ort, datum);
   const keiner = d => (d ? astro.uhrzeit(d) : '–');
   const seite = (klasse, lichtZeit, wort, sonnenZeit) => el('div', { class: 'juhr-seite ' + klasse },
     el('span', { title: 'Büchsenlicht (Richtwert)' }, zielBild(), el('b', {}, astro.uhrzeit(lichtZeit))),

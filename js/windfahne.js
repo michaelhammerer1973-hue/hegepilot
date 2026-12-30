@@ -80,7 +80,8 @@ export function zeige(karte, revierId, ort, neuGeladen = null) {
     control = L.control({ position: 'topleft' });
     control.onAdd = () => box;
     control.addTo(karte);
-    box.parentNode.prepend(box);   // ganz oben links
+    const ansitz = box.parentNode.querySelector('.kschalter');   // oben links unter „Ansitz“
+    ansitz ? ansitz.after(box) : box.parentNode.prepend(box);
     // Der Quellennachweis des Wetterdienstes steht im Fenster, das beim Antippen der Fahne aufgeht (Zeile unten bleibt kurz)
   }
   male();
