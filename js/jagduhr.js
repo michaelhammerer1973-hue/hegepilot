@@ -1,4 +1,4 @@
-// Jagduhr: schmale Leiste in der Jagd-Ansicht und die große Uhr mit Sonne, Mond und Nachtzeit.
+// Jagduhr: kleine runde Uhr auf der Jagdkarte und die große Uhr mit Sonne, Mond und Nachtzeit.
 import * as astro from './astro.js';
 import * as wetter from './wetter.js';
 import { heuteFrei } from './jagdzeiten.js';
@@ -31,22 +31,87 @@ export function mondBild(m, groesse = 18) {
     svg('circle', { r, fill: 'none', stroke: '#8a929b', 'stroke-width': 1 }));
 }
 
-/* ---------- Leiste ---------- */
+/* ---------- Kleine runde Uhr auf der Karte ---------- */
+// Zu: nur der Kreis mit Zeiger und Mond. Angetippt: Zeiten links, rechts und unten; der Kreis öffnet dann die große Uhr.
+let offen = false, gezeigt = null, lauscht = false;
+
+const zielBild = () => svg('svg', { viewBox: '-11 -11 22 22', width: 18, height: 18, class: 'juhr-ziel', 'aria-hidden': 'true' },
+  svg('circle', { r: 7, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }),
+  svg('path', { d: 'M0 -10V-3M0 3V10M-10 0H-3M3 0H10', stroke: 'currentColor', 'stroke-width': 1.8, fill: 'none' }),
+  svg('circle', { r: 1.6, fill: '#e03131' }));
+
+// Mondsichel mit der Prozentzahl darin
+function sichelMitZahl(m, radius) {
+  const x = Math.abs(Math.cos(m.grad * Math.PI / 180)) * radius, zunehmend = m.grad < 180;
+  const aussen = zunehmend ? 1 : 0, innen = (m.anteil > 0.5) === zunehmend ? 1 : 0;
+  const zahl = svg('text', { y: radius * 0.24, 'text-anchor': 'middle', 'font-size': radius * 0.64, 'font-weight': 700,
+    fill: '#14201a', stroke: '#fff', 'stroke-width': radius * 0.14, 'paint-order': 'stroke' });
+  zahl.textContent = prozent(m);
+  return svg('g', { class: 'juhr-sichel' }, svg('circle', { r: radius, fill: '#3d4650' }),
+    svg('path', { d: `M0 ${-radius} A${radius} ${radius} 0 0 ${aussen} 0 ${radius} A${x} ${radius} 0 0 ${innen} 0 ${-radius} Z`, fill: '#f8f0c6' }), zahl);
+}
+
+const MONDSTUFE = [null, { farbe: '#adb5bd', anteil: 0.45 }, { farbe: '#f2c94c', anteil: 0.75 }, { farbe: '#f76707', anteil: 1 }];
+
+function kleinerRing(ort, datum, m, jetzt) {
+  const beginn = astro.tagesBeginn(datum), heute = astro.datumText(jetzt) === datum;
+  const h = d => { const [st, mi] = astro.uhrzeit(d).split(':').map(Number); return st + mi / 60; };
+  const uhrStunde = x => (x >= 23 && h(new Date(beginn.getTime() + x * 3600000)) < 1 ? 24 : h(new Date(beginn.getTime() + x * 3600000)));
+  const s = astro.sonne(ort, datum), d = astro.daemmerung(ort, datum);
+  const abends = astro.nachtzeit(ort, datum), morgens = astro.nachtzeit(ort, astro.plusTage(datum, -1));
+  const teil = (von, bis, farbe, r = 27, breite = 9) => svg('path', { d: bogenPfad(r, von, bis), fill: 'none', stroke: farbe, 'stroke-width': breite });
+  const bild = svg('svg', { viewBox: '-38 -38 76 76', width: 76, height: 76, 'aria-hidden': 'true' },
+    svg('circle', { r: 37.5, fill: '#fff' }),
+    teil(0, 24, FARBEN.dunkel),
+    teil(h(d.beginn), h(s.auf), FARBEN.daemmerung), teil(h(s.unter), h(d.ende), FARBEN.daemmerung),
+    teil(h(s.auf), h(s.unter), FARBEN.tag),
+    teil(0, h(morgens.bis), FARBEN.nacht), teil(h(abends.ab), 24, FARBEN.nacht));
+  for (const [von, bis, stufe] of astro.mondStufen(ort, datum))
+    bild.append(teil(uhrStunde(von), uhrStunde(bis), MONDSTUFE[stufe].farbe, 34, 5 * MONDSTUFE[stufe].anteil));
+  bild.append(sichelMitZahl(m, 22));
+  if (heute) {
+    const [x1, y1] = punkt(22, h(jetzt)), [x2, y2] = punkt(36, h(jetzt));
+    bild.append(svg('line', { x1, y1, x2, y2, stroke: '#e03131', 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+  }
+  return bild;
+}
+
 // „datum“ ist der in der App gewählte Tag, „waehle“ stellt ihn überall um
 export function leiste(ziel, ort, revierId, datum, waehle) {
   if (!ziel || !ort || !globalThis.Astronomy) return;
-  const jetzt = new Date(), anderer = datum !== astro.datumText(jetzt), s = astro.sonne(ort, datum);
+  gezeigt = [ziel, ort, revierId, datum, waehle];
+  if (!lauscht) {
+    lauscht = true;
+    // Ein Tipp daneben klappt sie wieder zu; der Zeiger wandert auch ohne Zutun weiter
+    document.addEventListener('pointerdown', e => { if (offen && !gezeigt[0].contains(e.target)) { offen = false; leiste(...gezeigt); } }, true);
+    setInterval(() => { if (!gezeigt[0].hidden) leiste(...gezeigt); }, 60000);
+  }
+  const jetzt = new Date(), anderer = datum !== astro.datumText(jetzt);
   const m = astro.mond(anderer ? new Date(astro.tagesBeginn(datum).getTime() + 21 * 3600000) : jetzt);
-  const b = el('button', { type: 'button', class: 'juhr-leiste', 'aria-label': 'Jagduhr öffnen' },
-    el('b', {}, anderer ? `${datum.slice(8)}.${datum.slice(5, 7)}.` : 'Jagduhr'), el('span', {}, '☀↑ ' + astro.uhrzeit(s.auf)), el('span', {}, '☀↓ ' + astro.uhrzeit(s.unter)),
-    el('span', { class: 'juhr-mond' }, mondBild(m, 16), prozent(m)), el('span', { class: 'juhr-pfeil' }, '›'));
-  b.addEventListener('click', () => oeffnen(ort, revierId, datum, waehle));
+  const tag = `${datum.slice(8)}.${datum.slice(5, 7)}.`;
+  const rund = el('button', { type: 'button', class: 'juhr-rund', 'aria-expanded': String(offen),
+    'aria-label': `${offen ? 'Große Jagduhr öffnen' : 'Jagduhr'}, Mond ${prozent(m)}${anderer ? ', ' + tag : ''}` }, kleinerRing(ort, datum, m, jetzt));
+  if (anderer) rund.append(el('span', { class: 'juhr-datum' }, tag));
+  rund.addEventListener('click', () => {
+    const gross = offen;
+    offen = !offen;
+    leiste(...gezeigt);
+    if (gross) oeffnen(ort, revierId, datum, waehle);
+  });
   ziel.hidden = false;
-  ziel.replaceChildren(b);
+  if (!offen) { ziel.replaceChildren(el('div', { class: 'juhr-klein' }, rund)); return; }
+  const s = astro.sonne(ort, datum), licht = astro.daemmerung(ort, datum), ma = astro.mondAufUnter(ort, datum);
+  const keiner = d => (d ? astro.uhrzeit(d) : '–');
+  const seite = (klasse, lichtZeit, wort, sonnenZeit) => el('div', { class: 'juhr-seite ' + klasse },
+    el('span', { title: 'Büchsenlicht (Richtwert)' }, zielBild(), el('b', {}, astro.uhrzeit(lichtZeit))),
+    el('span', {}, el('small', {}, wort), el('b', {}, astro.uhrzeit(sonnenZeit))));
+  ziel.replaceChildren(el('div', { class: 'juhr-klein offen', role: 'group', 'aria-label': 'Jagduhr, Zeiten am ' + tag },
+    seite('links', licht.beginn, '☀ auf', s.auf), rund, seite('rechts', licht.ende, '☀ unter', s.unter),
+    el('div', { class: 'juhr-unten' }, el('span', {}, '☾ auf ' + keiner(ma.auf)), el('span', {}, 'unter ' + keiner(ma.unter)))));
 }
 
 /* ---------- Große Uhr ---------- */
-const FARBEN = { tag: '#ffd43b', daemmerung: '#ff922b', dunkel: '#5c7cba', nacht: '#1c2a4a', mond: '#ced4da' };
+const FARBEN = { tag: '#ffd43b', daemmerung: '#ff922b', dunkel: '#5c7cba', nacht: '#1c2a4a' };
 const winkel = h => (h / 24 * 360 + 180) * Math.PI / 180;   // 12 Uhr oben
 const punkt = (r, h) => [r * Math.sin(winkel(h)), -r * Math.cos(winkel(h))];
 function bogenPfad(r, von, bis) {
@@ -74,9 +139,9 @@ function ring(ort, datum) {
     teil(h(d.beginn), h(s.auf), FARBEN.daemmerung), teil(h(s.unter), h(d.ende), FARBEN.daemmerung),
     teil(h(s.auf), h(s.unter), FARBEN.tag),
     teil(0, h(morgens.bis), FARBEN.nacht), teil(h(abends.ab), 24, FARBEN.nacht));
-  for (const [von, bis] of astro.mondOben(ort, datum)) {
+  for (const [von, bis, stufe] of astro.mondStufen(ort, datum)) {
     const zeit = x => h(new Date(beginn.getTime() + x * 3600000));
-    bild.append(teil(von <= 0 ? 0 : zeit(von), bis >= 23 && zeit(bis) < 1 ? 24 : zeit(bis), FARBEN.mond, 60, 6));
+    bild.append(teil(von <= 0 ? 0 : zeit(von), bis >= 23 && zeit(bis) < 1 ? 24 : zeit(bis), MONDSTUFE[stufe].farbe, 60, 10 * MONDSTUFE[stufe].anteil));
   }
   for (let i = 0; i < 24; i++) {
     const [x1, y1] = punkt(93, i), [x2, y2] = punkt(i % 6 ? 96 : 99, i);
@@ -84,15 +149,15 @@ function ring(ort, datum) {
   }
   for (const i of [0, 6, 12, 18]) { const [x, y] = punkt(105, i), t = svg('text', { x, y: y + 3.5, 'text-anchor': 'middle', 'font-size': 10, fill: 'currentColor' }); t.textContent = i; bild.append(t); }
   for (const t of [d.beginn, d.ende]) if (t) bild.append(fadenkreuz(...punkt(80, h(t))));
-  const zeiger = svg('g', { class: 'juhr-zeiger' }), mitte = svg('text', { y: 6, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 700, fill: 'currentColor' });
-  bild.append(zeiger, mitte);
+  // In der Mitte der Mond mit seiner Helligkeit, heute für jetzt, sonst für den Abend
+  const zeiger = svg('g', { class: 'juhr-zeiger' });
+  bild.append(sichelMitZahl(astro.mond(astro.datumText(new Date()) === datum ? new Date() : new Date(beginn.getTime() + 21 * 3600000)), 30), zeiger);
   const stellen = () => {
     const jetzt = new Date();
-    zeiger.replaceChildren(); mitte.textContent = '';
+    zeiger.replaceChildren();
     if (astro.datumText(jetzt) !== datum) return;
     const [x1, y1] = punkt(36, h(jetzt)), [x2, y2] = punkt(94, h(jetzt));
     zeiger.append(svg('line', { x1, y1, x2, y2, stroke: '#e03131', 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
-    mitte.textContent = astro.uhrzeit(jetzt);
   };
   stellen();
   return { bild, stellen };
@@ -156,8 +221,9 @@ export function oeffnen(ort, revierId, start, waehle) {
       el('div', { class: 'juhr-kopf' }, knopf('‹', () => stelle(astro.plusTage(datum, -1)), 'klein icon'), feld,
         knopf('›', () => stelle(astro.plusTage(datum, 1)), 'klein icon'), schliessen),
       uhr.bild,
-      el('div', { class: 'juhr-legende' }, ...[['tag', 'Tag'], ['daemmerung', 'Dämmerung'], ['dunkel', 'Dunkel'], ['nacht', 'Nachtzeit'], ['mond', 'Mond am Himmel']]
-        .map(([k, t]) => el('span', {}, el('i', { class: 'sw', style: 'background:' + FARBEN[k] }), t))),
+      el('div', { class: 'juhr-legende' }, ...[[FARBEN.tag, 'Tag'], [FARBEN.daemmerung, 'Dämmerung'], [FARBEN.dunkel, 'Dunkel'], [FARBEN.nacht, 'Nachtzeit'],
+        [MONDSTUFE[1].farbe, 'Mond schwach'], [MONDSTUFE[2].farbe, 'mittel'], [MONDSTUFE[3].farbe, 'am hellsten']]
+        .map(([farbe, t]) => el('span', {}, el('i', { class: 'sw', style: 'background:' + farbe }), t))),
       liste, monat());
     // Die freien Wildarten gehören zum selben Tag
     const tag = datum;
@@ -168,5 +234,4 @@ export function oeffnen(ort, revierId, start, waehle) {
   dlg.append(inhalt, frei);
   document.body.append(dlg);
   dlg.showModal();
-  dlg.querySelector('.zu-x').focus();
 }

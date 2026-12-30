@@ -43,7 +43,7 @@ const BEREICHE = [
     ['Antippen', 'Morgens oder abends belegen, Abschuss melden, Beobachtung notieren.'],
     ['Beobachtungen', 'Unter „Meine“: Überschrift antippen sortiert, nach links wischen löscht.'],
     ['Wind', 'Oben links. Antippen zeigt die nächsten Stunden. Vorhersage, vor Ort prüfen.'],
-    ['Jagduhr', 'Knopf über der Karte: Büchsenlicht (Richtwert), Sonne, Mond, Nachtzeit, „Heute frei“.'],
+    ['Jagduhr', 'Die runde Uhr links oben: Zeiger für jetzt, Mond mit Helligkeit in Prozent, außen wann er schwach, mittel oder am hellsten leuchtet (ohne Wolken). Antippen zeigt Büchsenlicht (Zielzeichen, Richtwert), Sonnen- und Mondzeiten; ein zweiter Tipp öffnet die große Uhr mit „Heute frei“.'],
     ['Knöpfe', 'Unten links die Kartenart, unten rechts anlegen und bearbeiten (Planer).'],
     ['Abschuss melden', 'Wildart antippen oder eintippen (die häufigsten stehen oben), dann die Klasse wie in der Streckenliste. Beim Rehbock ist das Alter Pflicht. Bei Hase, Fuchs, Ente und Co. genügt die Anzahl.'],
     ['Fallwild', 'Oben rechts auf der Jagdkarte, unter der Legende, der Knopf mit der Fährte und dem Kreuz: Ursache antippen, Fundort auf der Karte ist freiwillig. Fallwild zählt in der Strecke gesondert.'],

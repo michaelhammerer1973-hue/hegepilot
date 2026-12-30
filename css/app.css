@@ -391,10 +391,6 @@ html,body{overscroll-behavior-y:none}
 .wegzeile{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .wegzeile.gewaehlt{background:color-mix(in srgb,var(--gelb) 18%,transparent)}
 .wegname{background:none;border:0;padding:0;min-height:36px;text-align:left;color:var(--ink);cursor:pointer;font:inherit;justify-content:flex-start}
-.juhr-leiste{display:flex;width:calc(100% - 32px);max-width:560px;margin:8px auto 0;gap:14px;align-items:center;justify-content:center;min-height:44px;border:2px solid var(--forest2);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;cursor:pointer;white-space:nowrap}
-.juhr-pfeil{font-size:22px;line-height:1;font-weight:700}
-@media(max-width:420px){.juhr-leiste{gap:9px;font-size:15px}}
-.juhr-mond{display:inline-flex;align-items:center;gap:5px}
 dialog.juhr{width:min(94vw,440px);max-height:92dvh}
 .juhr-kopf{display:flex;gap:6px;align-items:center}.juhr-kopf input{flex:1;min-width:0;min-height:44px}
 .juhr-kopf .btn.icon{min-width:44px;min-height:44px}
@@ -679,11 +675,18 @@ dialog.aufgabe .meldung[hidden]{display:none}
 .knopfzeilen textarea{box-sizing:border-box;width:100%;min-width:0;height:52px;padding:7px 8px;resize:none;font:14px/18px system-ui,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px}
 .knopfzeilen .leer{margin:0;font-size:14px;line-height:18px}
 .navgruppe[data-aktiv]{background:light-dark(#e4ebdd,#2b3b30)}
-/* Jagduhr liegt oben auf der Karte, die Knöpfe der Karte rücken darunter */
-.kartenbox #juhr{position:absolute;left:10px;right:10px;top:10px;z-index:1000;display:flex;justify-content:center;pointer-events:none}
+/* Jagduhr: runde Uhr links oben auf der Karte, der Wind rückt darunter */
+.kartenbox #juhr{position:absolute;left:10px;top:10px;z-index:1100}
 .kartenbox #juhr[hidden]{display:none}
-.kartenbox #juhr .juhr-leiste{width:100%;margin:0;pointer-events:auto;box-shadow:0 1px 5px #0006}
-.kartenbox:has(#juhr:not([hidden])) .leaflet-top{top:54px}
+.kartenbox:has(#juhr:not([hidden])) .leaflet-top.leaflet-left{top:80px}
+.juhr-rund{display:grid;justify-items:center;padding:0;border:0;background:none;cursor:pointer;font:inherit;border-radius:50%;width:76px;height:76px}
+.juhr-rund svg{display:block;border-radius:50%;box-shadow:0 1px 5px #0006}
+.juhr-datum{margin-top:-14px;z-index:1;background:#14201a;color:#fff;border-radius:8px;padding:0 6px;font-size:12px;font-weight:700;line-height:1.5}
+.juhr-klein.offen{display:grid;grid-template-columns:56px 76px 56px;align-items:center;column-gap:4px;width:204px;box-sizing:border-box;padding:8px 4px 6px;background:var(--card);color:var(--ink);border-radius:14px;box-shadow:0 1px 8px #0008}
+.juhr-klein.offen .juhr-rund svg{box-shadow:0 0 0 1px #14201a40}
+.juhr-seite{display:grid;gap:10px}.juhr-seite>span{display:grid;justify-items:start;line-height:1.2;font-size:14px}.juhr-seite.rechts>span{justify-items:end}
+.juhr-seite small{font-size:11px;color:var(--muted)}
+.juhr-unten{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding:5px 4px 0;border-top:1px solid var(--line);font-size:12px;font-weight:700}
 @media(max-width:880px){body[data-jr] .blatt .inhalt,body.blatt[data-jr] .inhalt{padding-top:0}body[data-jr] .kartenbox{border-top:0;border-radius:0}}
 .knopfzeilen .leer{max-width:140px}
 .kartendatum input::-webkit-calendar-picker-indicator{margin-inline-start:0;padding:0}

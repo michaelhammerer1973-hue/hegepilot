@@ -110,3 +110,21 @@ export function mondOben(ort, datum) {
   if (von !== null) teileListe.push([von, gesamt]);
   return teileListe;
 }
+
+// Wie hell der Mond über den Tag leuchtet: Abschnitte [von, bis, Stufe] in Stunden ab Mitternacht.
+// Stufe 1 schwach (steht tief, schmale Sichel oder die Sonne scheint), 2 mittel, 3 am hellsten.
+// Maß ist der beleuchtete Anteil mal der Sinus der Höhe über dem Horizont; Wolken sind nicht berücksichtigt.
+export function mondStufen(ort, datum) {
+  const start = tagesBeginn(datum), o = beobachter(ort), gesamt = (tagesBeginn(plusTage(datum, 1)) - start) / 3600000;
+  const hoehe = (koerper, zeit) => { const eq = A().Equator(koerper, zeit, o, true, true); return A().Horizon(zeit, o, eq.ra, eq.dec, 'normal').altitude; };
+  const liste = [];
+  for (let h = 0; h < gesamt; h += 0.25) {
+    const zeit = new Date(start.getTime() + (h + 0.125) * 3600000), alt = hoehe(A().Body.Moon, zeit);
+    if (alt <= -0.25) continue;
+    const licht = hoehe(A().Body.Sun, zeit) > -0.8 ? 0 : mond(zeit).anteil * Math.sin(Math.max(0, alt) * Math.PI / 180);
+    const stufe = licht >= 0.4 ? 3 : licht >= 0.15 ? 2 : 1, letzte = liste[liste.length - 1];
+    if (letzte && letzte[2] === stufe && Math.abs(letzte[1] - h) < 0.01) letzte[1] = h + 0.25;
+    else liste.push([h, h + 0.25, stufe]);
+  }
+  return liste;
+}
