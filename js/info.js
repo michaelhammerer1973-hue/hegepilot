@@ -8,7 +8,7 @@ const BEREICHE = [
     ['2. Grenzen', 'Beim Bogen „Gemarkung“ antippen: amtliche Grenze als Vorschlag wählen, „Übernehmen“, Ecken anpassen. Oder selbst einzeichnen bzw. eine KML-Datei laden. Gespeichert wird erst am Ende.'],
     ['3. Suchteams', 'Ebenfalls unter „Revier“: den Stift antippen und die Drohnenteams mit Farbe anlegen.'],
     ['4. Ansitz und Sonstiges', 'Menü „Jagd“ → ＋ auf der Karte: Art wählen, Standort antippen, Namen vergeben. Eigene Arten unter „Arten verwalten“.'],
-    ['5. Flächen', 'Kitzsuche → unteres Fenster → Reiter „Flächen“: in Bayern die iBALIS-Datei je Landwirt importieren oder Fläche einzeichnen.'],
+    ['5. Flächen', 'Kitzsuche → unteres Fenster → Reiter „Flächen“: in Bayern die iBALIS-Datei je Landwirt importieren oder Fläche einzeichnen. Im nächsten Jahr einfach neu importieren und denselben Landwirt wählen: Weggefallene iBALIS-Flächen werden ausgeblendet, gezeichnete bleiben (bei Überschneidung weist die App darauf hin).'],
     ['6. Mitglieder', '„Revier verwalten“ → „Mitglieder“ → „＋ Neues Mitglied einladen“: Name, Revier und Rolle wählen (Jäger, Planer, Team-Mitglied), Link per WhatsApp schicken.'],
     ['7. Landwirte', '„Revier verwalten“ → „Landwirte“: Handynummer eintragen, auf Wunsch eigenen Zugang einladen.'],
     ['8. Pflichtfelder', 'Unter „Revier verwalten → Pflichtfelder“ festlegen, für welches Wild beim Abschuss Alter, Gewicht oder Foto nötig sind: je Wildart oder, nach dem Aufklappen, je Klasse (Admin Revierbogen).'],

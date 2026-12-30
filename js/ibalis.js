@@ -1,7 +1,7 @@
 // iBALIS-Import: Shape-Export (ZIP mit Feldstueck.shp/.dbf/.prj) im Browser lesen und je Bogen speichern.
 // Die Datei verlässt das Gerät nicht; gespeichert werden nur FID, Nummer, Name, Fläche und Umriss.
 import * as api from './api.js';
-import { namenFelder } from './dialog.js';
+import { namenFelder, frage } from './dialog.js';
 import { imBogen, bogenAn } from './jagd.js';
 
 /* ---------- ZIP ---------- */
@@ -121,6 +121,27 @@ export async function leseIbalis(puffer, boegen) {
 
 /* ---------- Bedienfeld für den Admin ---------- */
 // nurBogen(): Bogen-Admin importiert nur für seinen Bogen (Rückgabe = Bogen-ID), der Admin Gesamt für alle (null)
+// Wie viel der ersten Fläche liegt auf den anderen? Raster über die erste Fläche (GeoJSON-Geometrien).
+// Nachbarn mit gemeinsamer Grenze kommen so auf nahezu 0. Liefert den Anteil und die beteiligten Flächen.
+export function ueberdeckung(geo, andere) {
+  const als = g => (g && g.type === 'FeatureCollection' ? g : { features: g ? [{ geometry: g }] : [] });
+  const eigene = als(geo);
+  const punkte = eigene.features.flatMap(f => (f.geometry.type === 'Polygon' ? f.geometry.coordinates : f.geometry.coordinates.flat()).flat());
+  if (!punkte.length) return { anteil: 0, treffer: [] };
+  const xs = punkte.map(p => p[0]), ys = punkte.map(p => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const flaechen = andere.map(f => ({ f, geo: als(f.geometrie), n: 0 }));
+  let innen = 0, bedeckt = 0;
+  for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) {
+    const x = x0 + (x1 - x0) * (i + 0.5) / 40, y = y0 + (y1 - y0) * (j + 0.5) / 40;
+    if (!imBogen(eigene, x, y)) continue;
+    innen++;
+    const da = flaechen.find(a => imBogen(a.geo, x, y));
+    if (da) { bedeckt++; da.n++; }
+  }
+  return { anteil: innen ? bedeckt / innen : 0, treffer: flaechen.filter(a => a.n > innen * 0.1).sort((a, b) => b.n - a.n).map(a => a.f) };
+}
+
 export function importKasten({ el, S, fertig, nurBogen = () => null }) {
   const kasten = el('div', { class: 'tool' });
   const meldung = el('p', { class: 'meldung', role: 'status' });
@@ -176,12 +197,33 @@ export function importKasten({ el, S, fertig, nurBogen = () => null }) {
         const da = new Set(drin.map(f => f.fid));
         const alt = S.feldstuecke.filter(f => f.landwirt_id === landwirt && f.fid && !da.has(f.fid) && (!nurBogen() || f.bogen_id === nurBogen()));
         if (alt.length) await api.aendern('feldstuecke', `id=in.(${alt.map(f => f.id).join(',')})`, { aktiv: false });
+        // Selbst gezeichnete Flächen, die jetzt (teilweise) auch aus iBALIS kommen: sonst stehen sie doppelt auf der Karte
+        const doppelt = S.feldstuecke.filter(f => !f.fid && (!f.landwirt_id || f.landwirt_id === landwirt) && (!nurBogen() || f.bogen_id === nurBogen()))
+          .map(f => ({ f, ...ueberdeckung(f.geometrie, drin) })).filter(d => d.anteil >= 0.3);
         vorschau.replaceChildren(); datei.value = '';
         meldung.textContent = `${drin.length} Feldstücke gespeichert.` + (gewechselt ? ` ${gewechselt} vom bisherigen Landwirt übernommen.` : '') + (alt.length ? ` ${alt.length} nicht mehr vorhandene ausgeblendet.` : '');
         await fertig();
+        doppelt.forEach(zeigeDoppel);
       } catch (e) { meldung.textContent = e.message; knopf.disabled = false; }
     });
     vorschau.append(el('label', { class: 'feld' }, 'Landwirt', wahl), neu, knopf);
+  }
+
+  function zeigeDoppel({ f, anteil, treffer }) {
+    const name = `Fs. ${f.nummer} ${f.name || ''}`.trim();
+    const auf = treffer.map(t => `Fs. ${t.nummer} ${t.name}`.trim()).join(', ');
+    const weg = el('button', { class: 'btn klein loeschen', type: 'button', title: 'Gezeichnete Fläche entfernen', 'aria-label': `Gezeichnete Fläche ${name} entfernen` }, 'Entfernen');
+    const zeile = el('div', { class: 'msg doppelt' }, el('p', {}, `Doppelt? Deine gezeichnete Fläche „${name}“ liegt zu ${Math.round(anteil * 100)} % auf ${auf || 'den importierten Flächen'}.`), weg);
+    weg.addEventListener('click', async () => {
+      if (!await frage(`Gezeichnete Fläche „${name}“ entfernen? Die Fläche aus iBALIS bleibt.`, 'Entfernen')) return;
+      try {
+        const antwort = await api.mitBogen(f.bogen_id, () => api.aendern('feldstuecke', `id=eq.${f.id}`, { aktiv: false }));
+        if (!antwort.length) throw new Error('Nicht entfernt. Ist „Revieradmin“ noch eingeschaltet?');
+        zeile.remove();
+        await fertig();
+      } catch (e) { meldung.textContent = e.message; }
+    });
+    vorschau.append(zeile);
   }
 
   kasten.append(el('label', { class: 'feld' }, 'iBALIS-Datei importieren (ZIP)', datei), vorschau, meldung);
