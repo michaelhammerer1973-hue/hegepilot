@@ -1156,3 +1156,5 @@ dialog.sitzblick{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none
 .detailkopf>.quote{margin:0 4px 0 auto;align-self:center;font-size:22px;font-weight:800;color:#2f9e44;white-space:nowrap}
 /* Import: doppelte Flächen */
 .msg.doppelt{display:flex;align-items:center;gap:8px}.msg.doppelt p{flex:1;min-width:0;margin:0}
+/* Fragen und Antworten im Info-Fenster */
+.infofenster .fragen h4{margin:12px 0 2px;font-size:13px;color:var(--muted)}.infofenster .fragen details summary{font-weight:600;padding:4px 0}.infofenster .fragen details p{margin:0 0 10px;font-size:15px}

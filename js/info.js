@@ -74,6 +74,23 @@ const BEREICHE = [
   ]],
 ];
 
+// Häufige Fragen: je Gruppe nur für die, die es betrifft; jede Frage klappt einzeln auf
+const FRAGEN = [
+  [s => s.start || s.kitz, 'Flächen und iBALIS-Import', [
+    ['Wie kommen die Flächen in die App?', 'In Bayern als iBALIS-Export des Betriebs (ZIP-Datei): Kitzsuche → „Flächen“ → „iBALIS-Datei importieren“, dann den Landwirt wählen. Oder die Fläche selbst einzeichnen. In Baden-Württemberg wird bisher eingezeichnet. Importieren dürfen Revieradmin und Admin Revierbogen (nur für den eigenen Bogen).'],
+    ['Was wird aus der Datei gespeichert?', 'Je Feldstück die Kennung (FID), Nummer, Name, Größe und Umriss. Die Datei selbst wird nicht hochgeladen. Flächen außerhalb aller Revierbögen werden weggelassen; maßgeblich ist die Mitte der Fläche.'],
+    ['Nächstes Jahr haben sich Flächen geändert. Muss ich den Landwirt löschen?', 'Nein. Einfach die neue Datei importieren und denselben Landwirt wählen, nicht „Neuer Landwirt“. Vorhandene Flächen werden aktualisiert (eine Sperre bleibt), neue angelegt.'],
+    ['Was passiert mit Flächen, die nicht mehr in der Datei sind?', 'Sie verschwinden von der Karte, werden aber nicht gelöscht: Frühere Einsätze bleiben in der Statistik. Die Datei muss deshalb alle Flächen des Betriebs enthalten. Kommt eine Fläche später wieder, ist sie wieder da.'],
+    ['Was passiert mit selbst eingezeichneten Flächen?', 'Sie bleiben beim Import unverändert. Liegt eine zu mindestens 30 % auf einer importierten, weist die App nach dem Import darauf hin und du kannst die gezeichnete mit der Mülltonne entfernen. Nutzt der Landwirt sie nicht mehr: Fläche antippen → „Flächen“ → „Fläche entfernen“.'],
+    ['Eine Fläche hat den Bewirtschafter gewechselt.', 'Der Import des neuen Betriebs übernimmt sie von selbst. Von Hand: Fläche antippen → „Flächen“ → übertragen, oder unter „Revier verwalten → Landwirte“. „Fläche lösen“ trennt sie nur vom bisherigen.'],
+    ['Was passiert, wenn ich einen Landwirt lösche?', 'Seine Flächen werden mit ihm aus dem Revier entfernt, Zugang und offene Einladungen verfallen. Frühere Einsätze bleiben in der Statistik. Flächen, die bleiben sollen, vorher übertragen.'],
+  ]],
+  [s => s.start, 'Daten und Zeitraum', [
+    ['Für welchen Zeitraum zählt die Statistik?', 'Für das Jagdjahr, 1. April bis 31. März: Kitzsuche, Strecke, Ansitze und Teilnahme. Von Januar bis März öffnet sie mit dem laufenden Jagdjahr.'],
+    ['Wie komme ich an die Daten meines Reviers?', 'Der Revieradmin lädt unter „Revier verwalten → Abrechnung“ die Revierdaten als ZIP herunter (ohne Fotos). Abschussfotos gibt es dort je Jagdjahr gesondert.'],
+  ]],
+];
+
 export function zeigeInfo(el, sichtbar, aktuell) {
   const dlg = el('dialog', { class: 'feedback infofenster', 'aria-label': 'Info' });
   dlg.addEventListener('close', () => dlg.remove());
@@ -86,6 +103,10 @@ export function zeigeInfo(el, sichtbar, aktuell) {
     const d = el('details', {}, el('summary', {}, titel), el('dl', {}, ...punkte.flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)])));
     dlg.append(d);
   }
+  const gruppen = FRAGEN.filter(([fuer]) => fuer(sichtbar));
+  if (gruppen.length) dlg.append(el('details', { class: 'fragen' }, el('summary', {}, 'Fragen und Antworten'),
+    ...gruppen.flatMap(([, titel, liste]) => [el('h4', {}, titel),
+      ...liste.map(([frageText, antwort]) => el('details', {}, el('summary', {}, frageText), el('p', {}, antwort)))])));
   dlg.append(el('details', {}, el('summary', {}, 'Sonstiges'), el('dl', {},
     el('dt', {}, 'Ohne Netz'), el('dd', {}, 'Ohne Netz zeigt die App den zuletzt geladenen Stand. Übernehmen, Abgesucht, Kitzfund und Kitzbox werden gemerkt und später übertragen („wartet auf Übertragung“); alles andere braucht Netz.'),
     el('dt', {}, 'Fragen und Wünsche'), el('dd', {}, 'Benutzer-Symbol → „Feedback geben“.'))));
