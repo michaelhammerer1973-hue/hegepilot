@@ -1,7 +1,7 @@
 // „Revier verwalten → Mitglieder → Jagdgäste“: befristet einladen, neuen Link geben, beenden.
 // Kontingent (14 Gasttage je Revierbogen und Jagdjahr) und Rechte prüft die Datenbank (SQL 80).
 import * as api from './api.js';
-import { frage, hinweis, namenFelder } from './dialog.js';
+import { frage, hinweis, namenFelder, waLink } from './dialog.js';
 import { handyNummer } from './flaechen.js';
 import { kartenwahl } from './karten.js';
 import { nadel } from './hochsitz.js';
@@ -19,8 +19,8 @@ export function gaesteAbschnitt(el, { revierId, revierName, boegen, bogenName })
 
   const linkZeigen = (code, z) => {
     const link = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}gast.html#g=${code}`;
-    const text = `Waidmannsheil ${z.vorname}! 🦌\ndu bist als Jagdgast im Revier ${revierName} eingeladen, ${datum(z.von)} bis ${datum(z.bis)} Hochsitz belegen und Abschuss melden kannst du hier:\n${link}\nZum Aktivieren gibst du deine Handynummer ein. Der Link gilt nur auf dem ersten Gerät.`;
-    G.link = { id: z.id ?? null, neu: true, name: `${z.vorname} ${z.nachname}`, link, wa: `https://wa.me/${z.wa || ''}?text=${encodeURIComponent(text)}` };
+    const text = `Waidmannsheil ${z.vorname}! 🦌\ndu bist als Jagdgast im Revier ${revierName} eingeladen, ${z.von === z.bis ? `am ${datum(z.von)}` : `vom ${datum(z.von)} bis ${datum(z.bis)}`}\nAlle weiteren Infos zum Treffpunkt und zur Hochsitzbelegung findest du in nachfolgendem Link:\n${link}\nZum Aktivieren gibst du deine Handynummer ein. Der Link gilt nur auf dem ersten Gerät.`;
+    G.link = { id: z.id ?? null, neu: true, name: `${z.vorname} ${z.nachname}`, link, wa: waLink(z.wa, text) };
   };
 
   const zuKnopf = klick => { const x = knopf('✕', klick, 'zux'); x.title = 'Schließen'; x.setAttribute('aria-label', 'Schließen'); return x; };

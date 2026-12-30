@@ -126,3 +126,6 @@ export const vorgabeBogen = (revier, ids, sonst) => {
   const g = Number(localStorage.getItem(BOGEN(revier)));
   return ids.includes(g) ? g : ids.includes(sonst) ? sonst : ids[0];
 };
+
+// WhatsApp-Link mit fertigem Text. Bewusst nicht wa.me: dessen Weiterleitung macht aus 🦌 und 👋 ein "�".
+export const waLink = (nr, text) => `https://api.whatsapp.com/send?${nr ? `phone=${nr}&` : ''}text=${encodeURIComponent(text)}`;

@@ -1,6 +1,7 @@
-// Kitzsuche unter der Karte: Tagesübersicht und WhatsApp-Nachrichten (nur wa.me-Links, gesendet wird von Hand).
+// Kitzsuche unter der Karte: Tagesübersicht und WhatsApp-Nachrichten (nur WhatsApp-Links, gesendet wird von Hand).
 // Jeder sieht hier nur seinen eigenen Bogen, der Admin alles.
 import * as api from './api.js';
+import { waLink } from './dialog.js';
 import { karteZeigen } from './flaechenkarte.js';
 
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
@@ -28,7 +29,7 @@ export function erzeugeBericht(c) {
 
   function nachricht(titel, handy, text) {
     const link = el('a', { class: 'btn wazeichen', target: '_blank', rel: 'noopener',
-      href: `https://wa.me/${handy || ''}?text=${encodeURIComponent(text)}` }, 'WhatsApp');
+      href: waLink(handy, text) }, 'WhatsApp');
     const kopieren = el('button', { class: 'btn', type: 'button' }, 'Text kopieren');
     kopieren.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(text); kopieren.textContent = 'Kopiert ✓'; }

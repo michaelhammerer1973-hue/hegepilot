@@ -1,6 +1,7 @@
 // Team-Anmeldung je Mähtag: Mitglieder melden sich bei einem Team an, der Planer legt Uhrzeit und Treffpunkt fest
 // und lädt per WhatsApp ein. Die Datenbank prüft alle Rechte (supabase/22_team_anmeldung.sql).
 import * as api from './api.js';
+import { waLink } from './dialog.js';
 import { einladenZeile } from './push.js';
 
 const zahl = n => Number(n).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -129,7 +130,7 @@ export function erzeugeTeams(c) {
       for (const l of offen) gezaehlt.add(l.benutzer_id);
       const fuss = el('div', { class: 'teamfuss' });
       if (planer) fuss.append(einladenZeile(el, boegen.length > 1 ? `Einladen ${c.bogenName(bogen)}` : 'Einladen',
-        `https://wa.me/?text=${encodeURIComponent(einladungsText(bogen, teams))}`,
+        waLink('', einladungsText(bogen, teams)),
         `alle Helfer (${c.bogenName(bogen)})`, { art: 'kitz', revier_id: S.revierId, bogen_id: bogen, datum: S.datum }));
       if (offen.length && kuenftig) fuss.append(el('div', { class: 'dabei' }, `${offen.length} ohne Antwort: ${offen.map(wer).join(', ')}`));
       if (fuss.children.length) fuesse.push(fuss);
@@ -142,7 +143,7 @@ export function erzeugeTeams(c) {
   // Kurzfristige Helfer ohne Konto: jeder kann den Treffpunkt mit Navigationslink weiterschicken
   const helferZeile = (z, team) => el('div', { class: 'helferzeile' }, el('span', {}, 'An Helfer senden'),
     el('a', { class: 'btn wazeichen', target: '_blank', rel: 'noopener', title: 'Treffpunkt per WhatsApp senden', 'aria-label': `Treffpunkt ${team} per WhatsApp senden`,
-      href: `https://wa.me/?text=${encodeURIComponent(helferText(S.datum, z, revierName(), S.benutzer.name))}` }, 'WhatsApp'));
+      href: waLink('', helferText(S.datum, z, revierName(), S.benutzer.name)) }, 'WhatsApp'));
 
   // Uhrzeit und Treffpunkt speichern sich selbst
   function planerFeld(ziel, t, z, andere, { knopf, sichern, anmelden, treffpunktWaehlen, setzTeam }) {

@@ -5,7 +5,7 @@ import * as api from './api.js';
 import { kartenwahl } from './karten.js';
 import { hinLink, symbol, HIN } from './teams.js';
 import { einladenZeile } from './push.js';
-import { frage, hinweis, vorgabeBogen, merkeBogen } from './dialog.js';
+import { frage, hinweis, vorgabeBogen, merkeBogen, waLink } from './dialog.js';
 
 const tagText = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
 export const arbeitAusLink = (hash = location.hash) => hash === '#arbeit';
@@ -199,7 +199,7 @@ export function erzeugeArbeit({ S, el, bogenName, bogenIds = () => [], heute, ne
         ...ohne.map(l => el('option', { value: l.benutzer_id }, l.name)));
       wahl.addEventListener('change', () => { if (wahl.value) aktion(() => api.mitBogen(e.bogen_id, () => api.aufrufen('arbeit_zusagen', { p_id: e.id, p_an: true, p_benutzer: wahl.value }))); });
       kasten.append(einladenZeile(el, 'Einladen',
-        `https://wa.me/?text=${encodeURIComponent(einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link()))}`,
+        waLink('', einladungsText(e, S.boegen.length > 1 ? bogenName(e.bogen_id) : '', link())),
         'alle Jäger in diesem Bogen', { art: 'arbeit', revier_id: S.revierId, einsatz_id: e.id }, e.datum), ...(ohne.length ? [wahl] : []));
     }
     return kasten;
