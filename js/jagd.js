@@ -3,6 +3,7 @@
 import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
 import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
 import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
+import { rotfilter, rotAus, rotKnopf } from './rotfilter.js';
 import { zugWind, planWind, kmh, richtung } from './wind.js';
 import * as astro from './astro.js';
 import * as windfahne from './windfahne.js';
@@ -452,6 +453,7 @@ export function erzeugeJagd(c) {
   function deaktivieren() {
     J.namensbox?.speichern();
     clearInterval(J.ringuhr);
+    rotAus();
     J.aktiv = false; J.pflege = false; J.neu = false; J.loeschFrage = null; J.umzug = null; kartenhinweis(null);
     document.querySelector('#umzugleiste')?.remove();
     const k = c.karte();
@@ -475,6 +477,7 @@ export function erzeugeJagd(c) {
       fall.innerHTML = FAEHRTE; fall.title = 'Fallwild melden'; fall.setAttribute('aria-label', 'Fallwild melden');
       spalte.append(fall);
     }
+    spalte.append(rotKnopf());
     return spalte;
   }
 
@@ -803,7 +806,7 @@ export function erzeugeJagd(c) {
     document.body.classList.toggle('setzt', setzt || zieht);
     c.karte().getContainer().style.cursor = setzt ? 'crosshair' : '';
     p.classList.toggle('zu', J.zu && !setzt); p.classList.remove('setz');
-    reiter(); kartenSchalter(); windfahne.zeige(c.karte(), S.revierId, reviermitte(), () => { if (J.aktiv && !J.pflege && !J.namensbox) zeichneKarte(); });
+    reiter(); kartenSchalter(); if (J.aktiv) rotfilter(reviermitte()); windfahne.zeige(c.karte(), S.revierId, reviermitte(), () => { if (J.aktiv && !J.pflege && !J.namensbox) zeichneKarte(); });
     const waehlt = !!(J.formular && J.formular.ortWahl);
     document.querySelector('.kartenbox').classList.toggle('setzen', setzt || waehlt || zieht);
     // Nach dem Versetzen verschwinden Leiste und Hinweis wieder

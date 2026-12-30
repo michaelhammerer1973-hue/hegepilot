@@ -1110,3 +1110,7 @@ body.zeichnet #flugknopf,body.setzt #flugknopf{display:none}
 #umzugleiste .btn.ok{color:#69db7c;font-size:24px}
 .jzeichen .pfeilkreis{background:#17201b;color:#fff;display:grid;place-items:center;width:16px;height:16px;border-radius:50%}.jzeichen .pfeilkreis svg{width:11px;height:11px}
 body.setzt .panel:empty{display:none!important}
+/* Rotfilter nach Sonnenuntergang (Jagd): Schleier über allem, auch über Fenstern; Tippen geht durch */
+html.rot::after,html.rot dialog::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:#e0200c;mix-blend-mode:multiply}
+.kschalter .rotknopf,.kschalter .rotknopf[aria-pressed="false"]{color:#ff8787;background:#17201b;opacity:1}
+.kschalter .rotknopf[aria-pressed="true"]{background:#c92a2a;color:#fff}

@@ -5,6 +5,7 @@ import { kartenwahl, setzeLand } from './karten.js';
 import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
 import * as wetter from './wetter.js';
 import { zugWind } from './wind.js';
+import { rotfilter, rotKnopf } from './rotfilter.js';
 import { kapselIcon } from './zeichen.js';
 import { frage, hinweis as fenster } from './dialog.js';
 import { verkleinere } from './fotos.js';
@@ -83,6 +84,7 @@ const sitze = () => S.stand.sitze;
 const FARBE = { frei: '#2f9e44', ich: '#f08c00', belegt: '#d62828', zu: '#868e96' };
 const farbe = (s, slot) => (s.gesperrt ? FARBE.zu : FARBE[s[slot] || 'frei']);
 
+let rotsteuer = null;
 function zeichneKarte() {
   marken.clearLayers();
   const b = S.stand.bogen;
@@ -90,6 +92,14 @@ function zeichneKarte() {
     const g = L.geoJSON(b.geometrie, { style: { color: b.farbe, weight: 4, fill: false }, interactive: false }).addTo(marken);
     if (passen) { karte.fitBounds(g.getBounds(), { padding: [20, 20] }); passen = false; }
   }
+  // Rotfilter nach Sonnenuntergang, mit dem Knopf oben rechts auf der Karte
+  const mitte = b.geometrie ? L.geoJSON(b.geometrie).getBounds().getCenter() : sitze()[0] || null;
+  if (!rotsteuer && mitte) {
+    rotsteuer = L.control({ position: 'topright' });
+    rotsteuer.onAdd = () => { const d = L.DomUtil.create('div', 'kschalter'); L.DomEvent.disableClickPropagation(d); d.append(rotKnopf()); return d; };
+    rotsteuer.addTo(karte);
+  }
+  rotfilter(mitte);
   const plan = S.stand.plan || [];
   // Liegen beide Treffpunkte übereinander, gibt es ein Zeichen mit beiden Uhrzeiten
   let punkte = plan.filter(x => x.lat != null);

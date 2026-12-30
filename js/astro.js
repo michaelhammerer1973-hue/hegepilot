@@ -46,6 +46,14 @@ function aufUnter(koerper, ort, datum) {
 export const sonne = (ort, datum) => aufUnter(A().Body.Sun, ort, datum);
 export const mondAufUnter = (ort, datum) => aufUnter(A().Body.Moon, ort, datum);
 
+// Liegt jetzt zwischen Sonnenuntergang und -aufgang? Dazu der Zeitpunkt, an dem das wechselt.
+export function nachtPhase(ort, jetzt = new Date()) {
+  const heute = datumText(jetzt), t = jetzt.getTime(), s = sonne(ort, heute);
+  if (t < s.auf.getTime()) return { nacht: true, bis: s.auf.getTime() };
+  if (t < s.unter.getTime()) return { nacht: false, bis: s.unter.getTime() };
+  return { nacht: true, bis: sonne(ort, plusTage(heute, 1)).auf.getTime() };
+}
+
 // Bürgerliche Dämmerung (Sonne 6 Grad unter dem Horizont)
 export function daemmerung(ort, datum) {
   const start = tagesBeginn(datum), ende = tagesBeginn(plusTage(datum, 1)), o = beobachter(ort);
