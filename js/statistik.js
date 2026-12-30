@@ -1,7 +1,7 @@
 // Statistik je Revierbogen (Admin Revierbogen und Admin Gesamt): Kitzsuche und Strecke einer Saison,
 // zum Vorzeigen bei der Versammlung und als Text zum Kopieren.
 // Was jemand nicht sehen darf (Kitzfunde fremder Bögen), liefert die Datenbank gar nicht erst.
-import { vorgabeBogen, merkeBogen } from './dialog.js';
+import { vorgabeBogen, merkeBogen, frage, hinweis } from './dialog.js';
 import * as api from './api.js';
 
 const zahl = (v, n = 1) => Number(v).toLocaleString('de-DE', { maximumFractionDigits: n });
@@ -123,6 +123,61 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     zeige();
   }
 
+  /* ---------- Ansitze je Einrichtung und Teilnahme je Person (SQL 87): nur Admin Revierbogen und Revieradmin ---------- */
+  const AB_ANSITZEN = 5;   // vorher sagt ein Prozentwert nichts (Auftraggeber)
+  const offen = { ansitze: false, personen: false, person: null };
+
+  function klappe(schluessel, titel, ...inhalt) {
+    const d = el('details', { class: 'mehr' }, el('summary', {}, titel), ...inhalt);
+    d.open = offen[schluessel];
+    d.addEventListener('toggle', () => { if (d.isConnected) offen[schluessel] = d.open; });
+    return d;
+  }
+
+  async function mehr(ziel) {
+    const bogen = Z.bogen, jahr = Z.jahr;
+    let d;
+    try { d = await api.aufrufen('statistik_personen_ansitze', { p_revier: S.revierId, p_bogen: bogen, p_jahr: jahr }); }
+    catch { return; }   // Skript 87 fehlt noch oder kein Recht
+    if (!d || !d.ansitze || bogen !== Z.bogen || jahr !== Z.jahr) return;
+    const tabelle = (kopf, zeilen) => el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...kopf.map(k => el('th', {}, k)))),
+      el('tbody', {}, ...zeilen.map(z => el('tr', {}, ...z.map(x => el('td', {}, x)))))));
+    const teile = [];
+    if (d.ansitze.length) {
+      const summe = k => d.ansitze.reduce((s, a) => s + Number(a[k]), 0);
+      const quote = (erfolg, n) => n >= AB_ANSITZEN ? `${Math.round(100 * erfolg / n)} %` : '–';
+      teile.push(klappe('ansitze', `Ansitze je Einrichtung · Jagdjahr ${jahr}/${String(jahr + 1).slice(2)}`,
+        tabelle(['Einrichtung', 'Ansitze', 'Abschüsse', 'Erfolg'], [...d.ansitze.map(a => [a.name, String(a.ansitze), String(a.abschuesse), quote(a.erfolg, a.ansitze)]),
+          ['Alle', String(summe('ansitze')), String(summe('abschuesse')), quote(summe('erfolg'), summe('ansitze'))]]),
+        el('p', { class: 'leer' }, `Erfolg: Ansitze mit Abschuss, ab ${AB_ANSITZEN} Ansitzen. Ein Ansitz ist eine Belegung oder ein gemeldeter Abschuss.`)));
+    }
+    if (d.personen.length) {
+      const liste = el('div', {});
+      for (const p of d.personen) {
+        const eintraege = [...p.kitz.map(k => ({ ...k, text: 'Kitzsuche' })), ...p.arbeit.map(a => ({ ...a, text: a.aufgabe }))].sort((a, b) => a.datum.localeCompare(b.datum));
+        const kopf = el('summary', {}, el('b', {}, p.name), el('span', {}, [p.kitz.length ? `${p.kitz.length} × Kitzsuche` : '', p.arbeit.length ? `${p.arbeit.length} × Arbeitseinsatz` : ''].filter(Boolean).join(' · ')));
+        const karte = el('details', { class: 'teilnahme' }, kopf, ...eintraege.map(e => {
+          const weg = el('button', { class: 'btn klein icon', type: 'button', title: 'War nicht dabei', 'aria-label': `${p.name} am ${datum(e.datum)} austragen` }, '✕');
+          weg.addEventListener('click', async () => {
+            if (!await frage(`${p.name} war am ${datum(e.datum)} nicht dabei?`, 'Austragen')) return;
+            try { await api.aufrufen('teilnahme_entfernen', { p_benutzer: p.benutzer_id, p_bogen: e.bogen_id, p_datum: e.datum, p_einsatz: e.einsatz_id ?? null }); }
+            catch (f) { await hinweis(f.message); return; }
+            await zeichne();
+          });
+          return el('div', { class: 'todozeile' }, el('span', {}, `${datum(e.datum)} · ${e.text}`), weg);
+        }));
+        karte.open = offen.person === p.benutzer_id;
+        karte.addEventListener('toggle', () => { if (karte.isConnected && karte.open) offen.person = p.benutzer_id; });
+        liste.append(karte);
+      }
+      const text = ['Teilnahme', ...d.personen.map(p => `${p.name}: ${p.kitz.length} × Kitzsuche, ${p.arbeit.length} × Arbeitseinsatz`)].join('\n');
+      const kopieren = el('button', { class: 'btn', type: 'button' }, 'Liste kopieren');
+      kopieren.addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); kopieren.textContent = 'Kopiert'; } catch { kopieren.textContent = 'Kopieren nicht möglich'; } });
+      teile.push(klappe('personen', `Teilnahme je Person (${d.personen.length})`, liste, el('div', { class: 'acts' }, kopieren)));
+    }
+    ziel.replaceChildren(...teile);
+  }
+
   async function zeichne() {
     dialog.replaceChildren();
     const opt = waehlbar();
@@ -164,6 +219,9 @@ export function erzeugeStatistik({ S, el, adminModus, adminBogenIds, bogenName }
     kopieren.addEventListener('click', async () => { try { await navigator.clipboard.writeText(zeilen.join('\n')); kopieren.textContent = 'Kopiert'; } catch { kopieren.textContent = 'Kopieren nicht möglich'; } });
     dialog.append(el('div', { class: 'acts' }, kopieren));
     if (adminModus() || (Z.bogen && adminBogenIds().includes(Z.bogen))) {
+      const weitere = el('div', {});
+      dialog.append(weitere);
+      mehr(weitere);
       const ziel = el('div', {});
       const d = el('details', { class: 'mehr' }, el('summary', {}, 'Einsatznachweis'), ziel);
       let geladen = false;
