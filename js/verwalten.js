@@ -712,13 +712,17 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       if (name) aktion(() => api.einfuegen('einrichtungsarten', { revier_id: S.revierId, name, kurz: kategorie === 'ansitz' ? 'A' : 'S', kategorie })
         .catch(e => { throw e.code === '23505' ? new Error(`Die Art „${name}“ gibt es schon.`) : e; }), 'Art angelegt.');
     }, 'pri klein');
-    return el('div', { class: 'artenkasten' }, el('h3', {}, titel),
+    const d = el('details', { class: 'artenkasten' }, el('summary', {}, titel),
       ...V.arten.filter(a => a.kategorie === kategorie).map(a => el('div', { class: 'vzeile' }, el('span', { class: 'artname' }, a.name),
         symbolKnopf('Löschen', `${a.name} entfernen`, async () => {
           if (await frage(`Art ${a.name} entfernen?`, 'Löschen')) aktion(() => geprueft(api.loeschen('einrichtungsarten', `id=eq.${a.id}`)).catch(e => {
             throw e.code === '23503' ? new Error(`„${a.name}“ wird noch verwendet und kann nicht entfernt werden.`) : e; }), 'Art entfernt.');
         }, 'loeschen'))),
       el('div', { class: 'vzeile' }, neu, anlegen));
+    // Zugeklappt; was man geöffnet hat, bleibt nach dem Anlegen oder Entfernen offen
+    d.open = V.bloecke.has(kategorie);
+    d.addEventListener('toggle', () => { if (d.open) V.bloecke.add(kategorie); else V.bloecke.delete(kategorie); });
+    return d;
   }
 
   /* ---------- Pflichtfelder beim Abschuss: Alter, Gewicht und Foto ---------- */
@@ -954,6 +958,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     }
     V.meldung = ''; V.link = null; V.offen = null; V.bogen = null;
     V.neu = start === 'einladen';
+    V.bloecke.delete('ansitz'); V.bloecke.delete('sonstiges');
     if (typeof start === 'string') V.reiter = V.neu ? 'mitglieder' : start;
     if (!S.boegen.length) V.reiter = 'boegen';
     dialog.replaceChildren(el('p', { class: 'leer' }, 'Lädt …'));
