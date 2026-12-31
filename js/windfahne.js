@@ -1,7 +1,7 @@
 // Windfahne: ein Symbol für das ganze Revier oben auf der Karte (nur Jagd), Antippen zeigt die nächsten Stunden.
 import * as wetter from './wetter.js';
 import * as astro from './astro.js';
-import { fiedern, windText, richtung, kmh, eintragFuer, veraltet } from './wind.js';
+import { fiedern, windText, richtung, richtungKurz, kmh, eintragFuer, veraltet } from './wind.js';
 
 const L = window.L;
 const el = (tag, attrs = {}, ...kinder) => {
@@ -49,7 +49,7 @@ function male() {
     return;
   }
   const still = fiedern(e.ms).still;
-  box.replaceChildren(fahne(e, 34), el('b', {}, still ? 'windstill' : richtung(e.richtung)),
+  box.replaceChildren(fahne(e, 26), el('b', {}, still ? 'still' : richtungKurz(e.richtung)),
     ...(still ? [] : [el('b', {}, `${kmh(e.ms)} km/h`)]), ...(alt ? [el('small', {}, 'veraltet')] : []));
 }
 
@@ -80,8 +80,7 @@ export function zeige(karte, revierId, ort, neuGeladen = null) {
     control = L.control({ position: 'topleft' });
     control.onAdd = () => box;
     control.addTo(karte);
-    const ansitz = box.parentNode.querySelector('.kschalter');   // oben links unter „Ansitz“
-    ansitz ? ansitz.after(box) : box.parentNode.prepend(box);
+    box.parentNode.prepend(box);   // links ganz oben, darunter Ansitz und Sonstiges
     // Der Quellennachweis des Wetterdienstes steht im Fenster, das beim Antippen der Fahne aufgeht (Zeile unten bleibt kurz)
   }
   male();

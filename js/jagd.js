@@ -820,11 +820,13 @@ export function erzeugeJagd(c) {
         return d;
       };
       J.schalter.addTo(c.karte());
-      // „Ansitz“ steht links von der Jagduhr, über dem Wind
+      // Links: oben der Wind, darunter die Zeichen für Ansitz und Sonstiges
       J.ansitz = L.control({ position: 'topleft' });
       J.ansitz.onAdd = J.schalter.onAdd;
       J.ansitz.addTo(c.karte());
-      J.ansitz.getContainer().parentNode.prepend(J.ansitz.getContainer());
+      // Steht der Wind schon da, kommen die Zeichen darunter
+      const wind = J.ansitz.getContainer().parentNode.querySelector('.windbox');
+      if (wind) wind.after(J.ansitz.getContainer()); else J.ansitz.getContainer().parentNode.prepend(J.ansitz.getContainer());
     }
     const d = J.schalter.getContainer(); d.replaceChildren();
     const links = J.ansitz.getContainer(); links.replaceChildren();
@@ -833,17 +835,18 @@ export function erzeugeJagd(c) {
         J.filter[schluessel] = !J.filter[schluessel];
         try { localStorage.setItem(FILTER_KEY, JSON.stringify(J.filter)); } catch { /* egal */ }
         c.neuZeichnen();
-      }, 'klein');
+      }, 'klein filterknopf');
+      // Nur das Zeichen (Auftraggeber); der Name steht für Vorleser und beim Draufzeigen dabei
       const zeichen = el('i', { class: 'sw ' + klasse });
-      if (klasse === 'ansitz') zeichen.innerHTML = nadel(FARBE.frei, FARBE.frei, { breite: 14 });
-      b.append(zeichen, text);
-      b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = 'Auf der Karte ein- oder ausblenden'; return b;
+      if (klasse === 'ansitz') zeichen.innerHTML = nadel(FARBE.frei, FARBE.frei, { breite: 22 });
+      b.append(zeichen);
+      b.setAttribute('aria-pressed', String(J.filter[schluessel])); b.title = `${text} auf der Karte ein- oder ausblenden`; b.setAttribute('aria-label', `${text} anzeigen`); return b;
     };
     // Ist nicht heute gewählt, steht der Tag durchscheinend unter „Ansitz“
     const anderer = S.datum !== astro.datumText(new Date());
-    links.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'),
+    links.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'),
       ...(anderer ? [el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, ''))] : [])));
-    d.append(fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
+    d.append(legendeSpalte());
   }
 
   // Umschalter unter der Kopfzeile: immer nur ein Bereich, damit nichts hinter der Karte versteckt ist

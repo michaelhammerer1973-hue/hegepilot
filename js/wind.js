@@ -2,7 +2,10 @@
 export const kmh = ms => Math.round(ms * 3.6);
 export const knoten = ms => ms * 1.944;
 const RICHTUNGEN = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
-export const richtung = grad => RICHTUNGEN[Math.round(((grad % 360) + 360) % 360 / 45) % 8];
+const stelle = grad => Math.round(((grad % 360) + 360) % 360 / 45) % 8;
+export const richtung = grad => RICHTUNGEN[stelle(grad)];
+// Für das kleine Zeichen auf der Karte
+export const richtungKurz = grad => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][stelle(grad)];
 
 // Fiedern wie auf der Wetterkarte: Dreieck 50, ganze 10, halbe 5 Knoten; unter 2,5 Knoten windstill
 export function fiedern(ms) {

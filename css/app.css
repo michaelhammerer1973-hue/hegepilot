@@ -1211,3 +1211,10 @@ dialog.sitzblick{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none
 .neuform input{width:100%;box-sizing:border-box;min-height:44px}
 .neuleiste{justify-content:space-between}
 html body.blatt.setzt aside.panel.neublatt{display:block;max-height:78vh;overflow-y:auto;border-radius:20px;padding:12px}
+/* Links auf der Jagdkarte: kleiner Wind, darunter Ansitz und Sonstiges nur als Zeichen */
+.windbox{width:52px;padding:3px 1px}.windbox b{font-size:12px;line-height:1.2}.windbox small{font-size:10px}
+.kschalter .btn.filterknopf{width:44px;min-width:44px;height:44px;padding:0;display:grid;place-items:center;position:relative}
+.kschalter .filterknopf .sw.ansitz{width:22px;height:28px;display:block}
+.kschalter .filterknopf .sw.rund{width:18px;height:18px}
+.kschalter .btn.filterknopf[aria-pressed=false]{opacity:.6;text-decoration:none}
+.kschalter .filterknopf[aria-pressed=false]::after{content:"";position:absolute;left:6px;right:6px;top:50%;border-top:3px solid var(--ink);transform:rotate(-45deg)}
