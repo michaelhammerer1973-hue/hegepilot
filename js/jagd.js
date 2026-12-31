@@ -527,9 +527,8 @@ export function erzeugeJagd(c) {
     document.body.classList.remove('zieht', 'gesetzt');
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
-    if (J.schalter) { J.schalter.remove(); J.schalter = null; J.ansitz.remove(); J.ansitz = null; }
+    if (J.schalter) { for (const k of ['schalter', 'links', 'unten']) { J[k].remove(); J[k] = null; } }
     windfahne.weg();
-    kartenknoepfe(false);
     if (J.planKasten) { J.planKasten.remove(); J.planKasten = null; }
     J.plan = null;
     J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#juhr').hidden = true;
@@ -551,9 +550,7 @@ export function erzeugeJagd(c) {
       b.title = 'Noch nicht übertragene Meldungen'; b.setAttribute('aria-label', b.title);
       spalte.append(b);
     }
-    // Radar und Messen teilen sich den Platz unten: immer nur eines
-    spalte.append(regenKnopf(c.karte(), reviermitte(), () => { messenAus(); c.neuZeichnen(); }),
-      messKnopf(c.karte(), () => { regenAus(); c.neuZeichnen(); }), rotKnopf());
+    spalte.append(messKnopf(c.karte(), () => { regenAus(); c.neuZeichnen(); }));
     return spalte;
   }
 
@@ -811,16 +808,6 @@ export function erzeugeJagd(c) {
       knopf('›', () => c.datumSetzen(tagPlus(S.datum, 1)), 'klein icon'));
   }
 
-  // In der Jagd stehen Standort und Kartenwahl links unter den Einrichtungen, sonst unten links
-  function kartenknoepfe(oben) {
-    const karte = c.karte()?.getContainer();
-    if (!karte) return;
-    const ziel = karte.querySelector(oben ? '.leaflet-top.leaflet-left' : '.leaflet-bottom.leaflet-left');
-    for (const e of [karte.querySelector('.ichknopf'), karte.querySelector('.kwahl')]) {
-      if (ziel && e && (e.parentNode !== ziel || (oben && J.ansitz && J.ansitz.getContainer().compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING))) ziel.append(e);
-    }
-  }
-
   // Kleine Schalter direkt auf der Karte: was wird gezeigt, und (Planer) bearbeiten oder anlegen
   function kartenSchalter() {
     if (!J.schalter) {
@@ -831,17 +818,20 @@ export function erzeugeJagd(c) {
         return d;
       };
       J.schalter.addTo(c.karte());
-      // Links: oben der Wind, darunter die Zeichen für Ansitz und Sonstiges
-      J.ansitz = L.control({ position: 'topleft' });
-      J.ansitz.onAdd = J.schalter.onAdd;
-      J.ansitz.addTo(c.karte());
-      // Steht der Wind schon da, kommen die Zeichen darunter
-      const wind = J.ansitz.getContainer().parentNode.querySelector('.windbox');
-      if (wind) wind.after(J.ansitz.getContainer()); else J.ansitz.getContainer().parentNode.prepend(J.ansitz.getContainer());
+      // Links: oben der Wind, darunter Regenradar und Rotfilter
+      J.links = L.control({ position: 'topleft' });
+      J.links.onAdd = J.schalter.onAdd;
+      J.links.addTo(c.karte());
+      const wind = J.links.getContainer().parentNode.querySelector('.windbox');
+      if (wind) wind.after(J.links.getContainer()); else J.links.getContainer().parentNode.prepend(J.links.getContainer());
+      // Unten rechts: was auf der Karte gezeigt wird
+      J.unten = L.control({ position: 'bottomright' });
+      J.unten.onAdd = J.schalter.onAdd;
+      J.unten.addTo(c.karte());
     }
-    kartenknoepfe(true);
     const d = J.schalter.getContainer(); d.replaceChildren();
-    const links = J.ansitz.getContainer(); links.replaceChildren();
+    const links = J.links.getContainer(); links.replaceChildren();
+    const unten = J.unten.getContainer(); unten.replaceChildren();
     const fb = (schluessel, text, klasse) => {
       const b = knopf('', () => {
         J.filter[schluessel] = !J.filter[schluessel];
@@ -856,8 +846,13 @@ export function erzeugeJagd(c) {
     };
     // Ist nicht heute gewählt, steht der Tag durchscheinend unter „Ansitz“
     const anderer = S.datum !== astro.datumText(new Date());
-    links.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'),
+    unten.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'), fb('sonst', 'Sonstiges', 'rund'),
       ...(anderer ? [el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, ''))] : [])));
+    // Radar und Messen: immer nur eines
+    const linksSpalte = el('div', { class: 'kspalte' },
+      regenKnopf(c.karte(), reviermitte(), () => { messenAus(); c.neuZeichnen(); }), rotKnopf());
+    L.DomEvent.disableClickPropagation(linksSpalte);
+    links.append(linksSpalte);
     d.append(legendeSpalte());
   }
 
