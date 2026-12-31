@@ -104,7 +104,7 @@ export function zeigeInfo(el, sichtbar, aktuell) {
     dlg.append(d);
   }
   const gruppen = FRAGEN.filter(([fuer]) => fuer(sichtbar));
-  if (gruppen.length) dlg.append(el('details', { class: 'fragen' }, el('summary', {}, 'Fragen und Antworten'),
+  if (gruppen.length) dlg.append(el('details', { class: 'fragen' }, el('summary', {}, 'FAQ'),
     ...gruppen.flatMap(([, titel, liste]) => [el('h4', {}, titel),
       ...liste.map(([frageText, antwort]) => el('details', {}, el('summary', {}, frageText), el('p', {}, antwort)))])));
   dlg.append(el('details', {}, el('summary', {}, 'Sonstiges'), el('dl', {},
