@@ -615,7 +615,7 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape') usrToggle(
 let standHinweis = false;
 window.addEventListener('hp-stand', ev => {
   standHinweis = true;
-  zeigeHinweis(`Kein Netz – Stand von ${new Date(ev.detail).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr. Absuchen und Kitzfunde werden gemerkt, anderes geht erst mit Netz.`);
+  zeigeHinweis(`Kein Netz – Stand von ${new Date(ev.detail).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr. Kitzsuche und Abschüsse werden gemerkt, anderes geht erst mit Netz.`);
 });
 window.addEventListener('hp-netz', () => { if (standHinweis) { standHinweis = false; zeigeHinweis(''); } });
 window.addEventListener('offline', () => zeigeHinweis('Kein Netz – du siehst den zuletzt geladenen Stand.'));

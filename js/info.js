@@ -43,10 +43,13 @@ const BEREICHE = [
     ['Antippen', 'Morgens oder abends belegen, Abschuss melden, Beobachtung notieren.'],
     ['Beobachtungen', 'Unter „Meine“: Überschrift antippen sortiert, nach links wischen löscht.'],
     ['Wind', 'Oben links. Antippen zeigt die nächsten Stunden. Vorhersage, vor Ort prüfen.'],
+    ['Regenradar', 'Der Knopf mit der Regenwolke rechts auf der Jagdkarte: 1 Stunde zurück bis 2 Stunden voraus, mit dem Regler oder ▶ (Deutscher Wetterdienst). Nur mit Netz. Ein zweiter Tipp blendet es aus.'],
     ['Jagduhr', 'Die runde Uhr oben in der Mitte, darunter Beginn und Ende des Büchsenlichts. Zeiger für jetzt, Mond mit Helligkeit in Prozent, außen wann er schwach, mittel oder am hellsten leuchtet (ohne Wolken). Antippen zeigt Büchsenlicht (Zielzeichen, Richtwert), Sonnen- und Mondzeiten; ein zweiter Tipp öffnet die große Uhr mit „Heute frei“.'],
     ['Knöpfe', 'Unten links die Kartenart, unten rechts anlegen und bearbeiten (Planer).'],
     ['Abschuss melden', 'Wildart antippen oder eintippen (die häufigsten stehen oben), dann die Klasse wie in der Streckenliste. Beim Rehbock ist das Alter Pflicht. Bei Hase, Fuchs, Ente und Co. genügt die Anzahl.'],
     ['Fallwild', 'Oben rechts auf der Jagdkarte, unter der Legende, der Knopf mit der Fährte und dem Kreuz: Ursache antippen, Fundort auf der Karte ist freiwillig. Fallwild zählt in der Strecke gesondert.'],
+    ['Strecke als Datei', 'Unter „Strecke“ (Admin Revierbogen, Revieradmin): „Excel“ lädt die Liste samt Summen, „PDF“ öffnet die Druckansicht („Als PDF speichern“). Es gilt der gewählte Zeitraum.'],
+    ['Abschussplan', 'Unter „Strecke“ (Admin Revierbogen, Revieradmin): Soll je Wildart oder Klasse für 1 bis 5 Jagdjahre eintragen, meist 3. Die App zeigt den Stand im laufenden Jagdjahr (Soll geteilt durch die Jahre) und gesamt. Ob Fallwild mitzählt, ist wählbar.'],
     ['Abschuss ändern', 'Unter „Meine“ mit ✎ eine Änderung beantragen oder die Meldung nach links wischen (Streichung beantragen); der Admin Revierbogen entscheidet.'],
     ['Fotospeicher', 'Je Revier sind 500 MB für Fotos dabei. Den Stand sieht der Revieradmin unter „Revier verwalten → Abrechnung“; wird es eng, kann er dort alte Abschussfotos je Jagdjahr herunterladen und löschen oder um 500 MB erweitern (5 € im Jahr).'],
     ['Jagdschein', 'Benutzer-Symbol → „Jagdschein“: Deckblatt, Blatt mit Foto und (falls vorhanden) Verlängerungsblatt fotografieren, „gültig bis“ angeben. Jeder mit Jagd-Rolle; vier Wochen vor Ablauf kommt eine Erinnerung. Ohne gültigen Jagdschein kein Begehungsschein. Der Admin Revierbogen erfährt in der App von neuen Jagdscheinen (bei unentgeltlichen Begehungsscheinen).'],
@@ -108,7 +111,7 @@ export function zeigeInfo(el, sichtbar, aktuell) {
     ...gruppen.flatMap(([, titel, liste]) => [el('h4', {}, titel),
       ...liste.map(([frageText, antwort]) => el('details', {}, el('summary', {}, frageText), el('p', {}, antwort)))])));
   dlg.append(el('details', {}, el('summary', {}, 'Sonstiges'), el('dl', {},
-    el('dt', {}, 'Ohne Netz'), el('dd', {}, 'Ohne Netz zeigt die App den zuletzt geladenen Stand. Übernehmen, Abgesucht, Kitzfund und Kitzbox werden gemerkt und später übertragen („wartet auf Übertragung“); alles andere braucht Netz.'),
+    el('dt', {}, 'Ohne Netz'), el('dd', {}, 'Ohne Netz zeigt die App den zuletzt geladenen Stand. Übernehmen, Abgesucht, Kitzfund, Kitzbox sowie neue Abschuss- und Fallwildmeldungen werden gemerkt und später übertragen („wartet auf Übertragung“); alles andere braucht Netz. Einen Hochsitz belegen geht nur mit Netz.'),
     el('dt', {}, 'Fragen und Wünsche'), el('dd', {}, 'Benutzer-Symbol → „Feedback geben“.'))));
   document.body.append(dlg);
   dlg.showModal();

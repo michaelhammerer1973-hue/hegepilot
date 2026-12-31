@@ -1162,3 +1162,25 @@ dialog.sitzblick{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none
 .msg.doppelt{display:flex;align-items:center;gap:8px}.msg.doppelt p{flex:1;min-width:0;margin:0}
 /* Fragen und Antworten im Info-Fenster */
 .infofenster .fragen h4{margin:12px 0 2px;font-size:13px;color:var(--muted)}.infofenster .fragen details summary{font-weight:600;padding:4px 0}.infofenster .fragen details p{margin:0 0 10px;font-size:15px}
+/* Regenradar (js/regen.js) */
+.kschalter .regenknopf[aria-pressed="true"]{background:#1c7ed6;color:#fff}
+.kschalter .regenknopf svg{display:block}
+.regenleiste{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:1000;width:min(340px,calc(100% - 100px));display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--card);color:var(--ink);border-radius:14px;padding:8px 10px;box-shadow:0 2px 8px rgba(0,0,0,.45);cursor:default}
+.regenzeile{display:flex;align-items:center;gap:8px;align-self:stretch}
+.regenzeile .btn{flex:none;min-width:44px;min-height:44px;justify-content:center}
+.regenzeile input{flex:1;min-width:0;height:44px;margin:0}
+.regenleiste small{font-size:11px;opacity:.75;text-align:center;line-height:1.3}
+/* Abschüsse, die noch auf Netz warten */
+.wartendebox{border:2px dashed #f08c00;border-radius:12px;padding:10px;margin-bottom:12px}
+.wartendebox h3{margin:0 0 6px;font-size:15px}
+.wartende{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.kschalter .btn.wartknopf.wartknopf{font-size:15px;font-weight:700;background:#f08c00;color:#14201a}
+.kschalter .btn.regenknopf[aria-pressed="false"]{opacity:1;text-decoration:none}
+/* Abschussplan */
+.aplan table small{display:block;font-size:11px;opacity:.7}
+.aplan td.erreicht{color:#2f9e44}
+.aplan .zeile{margin-top:8px}
+.aplanzeile{display:grid;grid-template-columns:minmax(0,1fr) 80px 44px;gap:6px;align-items:center;margin-bottom:14px}
+.aplanzeile select:first-child{grid-column:1/-1}
+.aplan td,.aplan th{padding-left:6px;padding-right:6px}
+.aplanzeile select,.aplanzeile input{min-width:0;width:100%;min-height:44px}

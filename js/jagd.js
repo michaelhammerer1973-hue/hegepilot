@@ -4,6 +4,8 @@ import { jagdjahrBeginn, schnellwahl } from './zeitraum.js';
 import { alterPflicht, gewichtPflicht, fotoPflicht as foto } from './pflicht.js';
 import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js';
 import { sitzblick } from './sitzblick.js';
+import { xlsx, herunterladen } from './export.js';
+import { regenAn, regenAus, regenKnopf } from './regen.js';
 import { vorgabeJahr } from './statistik.js';
 const AUGE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 import { rotfilter, rotAus, rotKnopf } from './rotfilter.js';
@@ -12,7 +14,9 @@ import * as astro from './astro.js';
 import * as windfahne from './windfahne.js';
 import * as jagduhr from './jagduhr.js';
 import * as api from './api.js';
-import { fotoSpeichern, fotoZeigen } from './fotos.js';
+import { fotoSpeichern, fotoZeigen, verkleinere } from './fotos.js';
+import { geraeteAblage, erzeugeAbschussWarte } from './abschusswarte.js';
+import { planInhalt, waehlePlan, planStand, zeilenName, zahlText, jahrText, zeitraumText as planZeitraum } from './abschussplan.js';
 import { hinLink, symbol, NADEL } from './teams.js';
 import { ausgang } from './push.js';
 import { frage, hinweis, kartenhinweis, bogenTitel, vorgabeBogen, merkeBogen } from './dialog.js';
@@ -87,7 +91,7 @@ export function erzeugeJagd(c) {
   const J = {
     einr: [], arten: STANDARD_ARTEN, haeufig: new Map(), quote: new Map(), bel: [], abs: [], antr: [], regeln: [], gewicht: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
-    filter: filterLaden(), zeitraum: new Map(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
+    filter: filterLaden(), zeitraum: new Map(), plaene: null, planform: new Map(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
   };
 
   const art = typ => {
@@ -148,6 +152,8 @@ export function erzeugeJagd(c) {
   async function laden() {
     const rev = c.S.revierId;
     if (!rev) return;
+    await ladeWartende();
+    if (wartend.some(w => !w.fehler)) nachsenden();
     try {
       const [einr, bel, abs, antr, arten, regeln, beob, gewicht] = await Promise.all([
         api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('einrichtungen', `revier_id=eq.${rev}&select=*&order=name`), e => e.id),
@@ -163,6 +169,7 @@ export function erzeugeJagd(c) {
         api.abfragen('beobachtungen', `revier_id=eq.${rev}&select=*&order=datum.desc,id.desc&limit=200`).catch(() => []),
         api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('gewicht_regeln', `revier_id=eq.${rev}&select=*`), r => `${r.bogen_id} ${r.wildart} ${r.klasse || ''}`).catch(() => []),
       ]);
+      J.plaene = darfStrecke() ? await api.jeBogen(c.bogenIds('jagd'), () => api.abfragen('abschussplaene', `revier_id=eq.${rev}&select=*`), p => p.id).catch(() => null) : null;
       einr.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
       for (const id of c.bogenIds('jagd'))
         api.mitBogen(id, () => api.aufrufen('wildarten_haeufig', { p_bogen: id })).then(l => J.haeufig.set(id, l), () => {});
@@ -177,6 +184,68 @@ export function erzeugeJagd(c) {
     try { await fn(); if (erfolg) J.meldung = erfolg; }
     catch (e) { J.meldung = e.code === '23505' ? 'Das ist schon belegt.' : e.message; }
     await laden(); c.neuZeichnen();
+  }
+
+  /* ---------- Meldungen ohne Netz ---------- */
+  const warte = erzeugeAbschussWarte({
+    ablage: geraeteAblage(), benutzer: () => api.meineId(), fotoHochladen: (pfad, blob) => api.fotoHochladen(pfad, blob),
+    einfuegen: (bogen, zeile) => api.mitBogen(bogen, () => api.einfuegen('abschuesse', zeile)),
+  });
+  let wartend = [];
+  async function ladeWartende() {
+    try { wartend = api.meineId() ? await warte.meine() : []; } catch { wartend = []; }
+  }
+  // Im Hintergrund nachsenden, sobald wieder Netz da ist
+  async function nachsenden(nochmal = false) {
+    if (!api.meineId()) return;
+    let angekommen = 0;
+    try { angekommen = await warte.uebertragen(nochmal); } catch { return; }
+    const vorher = wartend.length; await ladeWartende();
+    if (angekommen) { ausgang(500); if (J.aktiv) await laden(); }
+    if (J.aktiv && (angekommen || vorher !== wartend.length || nochmal) && !J.formular && !J.namensbox) c.neuZeichnen();
+  }
+  window.addEventListener('online', () => nachsenden());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) nachsenden(); });
+  setInterval(() => { if (wartend.some(w => !w.fehler)) nachsenden(); }, 20000);
+
+  // Eine neue Meldung: erst merken, dann senden; höchstens 8 Sekunden warten
+  async function meldeNeu(bogen, wert, foto) {
+    const id = crypto.randomUUID(), was = wert.fallwild ? 'Fallwild' : 'Abschuss';
+    const bild = foto ? await verkleinere(foto) : null;
+    try { await warte.dazu({ id, bogen, wert, foto: bild }); }
+    catch {
+      // Gerät erlaubt kein Merken: wie bisher direkt senden
+      if (foto) wert.foto_pfad = await fotoSpeichern(foto);
+      await api.mitBogen(bogen, () => api.einfuegen('abschuesse', { bogen_id: bogen, meldung_id: id, ...wert }));
+      ausgang(500); return `${was} gespeichert. Zu sehen unter „Meine“.`;
+    }
+    await Promise.race([warte.uebertragen(), new Promise(ok => setTimeout(ok, 8000))]);
+    await ladeWartende();
+    const rest = wartend.find(w => w.id === id);
+    if (!rest) { ausgang(500); return `${was} gespeichert. Zu sehen unter „Meine“.`; }
+    // Sofort abgelehnt: nicht liegen lassen, das Formular bleibt mit dem Grund offen
+    if (rest.fehler) { await verwerfe(rest); throw new Error(rest.fehler); }
+    return `Kein Netz: ${was} ist auf dem Handy gemerkt und wird nachgesendet.`;
+  }
+
+  // Verworfenes nimmt ein schon hochgeladenes Foto mit
+  async function verwerfe(w) {
+    if (w.wert.foto_pfad) api.fotoLoeschen(w.wert.foto_pfad);
+    await warte.verwerfen(w.id); await ladeWartende();
+  }
+
+  function wartendeBox() {
+    return el('div', { class: 'wartendebox' }, el('h3', {}, '⏳ Noch nicht übertragen'),
+      ...wartend.map(w => {
+        const weg = knopf('Löschen', async () => {
+          if (!await frage('Diese nicht übertragene Meldung löschen? Sie ist dann verloren.', 'Löschen')) return;
+          await verwerfe(w); c.neuZeichnen();
+        }, 'klein loeschen');
+        weg.setAttribute('aria-label', 'Nicht übertragene Meldung löschen');
+        return el('div', { class: 'wartende' }, el('div', {}, `${datumKurz(w.wert.datum)} · ${abschussText(w.wert)}`,
+          el('div', { class: w.fehler ? 'meldung' : 'leer' }, w.fehler ? `Abgelehnt: ${w.fehler}` : 'wartet auf Netz')), weg);
+      }),
+      knopf('Jetzt senden', () => nachsenden(true), 'klein'));
   }
 
   /* ---------- Karte ---------- */
@@ -301,7 +370,8 @@ export function erzeugeJagd(c) {
       c.karte().getContainer().append(kasten);
     }
     kasten.replaceChildren();
-    kasten.hidden = !!(J.pflege || J.neu);
+    if (J.pflege || J.neu) regenAus();
+    kasten.hidden = !!(J.pflege || J.neu || regenAn());
     if (kasten.hidden) return;
     let an = null;
     if (J.plan) {
@@ -465,6 +535,7 @@ export function erzeugeJagd(c) {
     J.namensbox?.speichern();
     clearInterval(J.ringuhr);
     rotAus();
+    regenAus();
     J.aktiv = false; J.pflege = false; J.neu = false; J.loeschFrage = null; J.umzug = null; kartenhinweis(null);
     document.querySelector('#umzugleiste')?.remove();
     document.body.classList.remove('zieht', 'gesetzt');
@@ -489,7 +560,12 @@ export function erzeugeJagd(c) {
       fall.innerHTML = FAEHRTE; fall.title = 'Fallwild melden'; fall.setAttribute('aria-label', 'Fallwild melden');
       spalte.append(fall);
     }
-    spalte.append(rotKnopf());
+    if (wartend.length) {
+      const b = knopf(`⏳${wartend.length}`, () => { waehle('meine'); c.neuZeichnen(); }, 'klein icon symbol wartknopf');
+      b.title = 'Noch nicht übertragene Meldungen'; b.setAttribute('aria-label', b.title);
+      spalte.append(b);
+    }
+    spalte.append(regenKnopf(c.karte(), reviermitte(), () => c.neuZeichnen()), rotKnopf());
     return spalte;
   }
 
@@ -704,13 +780,16 @@ export function erzeugeJagd(c) {
     const fertig = () => { J.formular = null; };
     const foto = wert.fallwild ? null : f.datei;
     if (f.art === 'neu') {
-      aktion(async () => {
-        if (foto) wert.foto_pfad = await fotoSpeichern(foto);
-        try { await api.mitBogen(bogen, () => api.einfuegen('abschuesse', { bogen_id: bogen, ...wert })); } catch (e) { if (wert.foto_pfad) api.fotoLoeschen(wert.foto_pfad); throw e; }
-        ausgang(500);   // Admin Revierbogen benachrichtigen
-        merkeBogen(c.S.revierId, bogen);
-        fertig();
-      }, `${wert.fallwild ? 'Fallwild' : 'Abschuss'} gespeichert. Zu sehen unter „Meine“.`);
+      // Zweimal tippen darf nicht zweimal melden
+      if (f.laeuft) return;
+      f.laeuft = true;
+      (async () => {
+        let text;
+        try { text = await meldeNeu(bogen, wert, foto); merkeBogen(c.S.revierId, bogen); fertig(); }
+        catch (e) { text = e.message; f.laeuft = false; }
+        J.meldung = text;
+        await laden(); c.neuZeichnen();
+      })();
     } else if (f.art === 'aendern') {
       aktion(async () => {
         if (foto) wert.foto_pfad = await fotoSpeichern(foto);
@@ -1025,6 +1104,40 @@ export function erzeugeJagd(c) {
       `${datumKurz(a.datum)} ${ansitzText(a)} – ${abschussText(a)}, ${alterText(a)}, ${kgText(a)} – ${einrName(a)} – ${wer(a)}${a.vermerk ? ` – ${a.vermerk}` : ''}`)].join('\n');
   }
 
+  // Dieselben Stücke wie in der Liste, älteste zuerst: als Excel-Datei und als Druckansicht (dort „Als PDF speichern“)
+  const imExport = bogenId => J.abs.filter(a => a.bogen_id === bogenId && imZeitraum(a, bogenId)).sort((x, y) => (x.datum < y.datum ? -1 : x.datum > y.datum ? 1 : x.id - y.id));
+  const summenZeilen = l => [...new Set(l.map(a => a.wildart))].sort((x, y) => ALLE.indexOf(x) - ALLE.indexOf(y)).map(w => {
+    const erlegt = l.filter(a => a.wildart === w && !a.fallwild), fall = l.filter(a => a.wildart === w && a.fallwild);
+    return [w, stueck(erlegt), stueck(erlegt.filter(a => a.geschlecht === 'männlich')), stueck(erlegt.filter(a => a.geschlecht === 'weiblich')), stueck(fall)];
+  });
+  const SUMMEN_KOPF = ['Wildart', 'Erlegt', 'davon männlich', 'davon weiblich', 'Fallwild'];
+
+  function streckeExcel(bogenId) {
+    const l = imExport(bogenId), z = zeitraum(bogenId), soll = planFuerExport(bogenId);
+    herunterladen(xlsx([
+      ...(soll ? [{ name: 'Abschussplan', breiten: [26, 10, 10, 10, 12, 12], kopf: PLAN_KOPF, zeilen: soll.zeilen }] : []),
+      { name: 'Strecke', breiten: [12, 10, 16, 18, 11, 8, 8, 10, 12, 20, 22, 30],
+        kopf: ['Datum', 'Ansitz', 'Wildart', 'Klasse', 'Geschlecht', 'Anzahl', 'Alter', 'Gewicht kg', 'Fallwild', 'Einrichtung', 'Erleger/Melder', 'Bemerkung'],
+        zeilen: l.map(a => [{ datum: a.datum }, ansitzText(a), a.wildart, a.klasse, a.geschlecht, a.anzahl || 1, a.alter_jahre, a.gewicht_kg == null ? null : Number(a.gewicht_kg),
+          a.fallwild ? ursache(a) : null, einrName(a), a.erleger_name, a.vermerk]) },
+      { name: 'Summen', breiten: [20, 10, 16, 16, 10], kopf: SUMMEN_KOPF, zeilen: summenZeilen(l) },
+    ]), `Streckenliste_${c.bogenName(bogenId).replace(/[^\p{L}\p{N}]+/gu, '-')}_${z.von}_bis_${z.bis}.xlsx`);
+  }
+
+  function streckeDrucken(bogenId) {
+    const tab = (kopf, zeilen) => el('table', {}, el('thead', {}, el('tr', {}, ...kopf.map(k => el('th', {}, k)))), el('tbody', {}, ...zeilen.map(z => zeile(...z))));
+    const l = imExport(bogenId), soll = planFuerExport(bogenId);
+    const d = el('div', { id: 'druck', class: 'quer strecke' }, el('section', {},
+      el('h2', {}, `Streckenliste ${bogenTitel(S.boegen, c.bogenName(bogenId))}`), el('p', {}, `Zeitraum ${zeitraumText(bogenId)}, Stand ${punktDatum(c.heute())}`),
+      tab(['Datum', 'Wildart', 'Klasse', 'Anzahl', 'Alter', 'kg', 'Fallwild', 'Einrichtung', 'Erleger/Melder', 'Bemerkung'],
+        l.map(a => [punktDatum(a.datum), a.wildart, klasseText(a), a.anzahl || 1, a.alter_jahre ?? '', a.gewicht_kg == null ? '' : zahl(a.gewicht_kg, 1),
+          a.fallwild ? ursache(a) : '', einrName(a), wer(a), a.vermerk || ''])),
+      el('h3', {}, 'Summen'), tab(SUMMEN_KOPF, summenZeilen(l)),
+      ...(soll ? [el('h3', {}, `Abschussplan: ${soll.text}`), tab(PLAN_KOPF, soll.zeilen.map(r => r.map(v => (typeof v === 'number' ? zahlText(v) : v))))] : [])));
+    document.querySelector('#druck')?.remove();
+    document.body.append(d);
+    window.print();
+  }
 
   // Zeile nach links wischen: löschen bzw. Streichung beantragen (verschoben werden die Zellen, nicht die Zeile)
   function wischen(tr, tun) {
@@ -1170,6 +1283,7 @@ export function erzeugeJagd(c) {
 
     const meine = J.abs.filter(a => a.erleger_id === api.meineId());
     const mine = document.querySelector('#jmine'); mine.replaceChildren();
+    if (wartend.length) { mine.append(wartendeBox()); const klapp = mine.closest('details'); if (klapp) klapp.open = true; }
     mine.append(meine.length ? kleineTabelle(meine) : el('p', { class: 'leer' }, 'Du hast noch keine Abschüsse gemeldet.'));
 
     const beob = document.querySelector('#jbeob'); beob.replaceChildren();
@@ -1271,10 +1385,49 @@ export function erzeugeJagd(c) {
         try { await navigator.clipboard.writeText(streckeText(id)); kop.textContent = 'Kopiert'; } catch { kop.textContent = 'Kopieren nicht möglich'; }
         setTimeout(() => { kop.textContent = `Streckenliste ${c.bogenName(id)} kopieren`; }, 1800);
       });
+      if (J.plaene) plan.append(abschussPlanAbschnitt(id, bogenIds.length));
       plan.append(abschnitt('Strecke ' + c.bogenName(id), summen, streckenFilter(id, fuellen), eintraege,
-        el('div', { class: 'zeile', style: 'margin-top:10px' }, kop)));
+        el('div', { class: 'zeile', style: 'margin-top:10px' }, knopf('Excel', () => streckeExcel(id)), knopf('PDF', () => streckeDrucken(id))),
+        el('div', { class: 'zeile', style: 'margin-top:8px' }, kop)));
       plan.append(abschnitt(bogenIds.length > 1 ? `Trophäenschau ${c.bogenName(id)}` : 'Trophäenschau: Rehböcke', trophaeen));
     }
+  }
+
+  /* ---------- Abschussplan ---------- */
+  const plaeneVon = bogenId => (J.plaene || []).filter(p => p.bogen_id === bogenId);
+  function abschussPlanAbschnitt(bogenId, mehrere) {
+    let zustand = J.planform.get(bogenId);
+    if (!zustand) J.planform.set(bogenId, zustand = { form: null });
+    const titel = mehrere > 1 ? `Abschussplan ${c.bogenName(bogenId)}` : 'Abschussplan';
+    const inhalt = el('div', {});
+    const zeichne = () => inhalt.replaceChildren(planInhalt({
+      el, knopf, zustand, plaene: plaeneVon(bogenId), abschuesse: J.abs.filter(a => a.bogen_id === bogenId), heute: c.heute(), neuZeichnen: zeichne,
+      speichern: f => {
+        const wert = { beginn: f.beginn, jahre: f.jahre, fallwild_zaehlt: f.fallwild_zaehlt, soll: f.soll };
+        aktion(async () => {
+          try {
+            const r = await api.mitBogen(bogenId, () => (f.id ? api.aendern('abschussplaene', `id=eq.${f.id}`, wert)
+              : api.einfuegen('abschussplaene', { revier_id: c.S.revierId, bogen_id: bogenId, ...wert })));
+            if (!r.length) throw new Error('Änderung nicht erlaubt.');
+          } catch (e) { throw e.code === '23505' ? new Error(`Für ${jahrText(f.beginn)} gibt es schon einen Plan.`) : e; }
+          zustand.form = null;
+        }, 'Abschussplan gespeichert.');
+      },
+      loeschen: async f => {
+        if (!await frage('Diesen Abschussplan wirklich löschen? Die Abschüsse bleiben.', 'Löschen')) return;
+        aktion(async () => { await api.mitBogen(bogenId, () => api.loeschen('abschussplaene', `id=eq.${f.id}`)); zustand.form = null; }, 'Abschussplan gelöscht.');
+      },
+    }));
+    zeichne();
+    return abschnitt(titel, inhalt);
+  }
+  // Für Excel und PDF: der laufende Plan des Bogens
+  const PLAN_KOPF = ['Wild', 'Jagdjahr', 'Ist Jahr', 'Soll Jahr', 'Ist gesamt', 'Soll gesamt'];
+  function planFuerExport(bogenId) {
+    const p = waehlePlan(plaeneVon(bogenId), c.heute());
+    if (!p) return null;
+    const s = planStand(p, J.abs.filter(a => a.bogen_id === bogenId), c.heute());
+    return { text: planZeitraum(p), zeilen: s.zeilen.map(z => [zeilenName(z), jahrText(s.jahr), z.imJahr, Math.round(z.jahresSoll * 10) / 10, z.gesamt, z.anzahl]) };
   }
 
   // Aus dem Einrichtungsassistenten: gleich im Anlegen-Modus starten
