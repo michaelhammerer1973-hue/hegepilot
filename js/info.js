@@ -31,7 +31,7 @@ const BEREICHE = [
     ['Drohne', 'Symbol mit dem Pfeil oben rechts auf der Karte: Flächen als KML-Dateien (Admin Revierbogen).'],
   ]],
   ['jagd', 'Jagd', [
-    ['Arbeitseinsätze', 'Im Menü ☰: ausschreiben (Planer), per WhatsApp einladen, mit „Bin am Start“ zusagen. In der Statistik stehen für Admins die Teilnahme je Person und die Ansitze je Einrichtung. In der To-do-Liste sammelt jeder, was zu tun ist; antippen ändert oder ergänzt den Text (Verfasser und Planer); der Planer nimmt Aufgaben in einen Einsatz. Die Statistik zählt alles im Jagdjahr (1.4. bis 31.3.). Admins sehen beim Antippen eines Sitzes die Erfolgsquote in Grün (ab 5 Ansitzen). Nach links wischen löscht (Planer).'],
+    ['Arbeitseinsätze', 'Menü → „Reviermanagement“: ausschreiben (Planer), per WhatsApp einladen, mit „Bin am Start“ zusagen. In der Statistik stehen für Admins die Teilnahme je Person und die Ansitze je Einrichtung. In der To-do-Liste sammelt jeder, was zu tun ist; antippen ändert oder ergänzt den Text (Verfasser und Planer); der Planer nimmt Aufgaben in einen Einsatz. Die Statistik zählt alles im Jagdjahr (1.4. bis 31.3.). Admins sehen beim Antippen eines Sitzes die Erfolgsquote in Grün (ab 5 Ansitzen). Nach links wischen löscht (Planer).'],
     ['Benachrichtigungen', 'Mit der Glocke im Benutzermenü je Gerät ein- und ausschalten (iPhone: nur in der installierten App). Planer senden mit 🔔. Ein grünes Häkchen zeigt, dass schon eingeladen wurde.'],
     ['Karte', 'Grüne Nadel mit Hochsitz = Ansitz (rot belegt, orange von dir, grau gesperrt), brauner Kreis = Sonstiges.'],
     ['Rotfilter', 'Färbt die Jagd von Sonnenuntergang bis Sonnenaufgang rot. Mit dem Mond-Knopf rechts auf der Karte jederzeit aus- und einschalten.'],
@@ -52,8 +52,8 @@ const BEREICHE = [
     ['Jagdschein', 'Benutzer-Symbol → „Jagdschein“: Deckblatt, Blatt mit Foto und (falls vorhanden) Verlängerungsblatt fotografieren, „gültig bis“ angeben. Jeder mit Jagd-Rolle; vier Wochen vor Ablauf kommt eine Erinnerung. Ohne gültigen Jagdschein kein Begehungsschein. Der Admin Revierbogen erfährt in der App von neuen Jagdscheinen (bei unentgeltlichen Begehungsscheinen).'],
     ['Begehungsschein', 'Im Original mitführen. Der Admin Revierbogen trägt unter „Revier verwalten → Mitglieder“ ein, bis wann er gilt. Vier Wochen vor Ablauf kommt eine Erinnerung.'],
   ]],
-  ['meldungen', 'Meldungen', [
-    ['Schreiben', 'Menü → „Meldungen“: an den eigenen Revierbogen; der Schalter „Ganzes Revier“ schickt sie an alle. Auf Wunsch mit Ort auf der Karte.'],
+  ['meldungen', 'Chat', [
+    ['Schreiben', 'Menü → „Chat“: an den eigenen Revierbogen; der Schalter „Ganzes Revier“ schickt sie an alle. Auf Wunsch mit Ort auf der Karte.'],
     ['Sichtbar', '30 Tage lang. Löschen kann sie der Verfasser oder der Admin Revierbogen.'],
   ]],
   ['jagdzeiten', 'Jagdzeiten', [

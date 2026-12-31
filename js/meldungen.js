@@ -1,4 +1,4 @@
-// „Meldungen“: kurze Nachrichten an einen Revierbogen oder das ganze Revier, auf Wunsch mit Punkt auf der Karte.
+// „Chat“ (früher „Meldungen“): kurze Nachrichten an einen Revierbogen oder das ganze Revier, auf Wunsch mit Punkt auf der Karte.
 // Wer lesen, schreiben und löschen darf, entscheidet die Datenbank (supabase/69_meldungen.sql).
 import * as api from './api.js';
 import { frage, hinweis, vorgabeBogen, merkeBogen } from './dialog.js';
@@ -35,7 +35,7 @@ export function erzeugeMeldungen(c) {
   function zeichneListe() {
     const box = M.dlg && M.dlg.querySelector('.meldliste');
     if (!box) return;
-    box.replaceChildren(...(M.liste.length ? M.liste.map(eintrag) : [el('p', { class: 'leer' }, 'Noch keine Meldungen.')]));
+    box.replaceChildren(...(M.liste.length ? M.liste.map(eintrag) : [el('p', { class: 'leer' }, 'Noch keine Nachrichten.')]));
   }
   function eintrag(m) {
     const fuss = el('div', { class: 'meldfuss' });
@@ -46,9 +46,9 @@ export function erzeugeMeldungen(c) {
       fuss.append(zeige);
     }
     if (darfLoeschen(m)) {
-      const weg = el('button', { type: 'button', class: 'btn klein loeschen', 'aria-label': 'Meldung löschen', title: 'Meldung löschen' }, '✕');
+      const weg = el('button', { type: 'button', class: 'btn klein loeschen', 'aria-label': 'Nachricht löschen', title: 'Nachricht löschen' }, '✕');
       weg.addEventListener('click', async () => {
-        if (!await frage('Diese Meldung für alle löschen?', 'Löschen')) return;
+        if (!await frage('Diese Nachricht für alle löschen?', 'Löschen')) return;
         try { await api.aufrufen('meldung_loeschen', { p_id: m.id }); } catch (e) { return hinweis(e.message); }
         M.liste = M.liste.filter(x => x.id !== m.id); zeichneListe();
       });
@@ -81,7 +81,7 @@ export function erzeugeMeldungen(c) {
     const zeile = el('div', { class: 'meldziel' }, ...(nurRevier ? [] : [el('label', { class: 'schieber' }, schalter)]), ...(wahl ? [wahl] : []), senden);
     beschriften();
     M.zurueck = () => { M.weit = false; schalter.checked = false; beschriften(); };
-    const text = el('textarea', { rows: 3, maxlength: 1000, placeholder: 'z. B. Zaun an der Wiese beim Hochsitz', 'aria-label': 'Meldung' });
+    const text = el('textarea', { rows: 3, maxlength: 1000, placeholder: 'z. B. Zaun an der Wiese beim Hochsitz', 'aria-label': 'Nachricht' });
     text.value = M.text;
     text.addEventListener('input', () => { M.text = text.value; });
     const ort = el('button', { type: 'button', class: 'btn' }, M.ort ? '📍 Ort gesetzt ✕' : '📍 Ort');
@@ -106,12 +106,12 @@ export function erzeugeMeldungen(c) {
   function oeffnen() {
     if (wahlEnde) wahlEnde();
     if (M.dlg || !S.revierId) return;
-    const dlg = el('dialog', { class: 'feedback meldfenster', 'aria-label': 'Meldungen' });
+    const dlg = el('dialog', { class: 'feedback meldfenster', 'aria-label': 'Chat' });
     const zu = el('button', { type: 'button', class: 'btn zux', 'aria-label': 'Schließen' }, '✕');
     zu.addEventListener('click', () => { verwerfen(); dlg.close(); });
     dlg.addEventListener('cancel', verwerfen);
     dlg.addEventListener('close', () => { if (M.dlg === dlg) M.dlg = null; dlg.remove(); });
-    dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Meldungen'), zu), formular(), el('h4', {}, 'Bisherige Meldungen'), el('div', { class: 'meldliste' }));
+    dlg.append(el('div', { class: 'windkopf' }, el('h3', {}, 'Chat'), zu), formular(), el('h4', {}, 'Bisherige Nachrichten'), el('div', { class: 'meldliste' }));
     document.body.append(dlg);
     M.dlg = dlg;
     zeichneListe();
@@ -157,8 +157,8 @@ export function erzeugeMeldungen(c) {
     if (!karte) return;
     M.dlg.close(); c.fensterZu();
     if (M.nadel) M.nadel.remove();
-    const nadel = M.nadel = L.marker([m.lat, m.lng], { zIndexOffset: 900, title: 'Meldung' }).addTo(karte)
-      .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, m.name || 'Meldung'), el('span', {}, wann(m.erstellt_am)), el('div', {}, m.text),
+    const nadel = M.nadel = L.marker([m.lat, m.lng], { zIndexOffset: 900, title: 'Nachricht' }).addTo(karte)
+      .bindPopup(() => el('div', { class: 'ortpopup' }, el('b', {}, m.name || 'Nachricht'), el('span', {}, wann(m.erstellt_am)), el('div', {}, m.text),
         el('a', { class: 'btn nav', href: hinLink(m), target: '_blank', rel: 'noopener' }, 'Navigieren')), { minWidth: 200 });
     nadel.on('popupclose', () => nadel.remove());
     karte.setView([m.lat, m.lng], Math.max(karte.getZoom(), 16));

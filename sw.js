@@ -1,7 +1,7 @@
 // HegePilot – Start ohne Netz: die App-Dateien und bereits gesehene Karten-Ausschnitte werden auf dem Gerät gemerkt.
 // Daten aus Supabase merkt sich die Datenschicht (js/api.js), nicht diese Datei.
 // Bei jeder Veröffentlichung VERSION zusammen mit den ?v= in den HTML-Dateien hochzählen.
-const VERSION = '218';
+const VERSION = '219';
 const APP = 'hegepilot-app-' + VERSION;
 const LUFTBILD = 'hegepilot-luftbild';
 const KACHELN_HOECHSTENS = 800;
@@ -77,7 +77,7 @@ self.addEventListener('fetch', ev => {
 self.addEventListener('push', ev => {
   let n = {};
   try { n = ev.data.json(); } catch { /* ohne Inhalt */ }
-  const nachricht = { titel: n.titel || 'HegePilot', text: n.text || '', url: n.url || './' };
+  const nachricht = { titel: (n.titel || 'HegePilot').replace(/^Meldung · /, 'Chat · '), text: n.text || '', url: n.url || './' };
   ev.waitUntil(self.registration.showNotification(nachricht.titel, { body: nachricht.text, icon: 'icons/icon-192.png', data: nachricht }));
 });
 

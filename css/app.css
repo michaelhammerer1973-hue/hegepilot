@@ -605,11 +605,11 @@ details.mehr>*+*{margin-top:8px}
 /* Menü: „Jagd“ klappt auf, darunter eingerückt die Aufgaben der Jagd */
 .navbox{max-height:calc(100dvh - 90px);overflow:auto}
 .navbox [hidden]{display:none}
-.navgruppe{font:600 16px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:0;background:transparent;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.navgruppe{font:600 16px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:0;background:transparent;color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;white-space:nowrap}
 .navgruppe[aria-expanded=true] .pfeil{transform:rotate(90deg)}
 .navunter{display:grid;gap:4px;padding-left:14px}
 .navunter .tab{font-weight:500}
-.navtrenn{border-top:1px solid var(--line);border-radius:0 0 8px 8px}
+.navbox>.navgruppe,.navbox>.navinfo{border-top:1px solid var(--line);border-radius:0}
 .kwahl-liste button[hidden]{display:none}
 dialog.frage p{white-space:pre-line}
 /* Meine Abschüsse: kleine Tabelle, Abschnitte einklappbar */

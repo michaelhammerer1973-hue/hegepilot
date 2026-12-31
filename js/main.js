@@ -256,7 +256,9 @@ function zeichneKopf() {
   $('#arbeitknopf').hidden = !S.reviere.length;
   $('#arbeitknopf').classList.toggle('gesperrt', !v.jagd);
   $('#jagdgruppe').hidden = !S.reviere.length;
-  $('#jagdgruppe').classList.toggle('matt', !(v.jagd || v.kasse || v.uvv));
+  $('#jagdgruppe').classList.toggle('matt', !v.jagd);
+  $('#reviergruppe').hidden = !S.reviere.length;
+  $('#reviergruppe').classList.toggle('matt', !(v.jagd || v.kasse || v.uvv));
   zeigeMenue(jagd.menueStand());
   // In der Jagd-Ansicht steht das Datum erst bei der Ansitzeinrichtung und über der Belegungstabelle
   $('#datumwahl').hidden = S.ansicht !== 'kitz';
@@ -274,12 +276,13 @@ function zeigeMenue({ reiter, strecke, offen }) {
     if (an) $('#navtitel').textContent = k === 'strecke' ? 'Strecke' : t.textContent;
   }
   if (S.ansicht === 'jagd' && reiter === 'karte' && !S.fenster) $('#navtitel').textContent = 'Jagd';
-  $('#jagdgruppe').toggleAttribute('data-aktiv', S.ansicht === 'jagd' || !!S.fenster);
+  $('#jagdgruppe').toggleAttribute('data-aktiv', !S.fenster && (S.ansicht === 'jagd' || S.ansicht === 'jagdzeiten'));
+  $('#reviergruppe').toggleAttribute('data-aktiv', !!S.fenster);
   const einsaetze = verfuegbareAnsichten().jagd ? arbeit.neu() : 0;
   zaehler($('#arbeitknopf'), einsaetze);
   const post = meldungen.neu();
   zaehler($('#meldknopf'), post);
-  zaehler($('#jagdgruppe'), offen + einsaetze); zaehler($('#navknopf'), offen + einsaetze + post);
+  zaehler($('#jagdgruppe'), offen); zaehler($('#reviergruppe'), einsaetze); zaehler($('#navknopf'), offen + einsaetze + post);
   $('#meldknopf').hidden = !(S.rollen.some(r => r.revier_id === S.revierId) || adminZeile());
 }
 // Arbeitseinsätze auch außerhalb der Jagd holen, damit der rote Zähler stimmt
@@ -295,9 +298,9 @@ function zaehler(knopf, n) {
   if (!z) { z = el('span', { class: 'zahl' }); knopf.append(z); }
   z.textContent = String(n);
 }
-function jagdOffen(auf) {
-  $('#jagdmenue').hidden = !auf;
-  $('#jagdgruppe').setAttribute('aria-expanded', String(auf));
+function gruppeOffen(name, auf) {
+  $(`#${name}menue`).hidden = !auf;
+  $(`#${name}gruppe`).setAttribute('aria-expanded', String(auf));
 }
 
 // Mitte des Reviers (für die Nachtzeit in den Jagdzeiten)
@@ -537,8 +540,9 @@ $('#jagdgruppe').addEventListener('click', async () => {
     navToggle(false); zeigeHinweis(''); S.fenster = null; jagd.waehle('karte');
     return wechsleAnsicht('jagd');
   }
-  jagdOffen($('#jagdmenue').hidden);
+  gruppeOffen('jagd', $('#jagdmenue').hidden);
 });
+$('#reviergruppe').addEventListener('click', () => gruppeOffen('revier', $('#reviermenue').hidden));
 $('#aufgabezu').addEventListener('click', () => $('#aufgabe').close());
 $('#aufgabe').addEventListener('close', () => {
   if ($('#aufgabe').open || (!S.fenster && (S.ansicht !== 'jagd' || jagd.menueStand().reiter === 'karte'))) return;
@@ -596,7 +600,7 @@ $('.navmenu').addEventListener('click', ev => {
 }, true);
 
 // Burger-Menü (Ansichten)
-const navToggle = auf => { if (auf) jagdOffen(S.ansicht === 'jagd'); $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
+const navToggle = auf => { if (auf) { gruppeOffen('jagd', !S.fenster && (S.ansicht === 'jagd' || S.ansicht === 'jagdzeiten')); gruppeOffen('revier', !!S.fenster); } $('#navbox').hidden = !auf; $('#navknopf').setAttribute('aria-expanded', String(auf)); };
 $('#navknopf').addEventListener('click', () => navToggle($('#navbox').hidden));
 document.addEventListener('click', ev => { if (!ev.target.closest('.navmenu')) navToggle(false); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') navToggle(false); });
