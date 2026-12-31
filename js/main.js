@@ -230,7 +230,8 @@ function zeichneKopf() {
     for (const x of S.reviere) sel.append(el('option', { value: x.id }, x.name));
     sel.value = S.revierId;
   }
-  $('#verwaltenknopf').hidden = !(adminModus() || adminBogenIds().length);
+  // Jagd-Planer finden hier das Anlegen von Einrichtungen
+  $('#verwaltenknopf').hidden = !(adminModus() || adminBogenIds().length || (!S.jagdGesperrt && jagd.darfAnlegen()));
   scheine.knoepfe($('#begehungsknopf'), $('#jagdscheinknopf'));
   $('#betreiberlink').hidden = !S.benutzer.ist_betreiber;
   $('#adminwrap').hidden = !adminZeile();
@@ -632,6 +633,12 @@ const flaechen = erzeugeFlaechen({ S, el, zeichner, adminModus, adminBogenIds, f
 const scheine = erzeugeScheine({ S, el, adminModus, bogenAdminVon, bogenName, jetzigerBogen, heute });
 const verwaltung = erzeugeVerwaltung({
   S, el, adminModus, bogenName, jetzigerBogen, revierName: () => (revier() || {}).name || '', zeichner, flaechen, scheine, waehleBogen,
+  einrichtungen: {
+    darf: () => !S.jagdGesperrt && jagd.darfAnlegen(),
+    neu: async () => { if (S.ansicht !== 'jagd' || S.fenster) await wechsleAnsicht('jagd'); jagd.anlegen(); zeichneAlles(); },
+    geloeschte: () => jagd.geloeschte(),
+    zeigeWeg: async id => { if (S.ansicht !== 'jagd' || S.fenster) await wechsleAnsicht('jagd'); jagd.zeigeWeg(id); },
+  },
   karteZeigen: () => { if (S.ansicht !== 'kitz') wechsleAnsicht('kitz'); },
   neuLaden: async (karteNeu) => { await ladeMeins(); await ladeRevier(); if (S.ansicht === 'jagd') await Promise.all([jagd.laden(), ladeZeichen()]); else await ladeEinsaetze(); if (karteNeu) passeKarteAn = true; zeichneAlles(); },
 });

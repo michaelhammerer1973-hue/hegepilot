@@ -6,6 +6,7 @@ import { nadel, ringeSichtbar, entfernungsringe, zugfahne } from './hochsitz.js'
 import { sitzblick } from './sitzblick.js';
 import { xlsx, herunterladen } from './export.js';
 import { regenAn, regenAus, regenKnopf } from './regen.js';
+import { messenAn, messenAus, messKnopf } from './messen.js';
 import { vorgabeJahr } from './statistik.js';
 const AUGE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 import { rotfilter, rotAus, rotKnopf } from './rotfilter.js';
@@ -34,6 +35,11 @@ const STANDARD_ARTEN = [
   { name: 'Leiter', kurz: 'L', kategorie: 'ansitz' }, { name: 'Mobile Einrichtung', kurz: 'M', kategorie: 'ansitz' },
   { name: 'Fütterung', kurz: 'FÜ', kategorie: 'sonstiges' }, { name: 'Kirrung', kurz: 'KI', kategorie: 'sonstiges' },
   { name: 'Leckstein', kurz: 'LS', kategorie: 'sonstiges' },
+  { name: 'Drückjagdbock', kurz: 'DB', kategorie: 'ansitz' }, { name: 'Ansitzschirm', kurz: 'AS', kategorie: 'ansitz' },
+  { name: 'Erdsitz', kurz: 'ES', kategorie: 'ansitz' }, { name: 'Futterautomat', kurz: 'FA', kategorie: 'sonstiges' },
+  { name: 'Heuraufe', kurz: 'HR', kategorie: 'sonstiges' }, { name: 'Wildacker', kurz: 'WA', kategorie: 'sonstiges' },
+  { name: 'Suhle', kurz: 'SU', kategorie: 'sonstiges' }, { name: 'Falle', kurz: 'FL', kategorie: 'sonstiges' },
+  { name: 'Wildkamera', kurz: 'WK', kategorie: 'sonstiges' }, { name: 'Jagdhütte', kurz: 'JH', kategorie: 'sonstiges' },
 ];
 const FILTER_KEY = 'hegewerk.jagdfilter';
 function filterLaden() {
@@ -91,7 +97,7 @@ export function erzeugeJagd(c) {
   const J = {
     einr: [], arten: STANDARD_ARTEN, haeufig: new Map(), quote: new Map(), bel: [], abs: [], antr: [], regeln: [], gewicht: [], beob: [], sel: null, formular: null,
     slot: new Date().getHours() < 12 ? 'morgen' : 'abend', reiter: 'karte', schalter: null,
-    filter: filterLaden(), zeitraum: new Map(), plaene: null, planform: new Map(), zu: false, pflege: false, neu: false, namensbox: null, loeschFrage: null, wegOffen: false, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
+    filter: filterLaden(), zeitraum: new Map(), plaene: null, planform: new Map(), zu: false, bearb: null, neu: false, namensbox: null, wegSel: null, endFrage: null, neuTyp: 'Hochsitz', meldung: '', ebene: null, aktiv: false,
   };
 
   const art = typ => {
@@ -132,8 +138,8 @@ export function erzeugeJagd(c) {
   const mobil = e => e.typ === 'Mobile Einrichtung';
   const versetzbar = e => mobil(e) && !e.geloescht && (istAdmin() || (eigen(e) && !!rolle()));
   const sichtbar = () => J.einr.filter(e => !e.geloescht);
-  // Auf der Karte: nach Ein-/Ausblenden gefiltert (im Pflegemodus immer alles)
-  const aufKarte = () => sichtbar().filter(e => J.pflege || J.neu || (art(e.typ).belegbar ? J.filter.ansitz : J.filter.sonst));
+  // Auf der Karte: nach Ein-/Ausblenden gefiltert (beim Anlegen immer alles)
+  const aufKarte = () => sichtbar().filter(e => J.neu || (art(e.typ).belegbar ? J.filter.ansitz : J.filter.sonst));
   // Datensätze endgültig gelöschter Einrichtungen tragen den Namen selbst
   const einrName = x => (!x.einrichtung_id && !x.einrichtung_name ? 'ohne Einrichtung' : (J.einr.find(e => e.id === x.einrichtung_id) || {}).name || x.einrichtung_name || '(entfernt)');
   const belegung = (e, slot) => J.bel.find(b => b.einrichtung_id === e.id && b.ansitz === slot);
@@ -257,7 +263,7 @@ export function erzeugeJagd(c) {
     const rand = J.sel === e.id ? '#14201a' : '#fff';
     const stil = `background:${FARBE.futter};border:${J.sel === e.id ? 3 : 1.5}px ${eigen(e) ? 'solid' : 'dashed'} ${rand}`;
     const zieht = J.umzug?.id === e.id;
-    const beweglich = zieht || (J.pflege && pflegen(e));
+    const beweglich = zieht;
     // Ansitz: Nadel mit Hochsitz (Spitze = Standort), Sonstiges: kleiner brauner Kreis
     const zeichen = t.belegbar
       ? `<div class="jn${zieht ? ' zieht' : ''}${beweglich ? ' beweglich' : ''}${eigen(e) ? '' : ' nachbar'}">${nadel(e.gesperrt ? '#495057' : fm, e.gesperrt ? '#495057' : fa, { rand, stark: J.sel === e.id })}${mobil(e) ? `<span class="vpfeile">${PFEILE}</span>` : ''}</div>`
@@ -274,7 +280,8 @@ export function erzeugeJagd(c) {
       if (J.umzug) return umzugZiel(e.lat, e.lng);
       J.namensbox?.speichern();
       // Zweiter Tipp auf dieselbe Einrichtung schließt das Fenster wieder (ein offenes Formular bleibt erhalten)
-      if (J.sel === e.id && !J.formular && !J.pflege && !J.zu) { J.sel = null; J.meldung = ''; return c.neuZeichnen(); }
+      J.wegSel = null; if (J.bearb !== e.id) J.bearb = null;
+      if (J.sel === e.id && !J.formular && !J.bearb && !J.zu) { J.sel = null; J.meldung = ''; return c.neuZeichnen(); }
       J.sel = e.id; J.neu = false; J.formular = null; J.meldung = ''; J.zu = false; c.neuZeichnen();
       // Handy: das untere Fenster verdeckt die Karte, daher den Marker in den oberen Teil schieben
       if (window.matchMedia('(max-width:880px)').matches) {
@@ -282,7 +289,7 @@ export function erzeugeJagd(c) {
         if (pt.y > h * 0.3) k.panBy([0, pt.y - h * 0.2]);
       }
     });
-    if (beweglich) m.on('dragend', () => { const { lat, lng } = m.getLatLng(); if (zieht) umzugZiel(lat, lng); else verschiebe(e, lat, lng); });
+    if (beweglich) m.on('dragend', () => { const { lat, lng } = m.getLatLng(); umzugZiel(lat, lng); });
     return m;
   }
 
@@ -329,7 +336,7 @@ export function erzeugeJagd(c) {
       });
     }
     // Eine angesehene gelöschte Einrichtung erscheint grau an ihrem Platz
-    const weg = J.pflege && J.einr.find(e => e.id === J.wegSel && e.geloescht);
+    const weg = J.einr.find(e => e.id === J.wegSel && e.geloescht);
     if (weg) {
       const ansitz = art(weg.typ).belegbar;
       L.marker([weg.lat, weg.lng], { interactive: false, icon: L.divIcon({ className: 'jicon', iconSize: [44, 44], iconAnchor: ansitz ? [22, 36] : [22, 22],
@@ -370,8 +377,9 @@ export function erzeugeJagd(c) {
       c.karte().getContainer().append(kasten);
     }
     kasten.replaceChildren();
-    if (J.pflege || J.neu) regenAus();
-    kasten.hidden = !!(J.pflege || J.neu || regenAn());
+    if (J.neu || J.umzug) messenAus();
+    if (J.neu) regenAus();
+    kasten.hidden = !!(J.neu || regenAn() || messenAn());
     if (kasten.hidden) return;
     let an = null;
     if (J.plan) {
@@ -423,7 +431,9 @@ export function erzeugeJagd(c) {
     J.umzug = null;
     if (!e || !ziel) return c.neuZeichnen();
     aktion(async () => {
-      await api.mitBogen(e.bogen_id, () => api.aufrufen('einrichtung_versetzen', { p_id: id, p_lat: ziel.lat, p_lng: ziel.lng }));
+      await api.mitBogen(e.bogen_id, () => (mobil(e)
+        ? api.aufrufen('einrichtung_versetzen', { p_id: id, p_lat: ziel.lat, p_lng: ziel.lng })
+        : api.aendern('einrichtungen', `id=eq.${id}`, { lat: ziel.lat, lng: ziel.lng })));
     }, `„${e.name}“ versetzt.`);
   }
   // ✕ und ✓ unten auf der Karte
@@ -450,17 +460,6 @@ export function erzeugeJagd(c) {
     return bogen;
   }
 
-  function verschiebe(e, lat, lng) {
-    const bogen = erlaubterBogen(lat, lng);
-    if (!bogen) return c.neuZeichnen();      // Marker springt zurück
-    if (!istAdmin() && bogen.id !== e.bogen_id) {
-      J.meldung = 'Über die Bogengrenze verschieben kann nur der Revieradmin.'; return c.neuZeichnen();
-    }
-    aktion(async () => {
-      const r = await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { lat, lng, bogen_id: bogen.id }));
-      if (!r.length) throw new Error('Verschieben nicht erlaubt.');
-    }, `„${e.name}“ verschoben.`);
-  }
 
   function bei_kartenklick(ev) {
     // Ein Knopf auf der Karte, der sich beim Antippen neu zeichnet, meldet sich auch als Kartentipp: nicht mitzählen
@@ -478,8 +477,7 @@ export function erzeugeJagd(c) {
       return bogen ? setze(lat, lng, bogen) : c.neuZeichnen();
     }
     // Auf die freie Karte tippen: Auswahl und Formular schließen, das Fenster zeigt wieder die Ausgangsansicht
-    if (J.pflege) { J.sel = null; J.formular = null; return modusEnde(); }
-    if (J.sel || J.formular) { J.sel = null; J.formular = null; J.meldung = ''; c.neuZeichnen(); }
+    if (J.sel || J.formular || J.wegSel) { J.bearb = null; J.wegSel = null; J.sel = null; J.formular = null; J.meldung = ''; c.neuZeichnen(); }
   }
 
   // Anlegen und sofort benennen. Das Feld entsteht noch im Tipp selbst, damit die Tastatur aufgeht.
@@ -529,20 +527,20 @@ export function erzeugeJagd(c) {
     c.karte().on('click', bei_kartenklick).on('zoomend', zeichneKarte);
     // Damit die Ringe zur richtigen Uhrzeit erscheinen und verschwinden
     clearInterval(J.ringuhr);
-    J.ringuhr = setInterval(() => { if (!J.pflege && !J.namensbox) zeichneKarte(); }, 60000);
+    J.ringuhr = setInterval(() => { if (!J.namensbox) zeichneKarte(); }, 60000);
   }
   function deaktivieren() {
     J.namensbox?.speichern();
     clearInterval(J.ringuhr);
     rotAus();
     regenAus();
-    J.aktiv = false; J.pflege = false; J.neu = false; J.loeschFrage = null; J.umzug = null; kartenhinweis(null);
+    messenAus();
+    J.aktiv = false; J.bearb = null; J.wegSel = null; J.neu = false; J.umzug = null; kartenhinweis(null);
     document.querySelector('#umzugleiste')?.remove();
     document.body.classList.remove('zieht', 'gesetzt');
     const k = c.karte();
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
     if (J.schalter) { J.schalter.remove(); J.schalter = null; J.ansitz.remove(); J.ansitz = null; }
-    if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
     windfahne.weg();
     if (J.planKasten) { J.planKasten.remove(); J.planKasten = null; }
     J.plan = null;
@@ -565,7 +563,9 @@ export function erzeugeJagd(c) {
       b.title = 'Noch nicht übertragene Meldungen'; b.setAttribute('aria-label', b.title);
       spalte.append(b);
     }
-    spalte.append(regenKnopf(c.karte(), reviermitte(), () => c.neuZeichnen()), rotKnopf());
+    // Radar und Messen teilen sich den Platz unten: immer nur eines
+    spalte.append(regenKnopf(c.karte(), reviermitte(), () => { messenAus(); c.neuZeichnen(); }),
+      messKnopf(c.karte(), () => { regenAus(); c.neuZeichnen(); }), rotKnopf());
     return spalte;
   }
 
@@ -631,7 +631,7 @@ export function erzeugeJagd(c) {
     einrichtung_id: null, bogen_id: vorgabeBogen(c.S.revierId, meldeBoegen()), datum: S.datum, ansitz: J.slot, wildart: '', klasse: null, geschlecht: null,
     alter_jahre: null, gewicht_kg: null, anzahl: 1, fallwild: null, vermerk: null, lat: null, lng: null, ...mehr,
   });
-  function melden(werte) { J.formular = { art: 'neu', werte }; J.sel = werte.einrichtung_id; J.meldung = ''; J.zu = false; J.pflege = false; J.neu = false; c.neuZeichnen(); }
+  function melden(werte) { J.formular = { art: 'neu', werte }; J.sel = werte.einrichtung_id; J.meldung = ''; J.zu = false; J.bearb = null; J.wegSel = null; J.neu = false; c.neuZeichnen(); }
   function fundort(lat, lng) {
     const w = J.formular.werte, bogen = bogenAn(S.boegen, lng, lat);
     w.lat = lat; w.lng = lng;
@@ -857,21 +857,6 @@ export function erzeugeJagd(c) {
     links.append(el('div', { class: 'ansitzspalte' }, fb('ansitz', 'Ansitz', 'ansitz'),
       ...(anderer ? [el('span', { class: 'jdatum', role: 'status' }, datumKurz(S.datum).replace(/\d{4}$/, ''))] : [])));
     d.append(fb('sonst', 'Sonstiges', 'rund'), legendeSpalte());
-    // Bearbeiten und Anlegen sitzen unten rechts
-    if (J.pflegeknoepfe) { J.pflegeknoepfe.remove(); J.pflegeknoepfe = null; }
-    if (istPlaner()) {
-      J.pflegeknoepfe = L.control({ position: 'bottomright' });
-      J.pflegeknoepfe.onAdd = () => {
-        const b = L.DomUtil.create('div', 'kschalter kunten');
-        L.DomEvent.disableClickPropagation(b); L.DomEvent.disableScrollPropagation(b);
-        return b;
-      };
-      J.pflegeknoepfe.addTo(c.karte());
-      const ic = (zeichen, tipp, klick) => { const b = knopf(zeichen, klick, zeichen === '✎' ? 'klein icon stift' : 'klein icon'); b.title = tipp; b.setAttribute('aria-label', tipp); return b; };
-      J.pflegeknoepfe.getContainer().append(el('div', { class: 'kpflege' },
-        ic('✎', 'Einrichtungen bearbeiten oder löschen', () => { J.pflege = true; J.nah = false; J.neu = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }),
-        ic('＋', 'Neue Einrichtung anlegen', () => { J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); })));
-    }
   }
 
   // Umschalter unter der Kopfzeile: immer nur ein Bereich, damit nichts hinter der Karte versteckt ist
@@ -905,7 +890,7 @@ export function erzeugeJagd(c) {
       J.quote.set(schluessel, neu);
       api.mitBogen(e.bogen_id, () => api.aufrufen('statistik_personen_ansitze', { p_revier: S.revierId, p_bogen: e.bogen_id, p_jahr: jahr })).then(d => {
         neu.je = new Map((d?.ansitze || []).map(a => [a.einrichtung_id, a]));
-        if (J.aktiv && J.sel === e.id && !J.formular && !J.pflege && !J.neu) zeichnePanel();
+        if (J.aktiv && J.sel === e.id && !J.formular && !J.bearb && !J.neu) zeichnePanel();
       }, () => {});   // ohne Netz oder ohne Recht: keine Zahl
     }
     const a = J.quote.get(schluessel).je.get(e.id);
@@ -916,7 +901,7 @@ export function erzeugeJagd(c) {
 
   function zeichnePanel() {
     const p = document.querySelector('#panel'); p.replaceChildren();
-    if (J.umzug && (J.sel !== J.umzug.id || J.neu || J.pflege || J.formular)) { J.umzug = null; kartenhinweis(null); }
+    if (J.umzug && (J.sel !== J.umzug.id || J.neu || J.formular)) { J.umzug = null; kartenhinweis(null); }
     const setzt = istPlaner() && J.neu && !J.formular;
     const zieht = !!J.umzug;
     document.querySelector('.kartenbox').classList.toggle('setzen', setzt);
@@ -925,7 +910,7 @@ export function erzeugeJagd(c) {
     document.body.classList.toggle('gesetzt', !!J.umzug?.ziel);
     c.karte().getContainer().style.cursor = setzt ? 'crosshair' : '';
     p.classList.toggle('zu', J.zu && !setzt); p.classList.remove('setz');
-    reiter(); kartenSchalter(); if (J.aktiv) rotfilter(reviermitte()); windfahne.zeige(c.karte(), S.revierId, reviermitte(), () => { if (J.aktiv && !J.pflege && !J.namensbox) zeichneKarte(); });
+    reiter(); kartenSchalter(); if (J.aktiv) rotfilter(reviermitte()); windfahne.zeige(c.karte(), S.revierId, reviermitte(), () => { if (J.aktiv && !J.namensbox) zeichneKarte(); });
     const waehlt = !!(J.formular && J.formular.ortWahl);
     document.querySelector('.kartenbox').classList.toggle('setzen', setzt || waehlt || zieht);
     // Nach dem Versetzen verschwinden Leiste und Hinweis wieder
@@ -937,12 +922,12 @@ export function erzeugeJagd(c) {
       const zurueck = abbruch(() => { J.formular.ortWahl = false; c.neuZeichnen(); });
       return p.append(el('div', { class: 'zeile fundhinweis' }, el('b', {}, 'Auf die Fundstelle tippen'), zurueck));
     }
-    const modus = istPlaner() && !J.formular && (J.neu || J.pflege);
     if (setzt) return neuPanel(p);
     if (J.meldung) p.append(el('p', { class: 'meldung' }, J.meldung));
-    if (modus) { pflegePanel(p); return; }
     if (J.formular) { formular(p); return; }
 
+    const weg = J.wegSel && J.einr.find(x => x.id === J.wegSel && x.geloescht);
+    if (weg) return p.append(el('div', { class: 'tool' }, wegZeile(weg), abbruch(() => { J.wegSel = null; J.endFrage = null; c.neuZeichnen(); })));
     const e = J.einr.find(x => x.id === J.sel && !x.geloescht);
     if (!e) {
       // Am Handy bleibt das untere Fenster dann ganz weg, am PC steht ein kurzer Hinweis daneben
@@ -950,12 +935,13 @@ export function erzeugeJagd(c) {
       return;
     }
     const t = art(e.typ);
-    const zu = knopf('✕', () => { J.sel = null; c.neuZeichnen(); }, 'zux');
+    const zu = knopf('✕', () => { J.sel = null; J.bearb = null; c.neuZeichnen(); }, 'zux');
     zu.title = 'Schließen'; zu.setAttribute('aria-label', 'Einrichtung schließen');
     // Stecknadel führt per Google Maps zur Einrichtung: in der Datumszeile, sonst unter dem ✕
     const hin = el('a', { class: 'btn symbol', href: hinLink(e), target: '_blank', rel: 'noopener', 'aria-label': `Zu ${e.name} navigieren`, title: 'Navigieren' }, symbol(NADEL));
     p.append(el('div', { class: 'detailkopf' }, el('div', {}, el('h3', {}, e.name),
-      el('p', { class: 'status' }, `${e.typ} · ${bogenTitel(S.boegen, c.bogenName(e.bogen_id))}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), t.belegbar ? erfolg(e) : '', el('div', { class: 'kopfknoepfe' }, zu, t.belegbar && !e.gesperrt ? '' : hin)));
+      el('p', { class: 'status' }, `${e.typ} · ${bogenTitel(S.boegen, c.bogenName(e.bogen_id))}${eigen(e) ? '' : ' · Nachbareinrichtung (nur Ansicht)'}`)), t.belegbar ? erfolg(e) : '', J.bearb === e.id && pflegen(e) ? '' : el('div', { class: 'kopfknoepfe' }, el('div', { class: 'kzeile' }, pflegen(e) ? stiftKnopf(e) : '', zu), t.belegbar && !e.gesperrt ? '' : hin)));
+    if (J.bearb === e.id && pflegen(e)) return p.append(bearbeiten(e));
     if (!t.belegbar) return;
     const versetzen = () => {
       const b = knopf('', () => umzugBeginnen(e), 'versetzen');
@@ -984,7 +970,7 @@ export function erzeugeJagd(c) {
   }
 
   /* ---------- ＋ Neue Einrichtung: Art antippen, auf die Karte tippen ---------- */
-  function modusEnde() { J.nah = false; J.pflege = false; J.neu = false; J.loeschFrage = null; J.wegSel = null; J.endFrage = null; J.meldung = ''; c.neuZeichnen(); }
+  function modusEnde() { J.neu = false; J.wegSel = null; J.endFrage = null; J.meldung = ''; c.neuZeichnen(); }
   const modusKopf = titel => el('div', { class: 'pflegekopf' }, el('b', {}, titel));
 
   function neuPanel(p) {
@@ -1001,38 +987,38 @@ export function erzeugeJagd(c) {
     kartenhinweis(J.namensbox ? null : J.meldung || `${J.neuTyp}: auf die Karte tippen`);
   }
 
-  /* ---------- ✎ Einrichtungen bearbeiten: umbenennen, freigeben, löschen; Marker verschieben ---------- */
-  function pflegeZeile(e) {
+  /* ---------- ✎ an der Einrichtung: umbenennen, freigeben, versetzen, löschen ---------- */
+  function stiftKnopf(e) {
+    const b = knopf('✎', () => { J.bearb = e.id; J.meldung = ''; c.neuZeichnen(); }, 'klein icon stift');
+    b.title = 'Einrichtung bearbeiten'; b.setAttribute('aria-label', `${e.name} bearbeiten`);
+    return b;
+  }
+  function bearbeiten(e) {
     const t = art(e.typ);
-    const name = el('input', { type: 'text', value: e.name, 'aria-label': 'Name von ' + e.name, maxlength: 60 });
-    name.addEventListener('change', () => {
-      const neu = name.value.trim();
-      if (!neu || neu === e.name) { name.value = e.name; return; }
-      aktion(async () => { await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { name: neu })); }, 'Name geändert.');
-    });
-    const frei = el('input', { type: 'checkbox', title: 'Für den anderen Bogen sichtbar (nur „belegt“, ohne Namen)' }); frei.checked = e.freigegeben;
-    frei.addEventListener('change', () => aktion(async () => {
-      await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { freigegeben: frei.checked }));
-    }));
-    const rechts = J.loeschFrage === e.id
-      ? [el('b', { class: 'frage' }, 'Löschen?'),
-         knopf('Ja', () => aktion(async () => {
-           await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: true }));
-           J.loeschFrage = null; if (J.sel === e.id) J.sel = null;
-         }, `„${e.name}“ gelöscht.`), 'klein gefahr'),
-         knopf('Nein', () => { J.loeschFrage = null; c.neuZeichnen(); }, 'klein')]
-      : [knopf('⌖', () => {
-           J.sel = e.id; J.nah = window.matchMedia('(max-width:880px)').matches; c.neuZeichnen();
-           c.karte().setView([e.lat, e.lng], Math.max(c.karte().getZoom(), 17));
-         }, 'klein icon'),
-         knopf('Löschen', () => { J.loeschFrage = e.id; c.neuZeichnen(); }, 'klein loeschen')];
-    if (J.loeschFrage !== e.id) rechts[0].title = 'Auf der Karte zeigen';
-    return el('div', { class: 'pflegezeile' + (J.sel === e.id ? ' gewaehlt' : '') },
-      el('span', { class: 'badge' + (t.belegbar ? '' : ' rund'), title: e.typ + ' · Bogen ' + c.bogenName(e.bogen_id) }),
-      name,
+    const name = el('input', { type: 'text', value: e.name, maxlength: 60, 'aria-label': 'Name' });
+    const frei = el('input', { type: 'checkbox' }); frei.checked = e.freigegeben;
+    const versetzen = knopf('', () => { J.bearb = null; umzugBeginnen(e); }, 'versetzen');
+    versetzen.innerHTML = PFEILE + '<span>Versetzen</span>';
+    const weg = knopf('Löschen', async () => {
+      if (!await frage(`„${e.name}“ löschen?`, 'Löschen')) return;
+      aktion(async () => {
+        await api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, { geloescht: true }));
+        J.bearb = null; J.sel = null;
+      }, `„${e.name}“ gelöscht.`);
+    }, 'loeschen');
+    weg.setAttribute('aria-label', 'Einrichtung löschen'); weg.title = 'Löschen';
+    const ok = el('button', { class: 'btn speichern', type: 'submit', 'aria-label': 'Speichern', title: 'Speichern' }, 'Speichern');
+    const form = el('form', { class: 'einrform' }, name,
       // Freigeben für den Nachbarbogen gibt es nur bei Ansitzeinrichtungen
-      ...(t.belegbar ? [el('label', { class: 'chk mini', title: 'Für den anderen Bogen sichtbar' }, frei, 'Nachbar')] : []),
-      ...rechts);
+      ...(t.belegbar ? [el('label', { class: 'chk', title: 'Dort steht nur „belegt“, ohne Namen' }, frei, 'Für den Nachbarbogen sichtbar')] : []),
+      versetzen, el('div', { class: 'zleiste' }, abbruch(() => { J.bearb = null; c.neuZeichnen(); }), weg, ok));
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const werte = { name: name.value.trim() || e.name, ...(t.belegbar ? { freigegeben: frei.checked } : {}) };
+      J.bearb = null;
+      aktion(() => api.mitBogen(e.bogen_id, () => api.aendern('einrichtungen', `id=eq.${e.id}`, werte)), 'Gespeichert.');
+    });
+    return form;
   }
 
   function wegZeile(e) {
@@ -1061,26 +1047,6 @@ export function erzeugeJagd(c) {
     const z = el('div', { class: 'wegzeile' + (J.wegSel === e.id ? ' gewaehlt' : '') }, zeige, el('div', { class: 'zeile' }, ...knoepfe));
     if (J.endFrage === e.id) z.append(el('span', { class: 'leer' }, 'Streckenliste und Prüfprotokoll behalten den Namen. Belegungen und offene Mängel werden mit gelöscht.'));
     return z;
-  }
-
-  function pflegePanel(p) {
-    const eigene = J.einr.filter(e => !e.geloescht && pflegen(e)).sort((x, y) => x.name.localeCompare(y.name, 'de'));
-    const nah = J.nah && eigene.find(e => e.id === J.sel);
-    if (nah) return p.append(el('div', { class: 'tool' }, pflegeZeile(nah), knopf('Alle anzeigen', () => { J.nah = false; c.neuZeichnen(); }, 'klein')));
-    const liste = el('div', { class: 'tool' }, el('h3', {}, `Vorhanden (${eigene.length})`),
-      el('span', { class: 'leer' }, 'Auf der Karte lassen sich die Marker mit dem Finger verschieben.'));
-    if (!eigene.length) liste.append(el('p', { class: 'leer' }, 'Noch keine Einrichtungen angelegt. Mit ＋ kannst du welche anlegen.'));
-    for (const e of eigene) liste.append(pflegeZeile(e));
-    p.append(liste);
-
-    const weg = J.einr.filter(e => e.geloescht && pflegen(e));
-    if (weg.length) {
-      const d = el('details', { class: 'tool' }, el('summary', {}, `Gelöschte Einrichtungen (${weg.length})`));
-      // Offen bleiben, auch wenn das Fenster neu gezeichnet wird
-      d.open = J.wegOffen; d.addEventListener('toggle', () => { J.wegOffen = d.open; });
-      for (const e of weg) d.append(wegZeile(e));
-      p.append(d);
-    }
   }
 
   /* ---------- Listen unter der Karte ---------- */
@@ -1431,8 +1397,19 @@ export function erzeugeJagd(c) {
   }
 
   // Aus dem Einrichtungsassistenten: gleich im Anlegen-Modus starten
-  function anlegen() { J.reiter = 'karte'; J.neu = true; J.pflege = false; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }
+  function anlegen() { J.reiter = 'karte'; J.neu = true; J.bearb = null; J.wegSel = null; J.zu = false; J.meldung = ''; J.sel = null; J.formular = null; c.neuZeichnen(); }
+  // Für „Revier verwalten“: gelöschte Einrichtungen (nur die, die man verwalten darf) und eine davon auf der Karte zeigen
+  const geloeschte = async () => { await laden(); return J.einr.filter(e => e.geloescht && pflegen(e)).map(e => ({ id: e.id, text: `${e.typ} ${e.name}`, bogen: c.bogenName(e.bogen_id) })); };
+  function zeigeWeg(id) {
+    const e = J.einr.find(x => x.id === id && x.geloescht);
+    if (!e) return;
+    J.reiter = 'karte'; J.sel = null; J.formular = null; J.neu = false; J.wegSel = id; J.endFrage = null; J.zu = false; J.meldung = '';
+    c.neuZeichnen();
+    c.karte().setView([e.lat, e.lng], Math.max(c.karte().getZoom(), 17));
+    // Handy: das untere Fenster verdeckt die Karte, daher die Stelle nach oben schieben
+    if (window.matchMedia('(max-width:880px)').matches) c.karte().panBy([0, c.karte().getSize().y * 0.3], { animate: false });
+  }
   // Bogen der angetippten Einrichtung: für ihn gelten dann die Rechte
   const gewaehlterBogen = () => (J.sel && ['karte', 'belegung'].includes(J.reiter) ? bogenDerEinr(J.sel) : null);
-  return { gewaehlterBogen, laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle, ladeAntraege, anlegen };
+  return { gewaehlterBogen, laden, aktivieren, deaktivieren, zeichneKarte, zeichnePanel, zeichneListen, menueStand, waehle, ladeAntraege, anlegen, geloeschte, zeigeWeg, darfAnlegen: istPlaner };
 }

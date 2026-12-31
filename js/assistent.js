@@ -30,7 +30,7 @@ export function erzeugeAssistent({ S, el, revier, verwaltung, zeichner, wechsleA
         knopf('Selbst zeichnen oder KML', () => { klein = true; zeichne(); verwaltung.oeffnen('boegen'); })] },
     { titel: 'Jagdeinrichtungen', fertig: () => false,
       punkte: ['Art antippen (Hochsitz, Kanzel, Leiter, Fütterung …)', 'Auf die Stelle in der Karte tippen', 'Namen eingeben'],
-      tipp: 'Verschieben oder löschen geht später über ✎ auf der Karte.',
+      tipp: 'Später: neue unter „Revier verwalten → Einrichtungen“, ändern durch Antippen und ✎.',
       tun: () => [knopf('Auf der Karte setzen', async () => { klein = true; await wechsleAnsicht('jagd'); jagd.anlegen(); zeichne(); }, 'pri')] },
     { titel: 'Flächen', fertig: () => S.feldstuecke.length > 0,
       // Der Flächen-Import richtet sich nach dem Bundesland des Reviers (iBALIS gibt es nur in Bayern)

@@ -1188,3 +1188,18 @@ dialog.sitzblick{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none
 .aplanzeile select:first-child{grid-column:1/-1}
 .aplan td,.aplan th{padding-left:6px;padding-right:6px}
 .aplanzeile select,.aplanzeile input{min-width:0;width:100%;min-height:44px}
+/* Entfernung messen (js/messen.js) */
+.kschalter .btn.messknopf[aria-pressed="false"]{opacity:1;text-decoration:none}
+.kschalter .messknopf[aria-pressed="true"]{background:#f4c430;color:#14201a}
+.kschalter .messknopf svg{display:block}
+.messleiste{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:1000;white-space:nowrap;background:var(--card);color:var(--ink);border-radius:14px;padding:10px 16px;font:700 18px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.45);cursor:default}
+/* Eingeschaltet = gelb, bei allen Knöpfen auf der Karte gleich */
+:is(#_,.btn):is(.messknopf,.regenknopf,.rotknopf,.stift,.icon)[aria-pressed="true"][aria-pressed="true"],
+.ansitzplan :is(#_,.planknopf).an{background:#f4c430;border-color:#f4c430;color:#14201a}
+.ansitzplan .planknopf.an .planwind{stroke:#14201a}
+.kschalter .kpflege .btn[aria-pressed="false"]{opacity:1;text-decoration:none}
+/* Einrichtung bearbeiten (✎ im Fenster) */
+.kopfknoepfe .kzeile{display:flex;gap:6px;justify-content:flex-end}
+.einrform{display:flex;flex-direction:column;gap:10px}.einrform input[type=text]{width:100%;box-sizing:border-box;min-height:44px}.einrform .chk{min-height:44px}
+/* Viele Arten: die Auswahl beim Anlegen nimmt der Karte nicht den Platz */
+#panel .artwahl{max-height:26vh;overflow-y:auto}

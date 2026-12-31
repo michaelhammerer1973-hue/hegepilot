@@ -28,8 +28,8 @@ export function leseKml(text) {
   return { type: 'FeatureCollection', features };
 }
 
-export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, waehleBogen, karteZeigen, neuLaden }) {
-  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], artenOffen: false, archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, namen: new Map(), bloecke: new Set(), pruefe: null };
+export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen, revierName, zeichner, flaechen, scheine, waehleBogen, karteZeigen, neuLaden, einrichtungen }) {
+  const V = { reiter: 'mitglieder', mitglieder: [], einladungen: [], konten: [], archiv: [], regeln: [], stand: null, rechnung: null, uebergabe: null, bogen: null, arten: [], geloeschte: [], archivOffen: false, meldung: '', link: null, offen: null, neu: false, neuLw: false, weg: null, landwirt: null, suche: '', reihenfolge: null, namen: new Map(), bloecke: new Set(), pruefe: null };
   let dialog = null;
 
   const admin = () => adminModus();
@@ -51,6 +51,8 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
 
   const revierAdmin = () => S.admins.some(a => a.revier_id === S.revierId);
   async function laden() {
+    V.geloeschte = einrichtungen.darf() ? await einrichtungen.geloeschte().catch(() => []) : [];
+    if (nurEinrichtungen()) return;
     V.stand = (await api.aufrufen('abrechnung_stand', { p_revier: S.revierId }).catch(() => []))[0] || null;
     V.rechnung = revierAdmin() ? (await api.abfragen('rechnungsdaten', `revier_id=eq.${S.revierId}&select=*`).catch(() => []))[0] || null : null;
     V.speicher = revierAdmin() ? (await api.aufrufen('speicher_stand', { p_revier: S.revierId }).catch(() => []))[0] || null : null;
@@ -617,7 +619,7 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
       await api.aufrufen('revier_bundesland', { p_revier: S.revierId, p_land: bl.value });
       hier.bundesland = bl.value; setzeLand(bl.value);
     }, 'Gespeichert.'));
-    ziel.append(feld('Bundesland (Karten und Jagdzeiten)', bl), artenKasten());
+    ziel.append(feld('Bundesland (Karten und Jagdzeiten)', bl));
   }
 
   async function aufteilen() {
@@ -690,24 +692,33 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     document.body.append(d); d.showModal(); tn.focus(); tn.select();
   }
 
-  // Nur Revieradmin: eigene Arten von Einrichtungen ergänzen oder entfernen
-  function artenKasten() {
-    const kat = wahl([['ansitz', 'Ansitz'], ['sonstiges', 'Sonstiges']], 'ansitz');
-    kat.setAttribute('aria-label', 'Kategorie');
-    const neu = el('input', { type: 'text', maxlength: 40, placeholder: 'Neue Art', 'aria-label': 'Name der neuen Art' });
-    const d = el('details', { class: 'artenkasten' }, el('summary', {}, 'Arten von Einrichtungen'),
-      ...V.arten.map(a => el('div', { class: 'vzeile' }, el('span', { class: 'artname' }, a.name, el('small', { class: 'leer' }, a.kategorie === 'ansitz' ? ' Ansitz' : ' Sonstiges')),
+  /* ---------- Einrichtungen: anlegen, Arten, gelöschte ---------- */
+  // Planer ohne Verwaltungsrechte sehen nur diesen Reiter
+  const nurEinrichtungen = () => !admin() && !meineBoegen().length;
+
+  function einrichtungenReiter(ziel) {
+    if (einrichtungen.darf()) ziel.append(knopf('＋ Neue Einrichtung auf der Karte setzen', () => { dialog.close(); einrichtungen.neu(); }, 'gestrichelt'));
+    ziel.append(el('p', { class: 'leer' }, 'Ändern, versetzen oder löschen: Einrichtung auf der Jagdkarte antippen, dann ✎.'));
+    // Nur Revieradmin: eigene Arten ergänzen oder entfernen, getrennt nach Ansitz (belegbar) und Sonstiges
+    if (admin()) ziel.append(artenKasten('ansitz', 'Ansitzeinrichtungen', 'Neue Art, z. B. Drückjagdbock'), artenKasten('sonstiges', 'Sonstiges', 'Neue Art, z. B. Salzlecke'));
+    if (V.geloeschte.length) ziel.append(el('details', { class: 'artenkasten' }, el('summary', {}, `Gelöschte Einrichtungen (${V.geloeschte.length})`),
+      ...V.geloeschte.map(e => el('div', { class: 'vzeile' }, el('span', { class: 'artname' }, e.text, el('small', { class: 'leer' }, ` ${e.bogen}`)),
+        knopf('Ansehen', () => { dialog.close(); einrichtungen.zeigeWeg(e.id); }, 'klein')))));
+  }
+  function artenKasten(kategorie, titel, beispiel) {
+    const neu = el('input', { type: 'text', maxlength: 40, placeholder: beispiel, 'aria-label': `Neue Art: ${titel}` });
+    const anlegen = knopf('Anlegen', () => {
+      const name = neu.value.trim();
+      if (name) aktion(() => api.einfuegen('einrichtungsarten', { revier_id: S.revierId, name, kurz: kategorie === 'ansitz' ? 'A' : 'S', kategorie })
+        .catch(e => { throw e.code === '23505' ? new Error(`Die Art „${name}“ gibt es schon.`) : e; }), 'Art angelegt.');
+    }, 'pri klein');
+    return el('div', { class: 'artenkasten' }, el('h3', {}, titel),
+      ...V.arten.filter(a => a.kategorie === kategorie).map(a => el('div', { class: 'vzeile' }, el('span', { class: 'artname' }, a.name),
         symbolKnopf('Löschen', `${a.name} entfernen`, async () => {
           if (await frage(`Art ${a.name} entfernen?`, 'Löschen')) aktion(() => geprueft(api.loeschen('einrichtungsarten', `id=eq.${a.id}`)).catch(e => {
             throw e.code === '23503' ? new Error(`„${a.name}“ wird noch verwendet und kann nicht entfernt werden.`) : e; }), 'Art entfernt.');
         }, 'loeschen'))),
-      el('div', { class: 'vzeile' }, neu, kat, knopf('Anlegen', () => {
-        const name = neu.value.trim();
-        if (name) aktion(() => api.einfuegen('einrichtungsarten', { revier_id: S.revierId, name, kurz: kat.value === 'ansitz' ? 'A' : 'S', kategorie: kat.value })
-          .catch(e => { throw e.code === '23505' ? new Error(`Die Art „${name}“ gibt es schon.`) : e; }), 'Art angelegt.');
-      }, 'pri klein')));
-    d.open = V.artenOffen; d.addEventListener('toggle', () => { V.artenOffen = d.open; });
-    return d;
+      el('div', { class: 'vzeile' }, neu, anlegen));
   }
 
   /* ---------- Pflichtfelder beim Abschuss: Alter, Gewicht und Foto ---------- */
@@ -912,11 +923,12 @@ export function erzeugeVerwaltung({ S, el, adminModus, bogenName, jetzigerBogen,
     V.pruefe = null;
     const offen = V.reiter === 'boegen' && admin() && S.boegen.find(b => b.id === V.bogen);
     if (offen) { dialog.replaceChildren(...bogenDetail(offen)); return; }
-    const reiter = [['mitglieder', 'Mitglieder'], ['landwirte', 'Landwirte'], ['fotos', 'Pflichtfelder'], ...(admin() ? [['boegen', 'Revier']] : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
-    if (!reiter.some(r => r[0] === V.reiter)) V.reiter = 'mitglieder';
+    const einr = [['einrichtungen', 'Einrichtungen']];
+    const reiter = nurEinrichtungen() ? einr : [['mitglieder', 'Mitglieder'], ['landwirte', 'Landwirte'], ['fotos', 'Pflichtfelder'], ...(admin() ? [['boegen', 'Revier']] : []), ...(admin() || einrichtungen.darf() ? einr : []), ...(revierAdmin() ? [['abrechnung', 'Abrechnung']] : [])];
+    if (!reiter.some(r => r[0] === V.reiter)) V.reiter = reiter[0][0];
     const leiste = el('div', { class: 'acts' }, ...reiter.map(([id, text]) => knopf(text, () => verlassen(() => { V.reiter = id; V.meldung = ''; zeichne(); }), V.reiter === id ? 'pri klein' : 'klein')));
     const inhalt = el('div', { class: 'vinhalt' });
-    ({ mitglieder, landwirte, fotos, boegen, abrechnung })[V.reiter](inhalt);
+    ({ mitglieder, landwirte, fotos, boegen, einrichtungen: einrichtungenReiter, abrechnung })[V.reiter](inhalt);
     const oben = dialog.scrollTop;
     const zux = knopf('✕', () => verlassen(() => dialog.close()), 'zux'); zux.setAttribute('aria-label', 'Schließen');
     dialog.replaceChildren(el('div', { class: 'vkopf' }, el('h2', {}, 'Revier verwalten'), zux), leiste);

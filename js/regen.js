@@ -9,7 +9,7 @@ const QUELLE = 'Regen: © Deutscher Wetterdienst';
 const UMKREIS = 70000, FEIN = 4;   // Meter je Richtung; Bildpunkte je Radarkilometer
 const BILD = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.6 1.4A3.4 3.4 0 0 1 17 15z"/><path d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/></svg>';
 
-let s = null;   // läuft das Radar: { karte, ebene, kasten, vorher, ort, bilder, nr, spiel, takt }
+let s = null;   // läuft das Radar: { karte, ebene, kasten, ort, bilder, nr, spiel, takt }
 
 export const regenAn = () => !!s;
 
@@ -121,11 +121,10 @@ export function regenAus() {
   if (!s) return;
   halt();
   clearInterval(s.takt);
-  const { karte, ebene, kasten, vorher } = s;
+  const { karte, ebene, kasten } = s;
   karte.attributionControl?.removeAttribution(QUELLE);
   ebene?.remove(); kasten.remove();
   s = null;
-  karte.setView(vorher.mitte, vorher.zoom, { animate: false });
 }
 
 function an(karte, ort) {
@@ -141,7 +140,7 @@ function an(karte, ort) {
   karte.getContainer().append(kasten);
   const mitte = ort ? L.latLng(ort) : karte.getCenter();
   s = { karte, kasten, text, status, play, regler, ort: [mitte.lat, mitte.lng], bilder: [], nr: 0, ebene: null, spiel: null,
-    vorher: { mitte: karte.getCenter(), zoom: karte.getZoom() }, takt: setInterval(lade, 300000) };
+    takt: setInterval(lade, 300000) };
   regler.addEventListener('input', () => { halt(); s.nr = Number(regler.value); male(); });
   play.addEventListener('click', () => {
     if (s.spiel) return halt();
@@ -149,8 +148,7 @@ function an(karte, ort) {
     s.spiel = setInterval(() => { s.nr = (s.nr + 1) % s.bilder.length; male(); }, 250);
   });
   karte.attributionControl?.addAttribution(QUELLE);
-  // Weit genug hinaus, damit man den Regen kommen sieht
-  karte.setView(mitte, 10, { animate: false });
+  // Der Kartenausschnitt bleibt, wie er ist (Auftraggeber); wer den Regen kommen sehen will, zoomt selbst hinaus
   lade();
 }
 
