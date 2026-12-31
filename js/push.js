@@ -1,7 +1,7 @@
 // Push-Nachrichten: je Gerät einmal erlauben; Planer lösen den Versand mit einem Knopf aus.
 // Verschickt wird von der Serverfunktion "push" (supabase/functions/push), die Rechte prüft die Datenbank.
 import * as api from './api.js';
-import { frage, hinweis } from './dialog.js';
+import { frage, hinweis, waLink, mitTeilen } from './dialog.js';
 
 export const moeglich = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 // iPhone und iPad können es nur in der installierten App
@@ -170,10 +170,10 @@ function haken(knopf, schluessel, kanal) {
 
 // Eine Zeile für beides: „Einladen“, daneben WhatsApp und die Glocke (spart Platz).
 // Bei WhatsApp steht das Wort: nachgezeichnete Logos verbieten die Markenrichtlinien von Meta.
-export function einladenZeile(el, titel, href, wen, parameter, datum = parameter.datum) {
+export function einladenZeile(el, titel, text, wen, parameter, datum = parameter.datum) {
   const { art, revier_id, bogen_id, einsatz_id } = parameter;
   const schluessel = `${art === 'arbeit' ? `arbeit:${einsatz_id}` : `kitz:${bogen_id}`}:${datum}`;
-  const wa = el('a', { class: 'btn wazeichen', href, target: '_blank', rel: 'noopener', title: 'Per WhatsApp einladen', 'aria-label': `${titel} per WhatsApp` }, 'WhatsApp');
+  const wa = el('a', { class: 'btn wazeichen', href: waLink('', text), target: '_blank', rel: 'noopener', title: 'Per WhatsApp einladen', 'aria-label': `${titel} per WhatsApp` }, 'WhatsApp');
   const zeichne = () => { haken(wa, schluessel, 'whatsapp'); haken(glocke, schluessel, 'push'); };
   // WhatsApp meldet nichts zurück: gemerkt wird das Antippen
   const merken = async kanal => {
@@ -186,7 +186,7 @@ export function einladenZeile(el, titel, href, wen, parameter, datum = parameter
   };
   const glocke = sendeKnopf(el, wen, parameter, () => merken('push'));
   wa.dataset.name = `${titel} per WhatsApp`; glocke.dataset.name = 'Benachrichtigen';
-  wa.addEventListener('click', () => merken('whatsapp'));
+  mitTeilen(wa, text, () => merken('whatsapp'));
   zeichne();
   ladeMarken(revier_id).then(zeichne);
   return el('div', { class: 'einladen' }, el('b', {}, titel), wa, glocke);

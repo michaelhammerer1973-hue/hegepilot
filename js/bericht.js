@@ -1,7 +1,7 @@
 // Kitzsuche unter der Karte: Tagesübersicht und WhatsApp-Nachrichten (nur WhatsApp-Links, gesendet wird von Hand).
 // Jeder sieht hier nur seinen eigenen Bogen, der Admin alles.
 import * as api from './api.js';
-import { waLink } from './dialog.js';
+import { waLink, teilenKnopf } from './dialog.js';
 import { karteZeigen } from './flaechenkarte.js';
 
 const zahl = v => Number(v).toLocaleString('de-DE', { maximumFractionDigits: 1 });
@@ -35,7 +35,7 @@ export function erzeugeBericht(c) {
       try { await navigator.clipboard.writeText(text); kopieren.textContent = 'Kopiert ✓'; }
       catch { kopieren.textContent = 'Kopieren nicht möglich'; }
     });
-    return el('div', { class: 'msg' }, el('b', {}, titel), el('p', { class: 'text' }, text), el('div', { class: 'acts' }, link, kopieren));
+    return el('div', { class: 'msg' }, el('b', {}, titel), el('p', { class: 'text' }, text), el('div', { class: 'acts' }, link, teilenKnopf(text), kopieren));
   }
 
   // Stand des gewählten Mähtags, nur der eigene Bogen (der Admin sieht alles)

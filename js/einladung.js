@@ -2,7 +2,7 @@
 import { passwortFeld, frage } from './dialog.js';
 import * as api from './api.js';
 import * as recht from './recht.js';
-import { eingabe, waLink } from './dialog.js';
+import { eingabe, waLink, teilenKnopf } from './dialog.js';
 
 const ROLLEN = { planer: 'Planer', team: 'Team-Mitglied', jaeger: 'Jäger', bogenadmin: 'Admin Revierbogen' };
 
@@ -43,7 +43,7 @@ export function linkKasten(el, daten) {
     try { await navigator.clipboard.writeText(link); kopieren.textContent = 'Kopiert ✓'; } catch { await eingabe('Link zum Kopieren:', link, 'OK'); }
   });
   return el('div', { class: 'msg' }, el('b', {}, `Einladung für ${name}`), el('p', { class: 'leer' }, 'Den Link jetzt verschicken, er wird nicht noch einmal angezeigt.'),
-    el('div', { class: 'acts' }, senden, kopieren));
+    el('div', { class: 'acts' }, senden, teilenKnopf(text), kopieren));
 }
 
 export function rolleText(e) {

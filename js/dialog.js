@@ -129,3 +129,22 @@ export const vorgabeBogen = (revier, ids, sonst) => {
 
 // WhatsApp-Link mit fertigem Text. Bewusst nicht wa.me: dessen Weiterleitung macht aus 🦌 und 👋 ein "�".
 export const waLink = (nr, text) => `https://api.whatsapp.com/send?${nr ? `phone=${nr}&` : ''}text=${encodeURIComponent(text)}`;
+
+// Knopf ohne festen Empfänger: öffnet am Handy die Auswahl aller Messenger; wo es die nicht gibt, bleibt es beim WhatsApp-Link
+export function mitTeilen(a, text, danach = () => {}) {
+  a.addEventListener('click', async ev => {
+    if (!navigator.share) return danach();
+    ev.preventDefault();
+    try { await navigator.share({ text }); danach(); } catch { /* abgebrochen */ }
+  });
+  if (navigator.share) { a.title = 'Nachricht senden'; a.setAttribute('aria-label', 'Nachricht senden'); }
+  return a;
+}
+// Neben einem WhatsApp-Knopf mit Nummer: dieselbe Nachricht über einen anderen Messenger (nur wo das Gerät das anbietet)
+export function teilenKnopf(text) {
+  if (!navigator.share) return '';
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'btn'; b.textContent = 'Teilen';
+  b.addEventListener('click', async () => { try { await navigator.share({ text }); } catch { /* abgebrochen */ } });
+  return b;
+}
