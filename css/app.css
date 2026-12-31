@@ -335,7 +335,11 @@ html,body{overscroll-behavior-y:none}
 #druck{display:none}
 @media print{
   body>*:not(#druck){display:none!important}
-  html,body{height:auto;overflow:visible;background:#fff;color:#000}
+  /* Immer weiß mit schwarzer Schrift, auch bei Dunkelmodus und Rotfilter */
+  :root{color-scheme:light!important}
+  html,body{height:auto;overflow:visible;background:#fff!important;color:#000!important}
+  html.rot::after{display:none!important}
+  #druck,#druck *{color:#000!important;background:transparent!important}
   #druck{display:block;font:12px/1.4 system-ui,sans-serif}
   #druck section{break-after:page}#druck section:last-child{break-after:auto}
   #druck table{width:100%;border-collapse:collapse}#druck th,#druck td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}

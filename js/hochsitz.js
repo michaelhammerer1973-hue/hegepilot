@@ -25,8 +25,9 @@ export function ringeSichtbar(datum, belegt, jetzt) {
 
 export function entfernungsringe(L, ebene, lat, lng) {
   for (const r of [50, 100, 150, 200]) {
-    const kreis = (farbe, dicke, deckung) => L.circle([lat, lng], { radius: r, color: farbe, weight: dicke, opacity: deckung, fill: false, interactive: false }).addTo(ebene);
-    kreis('#14201a', 3.5, 0.5); kreis('#fff', 1.5, 1);
+    // dezent gestrichelt: hell mit dunklem Saum, damit man sie auf jedem Luftbild erkennt
+    const kreis = (farbe, dicke, deckung) => L.circle([lat, lng], { radius: r, color: farbe, weight: dicke, opacity: deckung, dashArray: '4 9', fill: false, interactive: false }).addTo(ebene);
+    kreis('#14201a', 2.5, 0.35); kreis('#fff', 1, 0.95);
     L.marker([lat + r / 111320, lng], { interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'ringzahl', iconSize: [44, 14], iconAnchor: [22, 7], html: `${r} m` }) }).addTo(ebene);
   }

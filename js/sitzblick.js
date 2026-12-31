@@ -51,8 +51,8 @@ export function sitzblick(sitz, andere = []) {
   karte.setView([sitz.lat, sitz.lng], 17);
   luftbild().addTo(karte);
   for (const meter of [50, 100, 150, 200]) {
-    const kreis = (farbe, dicke, deckung) => L.circle([sitz.lat, sitz.lng], { radius: meter, color: farbe, weight: dicke, opacity: deckung, fill: false, interactive: false }).addTo(karte);
-    kreis('#14201a', 3.5, 0.5); kreis('#fff', 1.5, 1);
+    const kreis = (farbe, dicke, deckung) => L.circle([sitz.lat, sitz.lng], { radius: meter, color: farbe, weight: dicke, opacity: deckung, dashArray: '4 9', fill: false, interactive: false }).addTo(karte);
+    kreis('#14201a', 2.5, 0.35); kreis('#fff', 1, 0.95);
     ringe.push({ meter, zahl: L.marker([sitz.lat, sitz.lng], { interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'sbzahl', iconSize: [52, 18], iconAnchor: [26, 9], html: `<span>${meter} m</span>` }) }).addTo(karte) });
   }
