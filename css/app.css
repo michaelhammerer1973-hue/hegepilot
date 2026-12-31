@@ -1201,5 +1201,13 @@ dialog.sitzblick{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none
 /* Einrichtung bearbeiten (✎ im Fenster) */
 .kopfknoepfe .kzeile{display:flex;gap:6px;justify-content:flex-end}
 .einrform{display:flex;flex-direction:column;gap:10px}.einrform input[type=text]{width:100%;box-sizing:border-box;min-height:44px}.einrform .chk{min-height:44px}
-/* Viele Arten: die Auswahl beim Anlegen nimmt der Karte nicht den Platz */
-#panel .artwahl{max-height:26vh;overflow-y:auto}
+/* Anlegen: erst der Platz, dann Art (Kacheln) und Name */
+.neuform{display:flex;flex-direction:column;gap:8px;min-width:0}
+.neuform h4{margin:0 0 4px;font-size:13px;font-weight:600;opacity:.7}
+.artgitter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.artgitter .btn.art{min-height:44px;padding:4px;justify-content:center;text-align:center;font-size:13px;line-height:1.15;overflow-wrap:anywhere;hyphens:auto;border-radius:12px}
+.artgitter .btn.art.sonst{background:light-dark(#efe5da,#4a3a2c);border-color:transparent}
+.artgitter .btn.art[aria-pressed=true]{background:#f4c430;border-color:#f4c430;color:#14201a;font-weight:700}
+.neuform input{width:100%;box-sizing:border-box;min-height:44px}
+.neuleiste{justify-content:space-between}
+html body.blatt.setzt aside.panel.neublatt{display:block;max-height:78vh;overflow-y:auto;border-radius:20px;padding:12px}
