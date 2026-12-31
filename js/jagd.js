@@ -529,6 +529,7 @@ export function erzeugeJagd(c) {
     if (k) k.off('click', bei_kartenklick).off('zoomend', zeichneKarte);
     if (J.schalter) { J.schalter.remove(); J.schalter = null; J.ansitz.remove(); J.ansitz = null; }
     windfahne.weg();
+    kartenknoepfe(false);
     if (J.planKasten) { J.planKasten.remove(); J.planKasten = null; }
     J.plan = null;
     J.reiter = 'karte'; J.formular = null; delete document.body.dataset.jr; document.querySelector('#juhr').hidden = true;
@@ -810,6 +811,16 @@ export function erzeugeJagd(c) {
       knopf('›', () => c.datumSetzen(tagPlus(S.datum, 1)), 'klein icon'));
   }
 
+  // In der Jagd stehen Standort und Kartenwahl links unter den Einrichtungen, sonst unten links
+  function kartenknoepfe(oben) {
+    const karte = c.karte()?.getContainer();
+    if (!karte) return;
+    const ziel = karte.querySelector(oben ? '.leaflet-top.leaflet-left' : '.leaflet-bottom.leaflet-left');
+    for (const e of [karte.querySelector('.ichknopf'), karte.querySelector('.kwahl')]) {
+      if (ziel && e && (e.parentNode !== ziel || (oben && J.ansitz && J.ansitz.getContainer().compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING))) ziel.append(e);
+    }
+  }
+
   // Kleine Schalter direkt auf der Karte: was wird gezeigt, und (Planer) bearbeiten oder anlegen
   function kartenSchalter() {
     if (!J.schalter) {
@@ -828,6 +839,7 @@ export function erzeugeJagd(c) {
       const wind = J.ansitz.getContainer().parentNode.querySelector('.windbox');
       if (wind) wind.after(J.ansitz.getContainer()); else J.ansitz.getContainer().parentNode.prepend(J.ansitz.getContainer());
     }
+    kartenknoepfe(true);
     const d = J.schalter.getContainer(); d.replaceChildren();
     const links = J.ansitz.getContainer(); links.replaceChildren();
     const fb = (schluessel, text, klasse) => {

@@ -1218,3 +1218,12 @@ html body.blatt.setzt aside.panel.neublatt{display:block;max-height:78vh;overflo
 .kschalter .filterknopf .sw.rund{width:18px;height:18px}
 .kschalter .btn.filterknopf[aria-pressed=false]{opacity:.6;text-decoration:none}
 .kschalter .filterknopf[aria-pressed=false]::after{content:"";position:absolute;left:6px;right:6px;top:50%;border-top:3px solid var(--ink);transform:rotate(-45deg)}
+/* Jagdkarte: links gleich große Vierecke (Wind, Ansitz, Sonstiges, Standort, Karten), rechts alles rund */
+.leaflet-top.leaflet-left .windbox{width:52px;height:52px;box-sizing:border-box;padding:2px 0;align-content:center;overflow:hidden}
+.leaflet-top.leaflet-left .windbox .fahne{width:23px;height:23px}
+.leaflet-top.leaflet-left .windbox b{font-size:11.5px;line-height:1.1}.leaflet-top.leaflet-left .windbox:has(small) .fahne{display:none}
+.leaflet-top.leaflet-left .kschalter .btn.filterknopf,.leaflet-top.leaflet-left .ichknopf,.leaflet-top.leaflet-left .kwahl .kwahl-knopf{box-sizing:border-box;width:52px;height:52px;min-width:52px;min-height:52px;padding:0}
+.leaflet-top.leaflet-left .ichknopf{display:grid;place-items:center}
+.kschalter .jlegende:not([open]){width:46px;height:46px;border:0;border-radius:50%;background:#17201b;color:#fff}
+.kschalter .jlegende:not([open]) summary{width:46px;height:46px;min-width:46px}
+.leaflet-top.leaflet-left .kschalter .ansitzspalte{gap:8px}.leaflet-top.leaflet-left>.leaflet-control{margin-top:8px}
